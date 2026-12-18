@@ -10,7 +10,7 @@ export const KITCHEN = new Room('kitchen', 'Kitchen', KITCHEN_KINDS.map((k) => k
 export const LIVING_ROOM = new Room('living_room', 'Living room', LIVING_ROOM_KINDS.map((k) => k.id), 12, 24, [
   { name: 'Sofa', background: 'bg_living_room' },
   { name: 'Bookshelf', background: 'bg_living_room_blue' },
-  { name: 'Coffee table', background: 'bg_living_room_butter' },
+  { name: 'Coffee table', background: 'bg_living_room_green' },
 ]);
 
 /** The campaign's rooms, in order. */
@@ -24,8 +24,10 @@ export const RUN_ROOMS: Room[] = [KITCHEN, LIVING_ROOM];
 
 /** Rooms planned but not yet drawn or written, shown as coming soon on the house plan. */
 export const FUTURE_ROOMS = [
-  { id: 'bathroom', name: 'Bathroom' },
   { id: 'bedroom', name: 'Bedroom' },
-  { id: 'kids_room', name: "Kids' room" },
+  { id: 'study', name: 'Study' },
+  { id: 'bathroom', name: 'Bathroom' },
+  { id: 'craft_room', name: 'Craft room' },
   { id: 'garage', name: 'Garage' },
+  { id: 'attic', name: 'Attic' },
 ];

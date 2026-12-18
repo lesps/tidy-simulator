@@ -7,4 +7,6 @@ export interface Screen {
   pointerDown(p: Point): void;
   pointerMove(p: Point): void;
   pointerUp(p: Point): void;
+  /** Saves anything not yet saved; called when the app is hidden or closed. */
+  persist?(): void;
 }

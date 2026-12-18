@@ -1,21 +1,48 @@
 import { ItemCatalog } from '../core/ItemCatalog';
-import { LevelRef, LevelSource } from '../levels/LevelSource';
+import { Level } from '../core/Level';
+import { CATALOG } from '../data/catalog';
+import { RUN_ROOMS } from '../data/rooms';
+import { LevelGenerator } from '../gen/LevelGenerator';
+import { LevelSource } from '../levels/LevelSource';
+import { Meta } from '../meta/Meta';
+import { PlaySession } from '../meta/PlaySession';
 import { Progression } from '../meta/Progression';
-import { Room } from '../meta/Room';
+import { Resume, ResumePoint } from '../meta/Resume';
+import { Area, Room } from '../meta/Room';
+import { readJson, Store } from '../meta/Store';
 import { AssetLoader } from '../render/AssetLoader';
 import { Point, VIEW_H, VIEW_W } from '../render/Layout';
+import { Sfx } from '../render/Sfx';
+import { Run } from '../run/Run';
+import { CollectionScreen } from './CollectionScreen';
 import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
+import { HousePlanScreen } from './HousePlanScreen';
+import { CampaignMode, EndlessMode, RunMode } from './PlayMode';
+import { RunEndScreen, RunScreen } from './RunScreen';
+import { RunSetupScreen } from './RunSetupScreen';
 import { Screen } from './Screen';
+import { SettingsScreen } from './SettingsScreen';
 import { Text } from './Text';
 
-/** Owns the canvas, the frame loop and input, and switches between screens. */
+const RUN_KEY = 'run';
+
+/**
+ * Owns the canvas, the frame loop and input, and switches between screens. Every screen that
+ * holds state saves it as it changes, so the app can be closed at any moment and reopened in
+ * the same place.
+ */
 export class App {
   private readonly ctx: CanvasRenderingContext2D;
   private screen: Screen | null = null;
   private loading: string | null = null;
   private scale = 1;
   private offset = { x: 0, y: 0 };
+  readonly meta: Meta;
+  readonly resume: Resume;
+  readonly sfx = new Sfx();
+  run: Run | null = null;
+  private readonly areas = new Map<string, Area>();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -24,8 +51,29 @@ export class App {
     readonly progression: Progression,
     readonly levels: LevelSource,
     readonly rooms: readonly Room[],
+    readonly store: Store,
   ) {
     this.ctx = canvas.getContext('2d')!;
+    for (const r of RUN_ROOMS) for (const a of r.areas) this.areas.set(a.id, a);
+    this.meta = new Meta(store, (id) => this.roomReady(id));
+    this.sfx.enabled = this.meta.data.sound;
+    this.resume = new Resume(store);
+    this.run = Run.fromState(readJson(store, RUN_KEY), new Set(this.areas.keys()));
+  }
+
+  /** A room joins runs only once all of its art is in. */
+  roomReady(id: string): boolean {
+    const room = RUN_ROOMS.find((r) => r.id === id);
+    return !!room && room.art.every((a) => this.assets.has(a));
+  }
+
+  area(id: string): Area | undefined {
+    return this.areas.get(id);
+  }
+
+  roomOf(areaId: string): Room | undefined {
+    const a = this.areas.get(areaId);
+    return a && RUN_ROOMS.find((r) => r.id === a.roomId);
   }
 
   start(): void {
@@ -35,14 +83,20 @@ export class App {
     const active = () => (this.loading ? null : this.screen);
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture(e.pointerId);
+      this.sfx.unlock();
       active()?.pointerDown(this.toView(e));
     });
     c.addEventListener('pointermove', (e) => active()?.pointerMove(this.toView(e)));
     c.addEventListener('pointerup', (e) => active()?.pointerUp(this.toView(e)));
     // Treat a cancelled press as one that slid away, so it never counts as a tap.
     c.addEventListener('pointercancel', () => active()?.pointerMove({ x: -1e4, y: -1e4 }));
-    this.home();
-    this.openFromAddress();
+    // Phones close apps without warning; save on the way out as well as after every move.
+    const flush = () => this.screen?.persist?.();
+    addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flush();
+    });
+    if (!this.openFromAddress()) this.pickUp(this.resume.load());
     const frame = (ms: number) => {
       requestAnimationFrame(frame);
       this.render(ms / 1000);
@@ -51,33 +105,167 @@ export class App {
   }
 
   /** ?level=N opens a Kitchen level directly; adding &demo makes it play itself. */
-  private openFromAddress(): void {
+  private openFromAddress(): boolean {
     const q = new URLSearchParams(location.search);
     const n = Number(q.get('level'));
     const room = this.rooms[0]!;
-    if (!Number.isInteger(n) || n < 1 || n > room.levelCount) return;
-    this.play({ mode: 'campaign', room, index: n - 1 }, q.has('demo'));
+    if (!q.has('level') || !Number.isInteger(n) || n < 1 || n > room.levelCount) return false;
+    this.playCampaign(room, n - 1, q.has('demo'));
+    return true;
   }
 
-  home(room: Room = this.rooms[0]!): void {
-    this.screen = new HomeScreen(this, room);
+  /** Opens wherever the game was left. Anything unreadable lands on the home screen. */
+  private pickUp(p: ResumePoint): void {
+    try {
+      switch (p.screen) {
+        case 'level': {
+          const room = this.rooms.find((r) => r.id === p.room);
+          if (!room) break;
+          const session = PlaySession.fromState(p.session);
+          const mode = p.mode === 'campaign' ? new CampaignMode(this, room, p.index) : new EndlessMode(this, room, p.counter);
+          this.show(new GameScreen(this, mode, session));
+          return;
+        }
+        case 'run':
+          if (this.run) return this.openRun();
+          break;
+        case 'setup':
+          return this.openSetup();
+        case 'plan':
+          return this.openPlan();
+        case 'box':
+          return this.openBox();
+        case 'settings':
+          return this.openSettings();
+      }
+    } catch (e) {
+      console.warn('Could not pick up where the game was left', e);
+    }
+    this.home();
   }
 
-  play(ref: LevelRef, autoplay = false): void {
-    this.loading = 'Making a mess…';
-    // Let the loading text paint before generating, which can take a moment for endless levels.
+  private show(screen: Screen): void {
+    this.screen = screen;
+    this.loading = null;
+  }
+
+  /** Shows a loading line, then builds the next screen; generating a level can take a moment. */
+  private after(text: string, build: () => Screen): void {
+    this.loading = text;
     setTimeout(() => {
-      const spec = this.levels.get(ref);
-      const game = new GameScreen(this, ref, spec);
-      game.autoplay = autoplay;
-      this.screen = game;
-      this.loading = null;
+      try {
+        this.show(build());
+      } catch (e) {
+        console.error(e);
+        this.loading = null;
+        this.home();
+      }
     }, 30);
   }
 
+  home(room: Room = this.rooms[0]!): void {
+    this.resume.save({ screen: 'home' });
+    this.show(new HomeScreen(this, room));
+  }
+
+  playCampaign(room: Room, index: number, autoplay = false): void {
+    this.after('Making a mess…', () => {
+      const session = new PlaySession(Level.fromSpec(this.levels.get({ mode: 'campaign', room, index })));
+      return this.startGame(new GameScreen(this, new CampaignMode(this, room, index), session), autoplay);
+    });
+  }
+
+  playEndless(room: Room, counter: number): void {
+    this.after('Making a mess…', () => {
+      const session = new PlaySession(Level.fromSpec(this.levels.get({ mode: 'endless', room, counter })));
+      return this.startGame(new GameScreen(this, new EndlessMode(this, room, counter), session));
+    });
+  }
+
+  private startGame(game: GameScreen, autoplay = false): GameScreen {
+    game.autoplay = autoplay;
+    game.persist();
+    return game;
+  }
+
   backgroundsFor(room: Room): string[] {
-    const ids = [`bg_${room.id}`, `bg_${room.id}_blue`, `bg_${room.id}_butter`].filter((id) => this.assets.has(id));
+    const ids = room.areas.map((a) => a.background).filter((id) => this.assets.has(id));
     return ids.length ? ids : [`bg_${room.id}`];
+  }
+
+  // ---- runs ----
+
+  saveRun(): void {
+    if (this.run) this.store.save(RUN_KEY, JSON.stringify(this.run.toState()));
+    else this.store.remove(RUN_KEY);
+  }
+
+  openSetup(): void {
+    this.resume.save({ screen: 'setup' });
+    this.show(new RunSetupScreen(this));
+  }
+
+  startRun(): void {
+    const meta = this.meta;
+    const areas = meta.rooms.flatMap((id) => RUN_ROOMS.find((r) => r.id === id)?.areas ?? []);
+    const seed = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+    this.run = Run.start({ seed, trinkets: meta.data.equipped, perk: meta.data.perk, areas, pool: meta.tools });
+    this.saveRun();
+    this.openRun();
+  }
+
+  /** The run's map, shop or ending, or straight back into the level in progress. */
+  openRun(): void {
+    const run = this.run;
+    if (!run) return this.home();
+    const s = run.state;
+    if (s.status === 'won' || s.status === 'lost') {
+      // Settle the run once: records, a keepsake for finishing, then it's gone.
+      const bonus = this.meta.recordRun(s.status === 'won', run.heat, run.totals.coins);
+      this.run = null;
+      this.saveRun();
+      this.resume.save({ screen: 'home' });
+      this.show(new RunEndScreen(this, run, bonus));
+      return;
+    }
+    this.resume.save({ screen: 'run' });
+    if (s.status === 'playing' && s.level) {
+      this.show(new GameScreen(this, new RunMode(this, run), PlaySession.fromState(s.level)));
+      return;
+    }
+    this.show(new RunScreen(this, run));
+  }
+
+  /** Makes the level for the run's current stop and starts it. */
+  playStop(): void {
+    const run = this.run;
+    if (!run || run.state.status !== 'map') return;
+    this.after('Making a mess…', () => {
+      const room = this.roomOf(run.area) ?? RUN_ROOMS[0]!;
+      const made = new LevelGenerator(CATALOG, room.kinds, { playouts: 60 }).generate(run.seedFor(), run.profileFor());
+      const session = new PlaySession(Level.fromSpec(run.withTools(made.spec)), run.held('undo'));
+      run.beginStop(session.toState());
+      this.saveRun();
+      this.resume.save({ screen: 'run' });
+      return new GameScreen(this, new RunMode(this, run), session);
+    });
+  }
+
+  // ---- other screens ----
+
+  openPlan(): void {
+    this.resume.save({ screen: 'plan' });
+    this.show(new HousePlanScreen(this));
+  }
+
+  openBox(): void {
+    this.resume.save({ screen: 'box' });
+    this.show(new CollectionScreen(this));
+  }
+
+  openSettings(): void {
+    this.resume.save({ screen: 'settings' });
+    this.show(new SettingsScreen(this));
   }
 
   private resize(): void {

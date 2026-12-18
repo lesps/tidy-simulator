@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
 import { Level, Destination } from '../src/core/Level';
 import { CATALOG } from '../src/data/catalog';
-import { KITCHEN, LIVING_ROOM } from '../src/data/rooms';
+import { FUTURE_ROOMS, KITCHEN, LIVING_ROOM, RUN_ROOMS } from '../src/data/rooms';
 import { TOOLS, toolById } from '../src/data/tools';
 import { TRINKETS } from '../src/data/trinkets';
 import { PLAN } from '../src/data/plan';
@@ -304,7 +304,7 @@ describe('the house plan', () => {
   });
 
   it('every plan node points at something real', () => {
-    const rooms = new Set(['living_room', 'bathroom', 'bedroom', 'kids_room', 'garage']);
+    const rooms = new Set([...RUN_ROOMS.slice(1), ...FUTURE_ROOMS].map((r) => r.id));
     for (const n of PLAN) {
       for (const r of n.requires) expect(PLAN.some((x) => x.id === r)).toBe(true);
       const u = n.unlock;

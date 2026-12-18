@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 (2026-12-18)
+
+- Runs: a trip through the house with short stops that ramp up, a shop between stops, and a harder final stop. Coins from stars and combos, multiplied by heat.
+- Shop tools: Undo, Magnifier, Peek, Second chance, Bigger tray, Wider counter, Neat freak and Sweet tooth.
+- Trinkets with heat: Long lease, Quick tidy, Small tray, Narrow counter, Deep clean, Look-alikes, Bargain hunter, Cozy blanket and Second wind, stackable as slots allow.
+- The house plan: keepsakes from 3-star stops and finished runs buy rooms, trinkets, trinket slots, shop tools and perks (Pocket change, Toolbelt, Haggler).
+- The Living room joins runs once bought on the house plan. More rooms show as coming soon.
+- The recipe box collects every item put away.
+- Feel: sparkles and sounds when items land, lids, combos with rising pitch, spills, and finds.
+- Saves after every move and when the app is hidden; reopening lands exactly where it was left, mid-level included.
+- Backups: save to a file (share sheet or download) and load with a preview, then Merge or Replace. Saves are versioned and unreadable data is kept aside, not lost.
+- Settings: sound, backups, and how to install for offline play.
+
 ## 0.2.0 (2026-12-18)
 
 - You choose the basket: drag an item onto any basket or the tray, or tap and then pick when two baskets want it. Tray items can be sent to a basket the same way.

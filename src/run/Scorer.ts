@@ -23,7 +23,7 @@ export class Scorer {
   private streak = 0;
   private readonly tally: StopTally = { stars: 0, combos: 0, bestStreak: 0, parks: 0, sweets: 0, kinds: [] };
 
-  constructor(private readonly kindOf: (itemId: number) => string | undefined, from?: StopTally & { streak?: number }) {
+  constructor(readonly kindOf: (itemId: number) => string | undefined, from?: StopTally & { streak?: number }) {
     if (from) {
       const { streak, ...rest } = from;
       Object.assign(this.tally, rest, { kinds: [...rest.kinds] });

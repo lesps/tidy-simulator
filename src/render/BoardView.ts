@@ -38,16 +38,21 @@ export class BoardView {
   /** Baskets that would take the lifted or dragged item. */
   choices = new Set<number>();
   drag: Drag | null = null;
+  /** Until this time the top layer is see-through (the Peek tool). */
+  peekUntil = 0;
   private now = 0;
   private dt = 0;
 
   constructor(
     private readonly assets: AssetLoader,
     public level: Level,
-  ) {}
+  ) {
+    this.layout.fit(level.queue.window);
+  }
 
   reset(level: Level): void {
     this.level = level;
+    this.layout.fit(level.queue.window);
     this.animator.clear();
     this.hidden.clear();
     this.departing.clear();
@@ -143,9 +148,12 @@ export class BoardView {
     this.hidden.delete(key);
   }
 
-  fly(kind: string, from: Point, fromSize: number, to: () => Point, toSize: number, delay: number, reveal: string): void {
+  fly(kind: string, from: Point, fromSize: number, to: () => Point, toSize: number, delay: number, reveal: string, onLand?: (at: Point) => void): void {
     this.hide(reveal);
-    this.animator.fly(new Flight(kind, from, to, fromSize, toSize, this.now + delay, 0.3, () => this.hidden.delete(reveal)));
+    this.animator.fly(new Flight(kind, from, to, fromSize, toSize, this.now + delay, 0.3, () => {
+      this.hidden.delete(reveal);
+      onLand?.(to());
+    }));
   }
 
   closeBasket(id: number, delay: number): void {
@@ -230,6 +238,7 @@ export class BoardView {
 
   private drawPile(ctx: CanvasRenderingContext2D): void {
     const pile = this.level.pile;
+    const peeking = this.now < this.peekUntil;
     for (const it of pile.items()) {
       if (this.hidden.has(`p${it.id}`)) continue;
       const c = this.itemPoint(it);
@@ -237,7 +246,13 @@ export class BoardView {
       const sprite = this.assets.get(it.kind);
       const scale = this.itemScale(it);
       this.drawShadow(ctx, x, c.y, this.layout.radiusPx(it.r));
-      if (pile.isFree(it.id)) sprite.draw(ctx, x, c.y, scale);
+      const free = pile.isFree(it.id);
+      if (peeking) {
+        // See-through top layer: what covers something fades, and what's under it shows plainly.
+        ctx.globalAlpha = free && pile.covering(it.id) ? 0.28 : 1;
+        sprite.draw(ctx, x, c.y, scale);
+        ctx.globalAlpha = 1;
+      } else if (free) sprite.draw(ctx, x, c.y, scale);
       else sprite.drawShaded(ctx, x, c.y, scale);
       if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, this.layout.radiusPx(it.r));
     }

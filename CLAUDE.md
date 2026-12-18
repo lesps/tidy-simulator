@@ -18,4 +18,8 @@ Ad-free tidying game (TypeScript, Vite, Canvas 2D, PWA). See README.md for how i
 - Stacks are mixed items piled on each other, not piles of one kind.
 - Drawing happens in a 360x640 logical space (`src/render/Layout.ts`); `App` scales it to the screen.
 - Write tests first for rule or generator changes. Keep README, CHANGELOG and this file accurate to the code.
+- Runs, trinkets and the house plan only widen choice. Trinkets fold into the difficulty profile before generation; bought tools change the spec after it (`Run.withTools`), so they can only help. Keep it that way.
+- Save on every change. `GameScreen` calls `mode.save` after every move, `App` flushes the current screen on `pagehide` and `visibilitychange`, and `Resume` records which screen to reopen. A new screen that holds state must save it too.
+- Saves are versioned and cleaned on load (`Meta.clean`, `Progression.clean`, `Run.fromState`, `Resume.load`). Never let a newer build wipe or throw on older data; `readJson` keeps unreadable data under `<key>:unreadable`. Backups (`src/meta/Backup.ts`) must cover every key in `SAVE_KEYS`.
+- `test/ui.test.ts` drives the screens with a canvas that draws nothing; keep it passing when screens change.
 - Deploys go out from `main` through `.github/workflows/deploy.yml`; the Vite base path is `/tidy-simulator/`.

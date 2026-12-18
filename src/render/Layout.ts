@@ -15,13 +15,24 @@ export class BoardLayout {
   readonly pileY = 150;
   readonly pileW = 300;
   readonly basketBaseY = 140;
-  readonly basketGap = 104;
-  readonly basketScale = 1.5;
-  readonly slotIconSize = 30;
+  basketGap = 104;
+  basketScale = 1.5;
+  slotIconSize = 30;
+  slotSpread = 31;
   readonly trayY = 562;
   readonly trayGap = 60;
   readonly traySlotScale = 1.4;
   readonly trayItemSize = 42;
+
+  /** Shrinks the baskets a little when four are on screen (Wider counter), so they fit. */
+  fit(window: number): this {
+    const k = window >= 4 ? 0.8 : 1;
+    this.basketGap = 104 * k;
+    this.basketScale = 1.5 * k;
+    this.slotIconSize = 30 * k;
+    this.slotSpread = 31 * k;
+    return this;
+  }
 
   get pileH(): number {
     return this.pileW * PILE_HEIGHT;
@@ -42,7 +53,7 @@ export class BoardLayout {
 
   /** Centre of a wanted-item icon above a basket. */
   slotOffset(slot: number): Point {
-    return { x: (slot - 1) * 31, y: -64 };
+    return { x: (slot - 1) * this.slotSpread, y: -64 * (this.basketScale / 1.5) };
   }
 
   trayX(index: number, capacity: number): number {

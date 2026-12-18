@@ -63,6 +63,16 @@ export class LayeredPile {
     return this.has(id) && this.blockersOf(id).length === 0;
   }
 
+  /** True when this item lies over at least one other. */
+  covering(id: number): boolean {
+    const it = this.byId.get(id);
+    if (!it) return false;
+    return (this.neighbors.get(id) ?? []).some((n) => {
+      const live = this.byId.get(n.id);
+      return live !== undefined && it.z > live.z;
+    });
+  }
+
   freeItems(): Item[] {
     return this.items().filter((it) => this.isFree(it.id));
   }

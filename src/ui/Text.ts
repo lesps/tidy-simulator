@@ -23,6 +23,32 @@ export const Text = {
     ctx.fillText(text, x, y);
   },
 
+  /** Breaks text into lines no wider than maxW. */
+  wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number, size: number, weight = 600): string[] {
+    const lines: string[] = [];
+    let line = '';
+    for (const word of text.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && Text.width(ctx, next, size, weight) > maxW) {
+        lines.push(line);
+        line = word;
+      } else line = next;
+    }
+    if (line) lines.push(line);
+    return lines;
+  },
+
+  /** Draws wrapped text from (x, y) down; returns the y below the last line. */
+  para(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, style: TextStyle = {}): number {
+    const size = style.size ?? 13;
+    const lh = Math.round(size * 1.3);
+    for (const line of Text.wrap(ctx, text, maxW, size, style.weight ?? 600)) {
+      Text.draw(ctx, line, x, y, { weight: 600, ...style, size });
+      y += lh;
+    }
+    return y;
+  },
+
   width(ctx: CanvasRenderingContext2D, text: string, size: number, weight = 800): number {
     ctx.font = `${weight} ${size}px ${FONT}`;
     return ctx.measureText(text).width;

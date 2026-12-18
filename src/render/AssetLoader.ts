@@ -20,6 +20,7 @@ export interface ArtManifest {
 export class Sprite {
   private mask: Uint8ClampedArray | null = null;
   private dark: HTMLCanvasElement | null = null;
+  private shadow: HTMLCanvasElement | null = null;
 
   constructor(
     readonly id: string,
@@ -54,6 +55,22 @@ export class Sprite {
       this.dark = c;
     }
     ctx.drawImage(this.dark, x - this.anchor[0] * scale, y - this.anchor[1] * scale, this.w * scale, this.h * scale);
+  }
+
+  /** Draws the shape only, filled flat: unfound items in the recipe box. */
+  drawSilhouette(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
+    if (!this.shadow) {
+      const c = document.createElement('canvas');
+      c.width = this.w;
+      c.height = this.h;
+      const g = c.getContext('2d')!;
+      g.drawImage(this.image, 0, 0);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = '#8a7a86';
+      g.fillRect(0, 0, this.w, this.h);
+      this.shadow = c;
+    }
+    ctx.drawImage(this.shadow, x - this.anchor[0] * scale, y - this.anchor[1] * scale, this.w * scale, this.h * scale);
   }
 
   /** Scale that makes the sprite fit a square box of the given size. */

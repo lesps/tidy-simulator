@@ -15,6 +15,25 @@ Play it at https://lesps.github.io/tidy-simulator/. On a phone, use Share > Add 
 - **Help:** one free undo per level, and a hint that lights up something a basket wants. The hint also turns on by itself after 20 seconds without a move.
 - **Rooms:** 12 levels per room. Level 10 is an easier breather. Finishing level 12 opens Endless, which makes a fresh level each time. 24 stars opens the next room once there is one.
 
+## Runs
+
+A run is a trip through the house: a handful of short stops dealt from the rooms you have, each a little harder, with a shop between them and a harder final stop.
+
+- **Coins** come from each stop: 3, plus a coin per star and per combo (closing 3 baskets in a row without parking anything). Heat multiplies them.
+- **Shop:** three offers between stops, weighted by rarity. Charges (Undo, Magnifier, Peek, Second chance) are used up; passives (Bigger tray, Wider counter, Neat freak, Sweet tooth) last the run. Tools only ever add options: board changes are applied after the level is made.
+- **Trinkets** are tradeoffs worn before a run, as many as you have slots. Each has heat (+ harder, - easier). Total heat sets the coin multiplier (+25% per heat) and lowers the 3-star target.
+- **Losing a stop** ends the run, unless Second wind gives a spare life. Second chance (a rare tool) empties the tray back onto the pile once, for no stars.
+- **Keepsakes:** 3 stars at a stop earns that area's keepsake for each heat tier up to the run's heat (0, 2, 4, 6, 8), and finishing a run earns one. They buy nodes on the **house plan**: rooms for the deck, trinkets, trinket slots, shop tools and perks. Nothing on the plan makes levels easier.
+- **Recipe box:** every item you put away is collected, room by room.
+
+## Saves and backups
+
+Everything saves as you go: after every move (mid-level included), after every shop purchase, and when the app is hidden. Opening it again lands exactly where it was left, on the same pile.
+
+- Saves live in localStorage under `tidy:progress`, `tidy:meta`, `tidy:run` and `tidy:resume`. Each has a version and is cleaned on load: ids a version doesn't know are dropped, and data that can't be read is kept aside under `<key>:unreadable` rather than lost.
+- **Settings > Save a backup** shares or downloads a `tidy-YYYY-MM-DD.json` file (same approach as the Banana app). **Load a backup** shows what's in it, then **Merge** (keeps the best of both) or **Replace everything** (asks for a second tap).
+- At start the game asks the browser to keep its storage (`navigator.storage.persist()`).
+
 ## Running it
 
 ```
@@ -34,11 +53,12 @@ Every push to `main` runs the tests, builds, and deploys to GitHub Pages (`.gith
 | --- | --- |
 | `src/core` | The rules, with no drawing: `Item`, `ItemCatalog`, `LayeredPile`, `Basket`, `BasketQueue`, `Tray`, `Level` |
 | `src/gen` | Level generation: `Rng`, `DifficultyCurve`, `LevelGenerator`, `PlayerModel`, `Grader` |
-| `src/meta` | `Room`, `Progression` (stars and unlocks, saved in localStorage), `PlaySession` (undo and hints) |
+| `src/meta` | `Room` and its `Area`s, `Progression` (campaign stars), `Meta` (house plan, trinkets, recipe box, keepsakes, records), `PlaySession` (undo, hints, Second chance), `Resume` (where the game was left), `Backup`, `Store` |
+| `src/run` | `Run` (a run as plain, saved state), `Modifier` (how trinkets and perks fold into the run and the level profile), `Deck`, `Shop`, `Scorer` (combos and coin tallies) |
 | `src/levels` | `LevelSource`: baked campaign levels, or a fresh endless level |
-| `src/render` | `AssetLoader` (the only code that knows where art lives), `BoardLayout`, `BoardView`, `Animator` |
-| `src/ui` | `App` (canvas, scaling, input, screens), `HomeScreen`, `GameScreen`, `Button`, `Text` |
-| `src/data` | The Kitchen item catalog, rooms, and `levels.json` (baked campaign levels) |
+| `src/render` | `AssetLoader` (the only code that knows where art lives), `Layout`, `BoardView`, `Fx` (sparkles, floating text), `Sfx` (sounds made with Web Audio), `Icons` (UI icons, with drawn stand-ins for missing art) |
+| `src/ui` | `App` (canvas, scaling, input, screens, picking up where it was left), `GameScreen` with a `PlayMode` (campaign, endless or a run stop), `HomeScreen`, `RunSetupScreen`, `RunScreen`, `HousePlanScreen`, `CollectionScreen`, `SettingsScreen`, `MenuScreen` (scrolling list base) |
+| `src/data` | Item catalog, rooms, trinkets, perks, tools, the house plan, and `levels.json` (baked campaign levels) |
 
 ### Levels are solvable by construction
 
@@ -49,4 +69,9 @@ Every push to `main` runs the tests, builds, and deploys to GitHub Pages (`.gith
 - **A new item:** add it to `src/data/catalog.ts`, draw its sprite, and run `npm run art -- <art folder>`. An item with no sprite shows a lettered placeholder.
 - **Art:** `npm run art -- <art folder>` copies the sprites listed in that folder's `manifest.json` into `public/art`. The art is original pixel art made by code (Python + Pillow), kept outside this repo.
 - **Difficulty:** tune `src/gen/DifficultyCurve.ts`, then run `npm run bake` to regenerate the campaign. Bump `GENERATOR_VERSION` when the generator's output changes for the same seed.
-- **A new room:** add its items and a `Room` in `src/data/rooms.ts`, its backgrounds (`bg_<room>`, plus optional `_blue` and `_butter` variants), and rebake.
+- **A new room for runs:** add its items to the catalog, a `Room` with its areas (one background each) to `RUN_ROOMS` in `src/data/rooms.ts`, and take it out of `FUTURE_ROOMS`. The house plan already has a node for it. It shows as coming soon until all of its art is in the manifest.
+- **A new campaign room:** add it to `ROOMS` too, and rebake.
+- **A trinket or perk:** one `Modifier` entry in `src/data/trinkets.ts` or `perks.ts` (a `config` and/or `profile` function and a heat), plus a node in `src/data/plan.ts` if it should be unlocked. Limits in `src/run/Modifier.ts` keep stacks sane.
+- **A shop tool:** an entry in `src/data/tools.ts`; a charge also needs its button in `GameScreen`, a passive its effect in `Run.withTools` or `Run.coinsFor`.
+- **A save format change:** bump that save's version and teach its `clean` to read the old one. Never drop a save silently.
+- **UI art:** `ART.md` lists every sprite id the game looks for.
