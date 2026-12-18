@@ -1,0 +1,171 @@
+import { ItemCatalog } from '../core/ItemCatalog';
+
+/** One entry of art/manifest.json. Coordinates are native art pixels. */
+export interface SpriteInfo {
+  file: string;
+  w: number;
+  h: number;
+  anchor: [number, number];
+  footprintRadius?: number;
+  name?: string;
+}
+
+export interface ArtManifest {
+  version: number;
+  items: Record<string, SpriteInfo>;
+  ui: Record<string, SpriteInfo>;
+}
+
+/** A drawable image plus what the game needs to place it and hit-test it. */
+export class Sprite {
+  private mask: Uint8ClampedArray | null = null;
+  private dark: HTMLCanvasElement | null = null;
+
+  constructor(
+    readonly id: string,
+    readonly image: CanvasImageSource,
+    readonly w: number,
+    readonly h: number,
+    readonly anchor: readonly [number, number],
+    /** Radius from the anchor that covers every visible pixel. */
+    readonly footprint: number,
+  ) {}
+
+  /** Draws with the anchor at (x, y), scaled. */
+  draw(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
+    ctx.drawImage(this.image, x - this.anchor[0] * scale, y - this.anchor[1] * scale, this.w * scale, this.h * scale);
+  }
+
+  /** Draws a darkened copy, for items that are still covered. */
+  drawShaded(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
+    if (!this.dark) {
+      const c = document.createElement('canvas');
+      c.width = this.w;
+      c.height = this.h;
+      const g = c.getContext('2d')!;
+      g.drawImage(this.image, 0, 0);
+      const data = g.getImageData(0, 0, this.w, this.h);
+      for (let i = 0; i < data.data.length; i += 4) {
+        data.data[i] = data.data[i]! * 0.7;
+        data.data[i + 1] = data.data[i + 1]! * 0.68;
+        data.data[i + 2] = data.data[i + 2]! * 0.74;
+      }
+      g.putImageData(data, 0, 0);
+      this.dark = c;
+    }
+    ctx.drawImage(this.dark, x - this.anchor[0] * scale, y - this.anchor[1] * scale, this.w * scale, this.h * scale);
+  }
+
+  /** Scale that makes the sprite fit a square box of the given size. */
+  fit(size: number): number {
+    return size / (this.footprint * 2);
+  }
+
+  /** True when the native pixel at (px, py), measured from the anchor, is visible. */
+  hitsLocal(px: number, py: number): boolean {
+    const x = Math.floor(px + this.anchor[0]);
+    const y = Math.floor(py + this.anchor[1]);
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return false;
+    return this.alpha()[(y * this.w + x) * 4 + 3]! > 0;
+  }
+
+  private alpha(): Uint8ClampedArray {
+    if (!this.mask) {
+      const c = document.createElement('canvas');
+      c.width = this.w;
+      c.height = this.h;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(this.image, 0, 0);
+      this.mask = ctx.getImageData(0, 0, this.w, this.h).data;
+    }
+    return this.mask;
+  }
+}
+
+const NATIVE_SIZE = { S: 24, M: 32, L: 48 } as const;
+const PLACEHOLDER_COLORS = ['#e2564c', '#ee973c', '#d4a12c', '#3c8545', '#2a8586', '#3858ae', '#74479d', '#c45789'];
+
+/**
+ * The only place that knows where art comes from. Any id the manifest lacks
+ * gets a generated placeholder, so new art is a file drop plus a manifest entry.
+ */
+export class AssetLoader {
+  private readonly sprites = new Map<string, Sprite>();
+
+  constructor(
+    private readonly baseUrl: string,
+    private readonly catalog: ItemCatalog,
+  ) {}
+
+  async load(): Promise<void> {
+    const manifest = await this.fetchManifest();
+    const entries = manifest ? [...Object.entries(manifest.items), ...Object.entries(manifest.ui)] : [];
+    await Promise.all(
+      entries.map(async ([id, info]) => {
+        try {
+          const img = await this.loadImage(this.baseUrl + info.file);
+          const footprint = info.footprintRadius ?? Math.hypot(info.w, info.h) / 2;
+          this.sprites.set(id, new Sprite(id, img, info.w, info.h, info.anchor, footprint));
+        } catch {
+          /* falls back to a placeholder */
+        }
+      }),
+    );
+  }
+
+  /** The sprite for an item kind or ui id, never missing. */
+  get(id: string): Sprite {
+    let s = this.sprites.get(id);
+    if (!s) {
+      s = this.placeholder(id);
+      this.sprites.set(id, s);
+    }
+    return s;
+  }
+
+  has(id: string): boolean {
+    return this.sprites.has(id);
+  }
+
+  private async fetchManifest(): Promise<ArtManifest | null> {
+    try {
+      const res = await fetch(this.baseUrl + 'manifest.json');
+      return res.ok ? ((await res.json()) as ArtManifest) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private loadImage(url: string): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = url;
+    });
+  }
+
+  private placeholder(id: string): Sprite {
+    const kind = this.catalog.has(id) ? this.catalog.get(id) : null;
+    const size = kind ? NATIVE_SIZE[kind.size] : 32;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d')!;
+    let hash = 0;
+    for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+    ctx.fillStyle = PLACEHOLDER_COLORS[Math.abs(hash) % PLACEHOLDER_COLORS.length]!;
+    ctx.strokeStyle = '#2a1d2c';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(1.5, 1.5, size - 3, size - 3, size / 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fffdf7';
+    ctx.font = `bold ${Math.round(size / 2.4)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const label = (kind?.name ?? id).split(/[\s_]+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+    ctx.fillText(label, size / 2, size / 2 + 1);
+    return new Sprite(id, c, size, size, [size / 2, size / 2], size / 2);
+  }
+}

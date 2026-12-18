@@ -24,6 +24,10 @@ export class ItemCatalog {
     return k;
   }
 
+  has(id: string): boolean {
+    return this.kinds.has(id);
+  }
+
   all(): ItemKind[] {
     return [...this.kinds.values()];
   }
