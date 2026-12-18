@@ -1,0 +1,44 @@
+export type SizeClass = 'S' | 'M' | 'L';
+
+export interface ItemKind {
+  id: string;
+  name: string;
+  size: SizeClass;
+  /** Variety family: kinds that look alike and that baskets ask for by name. */
+  group?: string;
+}
+
+/** Footprint radius as a fraction of the pile's width. */
+const RADIUS: Record<SizeClass, number> = { S: 0.065, M: 0.085, L: 0.11 };
+
+export class ItemCatalog {
+  private readonly kinds = new Map<string, ItemKind>();
+
+  constructor(kinds: ItemKind[]) {
+    for (const k of kinds) this.kinds.set(k.id, k);
+  }
+
+  get(id: string): ItemKind {
+    const k = this.kinds.get(id);
+    if (!k) throw new Error(`unknown item kind ${id}`);
+    return k;
+  }
+
+  all(): ItemKind[] {
+    return [...this.kinds.values()];
+  }
+
+  radiusOf(id: string): number {
+    return RADIUS[this.get(id).size];
+  }
+
+  /** Other kinds in the same variety family, from the given pool. */
+  siblings(id: string, pool: readonly string[]): string[] {
+    const g = this.get(id).group;
+    return g ? pool.filter((k) => k !== id && this.get(k).group === g) : [];
+  }
+
+  nameOf(id: string): string {
+    return this.get(id).name;
+  }
+}

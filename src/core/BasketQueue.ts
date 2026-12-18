@@ -1,0 +1,51 @@
+import { Basket } from './Basket';
+
+export interface Accepted {
+  basket: Basket;
+  slot: number;
+  closed: boolean;
+}
+
+/** Baskets arrive in a fixed order; the first `window` open ones are on screen. */
+export class BasketQueue {
+  constructor(
+    readonly baskets: Basket[],
+    readonly window: number,
+  ) {}
+
+  open(): Basket[] {
+    return this.baskets.filter((b) => !b.isFull);
+  }
+
+  visible(): Basket[] {
+    return this.open().slice(0, this.window);
+  }
+
+  /** The baskets that will slide in next, in order. */
+  upcoming(count = 1): Basket[] {
+    return this.open().slice(this.window, this.window + count);
+  }
+
+  wants(kind: string): boolean {
+    return this.visible().some((b) => b.slotFor(kind) >= 0);
+  }
+
+  accept(kind: string): Accepted | null {
+    for (const basket of this.visible()) {
+      const slot = basket.fill(kind);
+      if (slot >= 0) return { basket, slot, closed: basket.isFull };
+    }
+    return null;
+  }
+
+  get isDone(): boolean {
+    return this.baskets.every((b) => b.isFull);
+  }
+
+  clone(): BasketQueue {
+    return new BasketQueue(
+      this.baskets.map((b) => b.clone()),
+      this.window,
+    );
+  }
+}
