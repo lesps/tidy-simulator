@@ -3,7 +3,7 @@ import { BuyCheck } from '../meta/Meta';
 import { iconFor, Icons } from '../render/Icons';
 import { VIEW_W } from '../render/Layout';
 import type { App } from './App';
-import { Button } from './Button';
+import { Button, QUIET } from './Button';
 import { card, MenuScreen } from './MenuScreen';
 import { Text } from './Text';
 
@@ -40,7 +40,8 @@ export class HousePlanScreen extends MenuScreen {
     const m = this.app.meta;
     const buttons: Button[] = [];
     const items: typeof this.items = [];
-    let y = 96;
+    const buttons0 = [new Button(X + 14, 92, W - 28, 36, 'See your house', () => this.app.openHouse(), QUIET)];
+    let y = 144;
     for (const branch of BRANCHES) {
       items.push({ y, label: branch });
       y += 24;
@@ -62,14 +63,14 @@ export class HousePlanScreen extends MenuScreen {
       y += 8;
     }
     this.items = items;
-    this.rows.buttons = buttons;
+    this.rows.buttons = [...buttons0, ...buttons];
     this.contentH = y;
   }
 
   protected drawContent(ctx: CanvasRenderingContext2D): void {
     const a = this.app.assets;
     const m = this.app.meta;
-    card(ctx, X, 8, W, 76, '#fff3d6');
+    card(ctx, X, 8, W, 128, '#fff3d6');
     Icons.draw(ctx, a, 'ui_keepsake', X + 26, 32, 28);
     Text.draw(ctx, `${m.points} keepsake${m.points === 1 ? '' : 's'} to spend`, X + 48, 32, { size: 17, align: 'left' });
     Text.draw(ctx, 'Earn them with 3 stars at a run stop. Each stop', X + 14, 56, { size: 11, weight: 700, color: '#76462e', align: 'left' });

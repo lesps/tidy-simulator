@@ -17,6 +17,10 @@ Sprites come from the art folder's `manifest.json` (`npm run art -- <folder>`). 
 | `ui_house`, `ui_recipe_box`, `ui_settings` | home screen buttons | yes |
 | `ui_life` | spare lives on the run map | yes |
 
-Art for the other six rooms (items, backdrops, mechanic UI), the per-area `keepsake_<area>` icons and the house picture (`before_<room>`, `after_<room>`, `ui_house_frame`) are in the art folder too, ready for when those features are built.
+| `keepsake_<area>` | keepsakes standing in the house picture | yes, all 24 |
+| `before_<room>`, `after_<room>` (with `keepsakeSpots`) | room pictures in Your house | yes |
+| `ui_house_frame` (with `slots`, `slotSize`) | the house picture's frame | yes |
+
+Each room's mechanic UI (pairs, drawers, fragile, dust, chest and key, boxes) is in the art folder but not used until those rules are built.
 
 A room joins runs once every background and item it lists is in the manifest (`Room.art`).

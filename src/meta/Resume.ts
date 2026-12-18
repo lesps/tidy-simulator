@@ -9,11 +9,12 @@ export type ResumePoint =
   | { screen: 'home' }
   | { screen: 'plan' }
   | { screen: 'box' }
+  | { screen: 'house' }
   | { screen: 'setup' }
   | { screen: 'settings' };
 
 const KEY = 'resume';
-const SCREENS = ['level', 'run', 'home', 'plan', 'box', 'setup', 'settings'];
+const SCREENS = ['level', 'run', 'home', 'plan', 'house', 'box', 'setup', 'settings'];
 
 export class Resume {
   constructor(private readonly store: Store) {}

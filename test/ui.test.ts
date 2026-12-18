@@ -80,7 +80,7 @@ function pressLabel(group: { buttons: { label: string; enabled: boolean; onClick
 describe('screens', () => {
   it('home, plan, recipe box and settings draw without errors', async () => {
     const { app } = await boot();
-    for (const open of ['home', 'openPlan', 'openBox', 'openSettings', 'openSetup'] as const) {
+    for (const open of ['home', 'openPlan', 'openHouse', 'openBox', 'openSettings', 'openSetup'] as const) {
       (app as unknown as Record<string, () => void>)[open]!();
       frame(app, 3);
     }

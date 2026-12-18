@@ -1,5 +1,5 @@
 import { Room } from '../meta/Room';
-import { KITCHEN_KINDS, LIVING_ROOM_KINDS } from './catalog';
+import { ATTIC_KINDS, BATHROOM_KINDS, BEDROOM_KINDS, CRAFT_ROOM_KINDS, GARAGE_KINDS, ItemKindList, KITCHEN_KINDS, LIVING_ROOM_KINDS, STUDY_KINDS } from './catalog';
 
 export const KITCHEN = new Room('kitchen', 'Kitchen', KITCHEN_KINDS.map((k) => k.id), 12, 24, [
   { name: 'Counter', background: 'bg_kitchen' },
@@ -13,21 +13,25 @@ export const LIVING_ROOM = new Room('living_room', 'Living room', LIVING_ROOM_KI
   { name: 'Coffee table', background: 'bg_living_room_green' },
 ]);
 
+const room = (id: string, name: string, kinds: ItemKindList, areas: [string, string][]) =>
+  new Room(id, name, kinds.map((k) => k.id), 12, 24, areas.map(([n, background]) => ({ name: n, background })));
+
+export const BEDROOM = room('bedroom', 'Bedroom', BEDROOM_KINDS, [['Bed', 'bg_bedroom'], ['Dresser', 'bg_bedroom_sage'], ['Closet', 'bg_bedroom_blue']]);
+export const STUDY = room('study', 'Study', STUDY_KINDS, [['Desk', 'bg_study'], ['Bookcase', 'bg_study_blue'], ['Window seat', 'bg_study_butter']]);
+export const BATHROOM = room('bathroom', 'Bathroom', BATHROOM_KINDS, [['Sink', 'bg_bathroom'], ['Bathtub', 'bg_bathroom_mint'], ['Vanity', 'bg_bathroom_dusk']]);
+export const CRAFT_ROOM = room('craft_room', 'Craft room', CRAFT_ROOM_KINDS, [['Sewing table', 'bg_craft_room'], ['Easel', 'bg_craft_room_blue'], ['Supply shelf', 'bg_craft_room_dusk']]);
+export const ATTIC = room('attic', 'Attic', ATTIC_KINDS, [['Trunk', 'bg_attic'], ['Rafters', 'bg_attic_blue'], ['Wardrobe', 'bg_attic_dusk']]);
+export const GARAGE = room('garage', 'Garage', GARAGE_KINDS, [['Workbench', 'bg_garage'], ['Tool wall', 'bg_garage_blue'], ['Storage shelves', 'bg_garage_butter']]);
+
 /** The campaign's rooms, in order. */
 export const ROOMS: Room[] = [KITCHEN];
 
 /**
- * Rooms a run can add to its deck through the house plan. A room is only offered once its
- * art is in the manifest; until then the plan shows it as coming soon.
+ * Rooms a run can deal. The Kitchen is always in; each other room is bought on the house plan,
+ * in this order of cost, and only offered once all of its art is in the manifest. A new room is
+ * its items in the catalog, an entry here, and its art.
  */
-export const RUN_ROOMS: Room[] = [KITCHEN, LIVING_ROOM];
+export const RUN_ROOMS: Room[] = [KITCHEN, LIVING_ROOM, BEDROOM, STUDY, BATHROOM, CRAFT_ROOM, ATTIC, GARAGE];
 
 /** Rooms planned but not yet drawn or written, shown as coming soon on the house plan. */
-export const FUTURE_ROOMS = [
-  { id: 'bedroom', name: 'Bedroom' },
-  { id: 'study', name: 'Study' },
-  { id: 'bathroom', name: 'Bathroom' },
-  { id: 'craft_room', name: 'Craft room' },
-  { id: 'garage', name: 'Garage' },
-  { id: 'attic', name: 'Attic' },
-];
+export const FUTURE_ROOMS: { id: string; name: string }[] = [];

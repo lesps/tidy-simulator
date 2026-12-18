@@ -32,7 +32,7 @@ export interface PlanNode {
  * its own. A new node is one entry here.
  */
 export const PLAN: readonly PlanNode[] = [
-  ...RUN_ROOMS.slice(1).map((r): PlanNode => ({ id: `room_${r.id}`, name: r.name, blurb: `Adds the ${r.name.toLowerCase()} to the deck.`, branch: 'Rooms', cost: 3, requires: [], unlock: { type: 'room', id: r.id } })),
+  ...RUN_ROOMS.slice(1).map((r, i): PlanNode => ({ id: `room_${r.id}`, name: r.name, blurb: `Adds the ${r.name.toLowerCase()} to the deck.`, branch: 'Rooms', cost: 3 + Math.floor(i / 2), requires: [], unlock: { type: 'room', id: r.id } })),
   ...FUTURE_ROOMS.map((r): PlanNode => ({ id: `room_${r.id}`, name: r.name, blurb: `Adds the ${r.name.toLowerCase()} to the deck.`, branch: 'Rooms', cost: 3, requires: [], unlock: { type: 'room', id: r.id } })),
   { id: 'slot_2', name: 'Second trinket slot', blurb: 'Wear two trinkets at once.', branch: 'Trinkets', cost: 2, requires: [], unlock: { type: 'slot' } },
   { id: 'slot_3', name: 'Third trinket slot', blurb: 'Wear three trinkets at once.', branch: 'Trinkets', cost: 4, requires: ['slot_2'], unlock: { type: 'slot' } },

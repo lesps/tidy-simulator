@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (2026-12-18)
+
+- Six more rooms for runs: Bedroom, Study, Bathroom, Craft room, Attic and Garage, each with its items and three areas, bought on the house plan for 3 to 6 keepsakes. They play by the Kitchen's rules for now.
+- Your house: a picture of the whole house on the house plan, where each room goes from messy to tidy once every area has a keepsake, with the keepsakes shown inside.
+- The run setup lists the trinkets still to get on the house plan.
+- Final art for the keepsake, lock, life and home button icons.
+
 ## 0.3.0 (2026-12-18)
 
 - Runs: a trip through the house with short stops that ramp up, a shop between stops, and a harder final stop. Coins from stars and combos, multiplied by heat.

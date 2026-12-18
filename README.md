@@ -24,6 +24,9 @@ A run is a trip through the house: a handful of short stops dealt from the rooms
 - **Trinkets** are tradeoffs worn before a run, as many as you have slots. Each has heat (+ harder, - easier). Total heat sets the coin multiplier (+25% per heat) and lowers the 3-star target.
 - **Losing a stop** ends the run, unless Second wind gives a spare life. Second chance (a rare tool) empties the tray back onto the pile once, for no stars.
 - **Keepsakes:** 3 stars at a stop earns that area's keepsake for each heat tier up to the run's heat (0, 2, 4, 6, 8), and finishing a run earns one. They buy nodes on the **house plan**: rooms for the deck, trinkets, trinket slots, shop tools and perks. Nothing on the plan makes levels easier.
+- **Rooms:** the Kitchen, then the Living room, Bedroom, Study, Bathroom, Craft room, Attic and Garage, bought on the house plan (3 to 6 keepsakes, rising). Each room has three areas with their own backdrop. For now every room plays by the Kitchen's rules; each room's own twist (pairs, drawers, fragile items, dust, a chest and key, boxes) is drawn but not built yet, and the items carry `traits` ready for it.
+- **Trinkets:** four to start (Long lease, Quick tidy, Small tray, Cozy blanket); the other five are on the house plan, and the run setup lists them as locked.
+- **Your house:** the house plan's **See your house** shows each room messy until every area has a keepsake, then tidy, with the keepsakes earned standing in it.
 - **Recipe box:** every item you put away is collected, room by room.
 
 ## Saves and backups
@@ -69,7 +72,7 @@ Every push to `main` runs the tests, builds, and deploys to GitHub Pages (`.gith
 - **A new item:** add it to `src/data/catalog.ts`, draw its sprite, and run `npm run art -- <art folder>`. An item with no sprite shows a lettered placeholder.
 - **Art:** `npm run art -- <art folder>` copies the sprites listed in that folder's `manifest.json` into `public/art`. The art is original pixel art made by code (Python + Pillow), kept outside this repo.
 - **Difficulty:** tune `src/gen/DifficultyCurve.ts`, then run `npm run bake` to regenerate the campaign. Bump `GENERATOR_VERSION` when the generator's output changes for the same seed.
-- **A new room for runs:** add its items to the catalog, a `Room` with its areas (one background each) to `RUN_ROOMS` in `src/data/rooms.ts`, and take it out of `FUTURE_ROOMS`. The house plan already has a node for it. It shows as coming soon until all of its art is in the manifest.
+- **A new room for runs:** add its items to the catalog and a `Room` with its areas (one background each) to `RUN_ROOMS` in `src/data/rooms.ts`. The house plan gives it a node, priced by its place in the list. It shows as coming soon until all of its art is in the manifest, and it needs `keepsake_<area>`, `before_<room>`, `after_<room>` and a slot on `ui_house_frame` (`test/rooms.test.ts` checks all of this).
 - **A new campaign room:** add it to `ROOMS` too, and rebake.
 - **A trinket or perk:** one `Modifier` entry in `src/data/trinkets.ts` or `perks.ts` (a `config` and/or `profile` function and a heat), plus a node in `src/data/plan.ts` if it should be unlocked. Limits in `src/run/Modifier.ts` keep stacks sane.
 - **A shop tool:** an entry in `src/data/tools.ts`; a charge also needs its button in `GameScreen`, a passive its effect in `Run.withTools` or `Run.coinsFor`.

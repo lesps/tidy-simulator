@@ -8,6 +8,11 @@ export interface ItemKind {
   group?: string;
   /** Broad kind of thing (something to read, something soft), for baskets that take any of them. */
   category?: string;
+  /**
+   * What a room's own rule would make of this kind once that rule is built: `pair_same` and
+   * `pair_mirror` (Bedroom pairs), `fragile` (Bathroom), `key` (Attic). Play ignores them for now.
+   */
+  traits?: string[];
 }
 
 /** Footprint radius as a fraction of the pile's width. */

@@ -1,5 +1,5 @@
 import { perkById } from '../data/perks';
-import { trinketById } from '../data/trinkets';
+import { TRINKETS, trinketById } from '../data/trinkets';
 import { VIEW_W } from '../render/Layout';
 import { iconFor, Icons } from '../render/Icons';
 import { coinMultiplier, foldConfig, heatOf } from '../run/Modifier';
@@ -13,7 +13,7 @@ const ROW = 68;
 const X = 16;
 const W = VIEW_W - 32;
 
-type Row = { y: number; title: string; blurb: string; heat: number | null; on: boolean; icon: string | null } | { y: number; label: string };
+type Row = { y: number; title: string; blurb: string; heat: number | null; on: boolean; icon: string | null; locked?: boolean } | { y: number; label: string };
 
 /** Picks trinkets and a perk before a run, showing what they add up to. */
 export class RunSetupScreen extends MenuScreen {
@@ -47,6 +47,18 @@ export class RunSetupScreen extends MenuScreen {
     if (m.slots < 4) {
       items.push({ y, label: 'More trinket slots are on the house plan.' });
       y += 26;
+    }
+    const locked = TRINKETS.filter((t) => !m.trinkets.includes(t.id));
+    if (locked.length) {
+      y += 6;
+      items.push({ y, label: 'More trinkets to get on the house plan' });
+      y += 22;
+      for (const t of locked) {
+        items.push({ y, title: t.name, blurb: t.blurb, heat: t.heat, on: false, icon: iconFor('trinket', t.id), locked: true });
+        const b = new Button(W - 62, y + 15, 70, 32, 'Plan', () => this.app.openPlan(), QUIET);
+        buttons.push(b);
+        y += ROW + 8;
+      }
     }
     if (m.perks.length) {
       y += 10;
@@ -89,6 +101,7 @@ export class RunSetupScreen extends MenuScreen {
         Text.draw(ctx, r.label, X + 4, r.y + 8, { size: 13, color: '#76462e', align: 'left' });
         continue;
       }
+      ctx.globalAlpha = r.locked ? 0.6 : 1;
       card(ctx, X, r.y, W, ROW, r.on ? '#e5f3dc' : '#fffaec');
       const tx = r.icon ? X + 50 : X + 14;
       if (r.icon) Icons.draw(ctx, this.app.assets, r.icon, X + 27, r.y + ROW / 2, 30);
@@ -100,6 +113,8 @@ export class RunSetupScreen extends MenuScreen {
       }
       for (const [i, line] of Text.wrap(ctx, r.blurb, W - (tx - X) - 84, 12).slice(0, 2).entries())
         Text.draw(ctx, line, tx, r.y + 38 + i * 15, { size: 12, weight: 600, align: 'left', color: '#4a3a46' });
+      if (r.locked) Icons.draw(ctx, this.app.assets, 'ui_lock', X + 40, r.y + ROW / 2 + 10, 14);
+      ctx.globalAlpha = 1;
     }
   }
 

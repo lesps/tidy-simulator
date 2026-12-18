@@ -18,6 +18,7 @@ import { CollectionScreen } from './CollectionScreen';
 import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
 import { HousePlanScreen } from './HousePlanScreen';
+import { HouseScreen } from './HouseScreen';
 import { CampaignMode, EndlessMode, RunMode } from './PlayMode';
 import { RunEndScreen, RunScreen } from './RunScreen';
 import { RunSetupScreen } from './RunSetupScreen';
@@ -133,6 +134,8 @@ export class App {
           return this.openSetup();
         case 'plan':
           return this.openPlan();
+        case 'house':
+          return this.openHouse();
         case 'box':
           return this.openBox();
         case 'settings':
@@ -256,6 +259,11 @@ export class App {
   openPlan(): void {
     this.resume.save({ screen: 'plan' });
     this.show(new HousePlanScreen(this));
+  }
+
+  openHouse(): void {
+    this.resume.save({ screen: 'house' });
+    this.show(new HouseScreen(this));
   }
 
   openBox(): void {

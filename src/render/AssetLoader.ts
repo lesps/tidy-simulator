@@ -8,6 +8,11 @@ export interface SpriteInfo {
   anchor: [number, number];
   footprintRadius?: number;
   name?: string;
+  /** House picture frame: where each room's picture goes, and its size. */
+  slots?: Record<string, [number, number]>;
+  slotSize?: [number, number];
+  /** Room pictures: where the room's three keepsakes stand, in picture pixels. */
+  keepsakeSpots?: [number, number][];
 }
 
 export interface ArtManifest {
@@ -108,6 +113,7 @@ const PLACEHOLDER_COLORS = ['#e2564c', '#ee973c', '#d4a12c', '#3c8545', '#2a8586
  */
 export class AssetLoader {
   private readonly sprites = new Map<string, Sprite>();
+  private readonly infos = new Map<string, SpriteInfo>();
 
   constructor(
     private readonly baseUrl: string,
@@ -123,6 +129,7 @@ export class AssetLoader {
           const img = await this.loadImage(this.baseUrl + info.file);
           const footprint = info.footprintRadius ?? Math.hypot(info.w, info.h) / 2;
           this.sprites.set(id, new Sprite(id, img, info.w, info.h, info.anchor, footprint));
+          this.infos.set(id, info);
         } catch {
           /* falls back to a placeholder */
         }
@@ -138,6 +145,11 @@ export class AssetLoader {
       this.sprites.set(id, s);
     }
     return s;
+  }
+
+  /** The manifest entry for a loaded sprite, for art that carries layout data. */
+  info(id: string): SpriteInfo | undefined {
+    return this.infos.get(id);
   }
 
   has(id: string): boolean {
