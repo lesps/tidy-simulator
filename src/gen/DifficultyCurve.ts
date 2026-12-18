@@ -35,20 +35,20 @@ export class DifficultyCurve {
 
   profileAt(tRaw: number): DifficultyProfile {
     const t = clamp01(tRaw);
-    const depthCap = Math.round(lerp(2, 6, t));
-    const target = 0.95 - 0.62 * t;
+    const depthCap = Math.round(lerp(3, 7, t));
+    const target = Math.max(0.2, 0.88 - 1.2 * t);
     return {
       t,
-      baskets: Math.round(lerp(7, 36, t ** 1.1)),
-      kinds: Math.round(lerp(6, 24, t)),
+      baskets: Math.round(lerp(8, 36, t ** 1.1)),
+      kinds: Math.round(lerp(7, 24, t)),
       depthCap,
-      trayCapacity: 5,
-      traySlack: t < 0.12 ? 3 : t < 0.45 ? 2 : t < 0.8 ? 1 : 0,
+      trayCapacity: t < 0.3 ? 5 : 4,
+      traySlack: t < 0.08 ? 2 : t < 0.3 ? 1 : 0,
       window: t < 0.8 ? 3 : 2,
-      outOfOrder: lerp(0.05, 0.45, t),
-      coverage: lerp(0.5, 0.9, t),
+      outOfOrder: lerp(0.15, 0.5, t),
+      coverage: lerp(0.65, 0.95, t),
       density: 1,
-      stackRate: lerp(0.12, 0.5, t),
+      stackRate: lerp(0.2, 0.55, t),
       stackMax: Math.min(depthCap + 1, 2 + Math.round(t * 4)),
       varietyRate: lerp(0.15, 0.7, t),
       targetBand: [clamp01(target - 0.15), clamp01(target + 0.15)],

@@ -10,7 +10,15 @@ const CLOSE_LEAVE = 0.3;
 /** What a press landed on. */
 export type BoardTarget =
   | { type: 'item'; id: number; kind: string }
+  | { type: 'tray'; id: number; kind: string; at: Point }
   | { type: 'slot'; kind: string; at: Point };
+
+/** An item following the player's finger. */
+export interface Drag {
+  kind: string;
+  at: Point;
+  size: number;
+}
 
 /**
  * Draws a level and owns its purely visual state: what is in flight, what is hidden
@@ -25,6 +33,11 @@ export class BoardView {
   private readonly departing = new Map<number, number>();
   private readonly wiggles = new Map<number, number>();
   hintId: number | null = null;
+  /** Item picked up by a tap, waiting for the player to choose a basket. */
+  lifted: number | null = null;
+  /** Baskets that would take the lifted or dragged item. */
+  choices = new Set<number>();
+  drag: Drag | null = null;
   private now = 0;
   private dt = 0;
 
@@ -41,6 +54,13 @@ export class BoardView {
     this.wiggles.clear();
     this.glide.clear();
     this.hintId = null;
+    this.clearChoice();
+  }
+
+  clearChoice(): void {
+    this.lifted = null;
+    this.choices.clear();
+    this.drag = null;
   }
 
   get busy(): boolean {
@@ -119,6 +139,10 @@ export class BoardView {
     this.hidden.add(key);
   }
 
+  show(key: string): void {
+    this.hidden.delete(key);
+  }
+
   fly(kind: string, from: Point, fromSize: number, to: () => Point, toSize: number, delay: number, reveal: string): void {
     this.hide(reveal);
     this.animator.fly(new Flight(kind, from, to, fromSize, toSize, this.now + delay, 0.3, () => this.hidden.delete(reveal)));
@@ -159,9 +183,30 @@ export class BoardView {
     }
     for (const e of this.level.tray.contents()) {
       const at = this.trayPoint(e.itemId);
-      if (Math.abs(p.x - at.x) < 26 && Math.abs(p.y - at.y) < 26) return { type: 'slot', kind: e.kind, at };
+      if (Math.abs(p.x - at.x) < 28 && Math.abs(p.y - at.y) < 28) return { type: 'tray', id: e.itemId, kind: e.kind, at };
     }
     return null;
+  }
+
+  /** The open basket under a point, counting the icons above it and a margin around it. */
+  basketAt(p: Point): number | null {
+    const L = this.layout;
+    if (p.y < L.basketBaseY - 95 || p.y > L.basketBaseY + 45) return null;
+    let best: number | null = null;
+    let bestDx = L.basketGap / 2;
+    for (const b of this.rowBaskets()) {
+      if (b.isFull) continue;
+      const dx = Math.abs(p.x - this.basketX(b.id));
+      if (dx < bestDx) {
+        bestDx = dx;
+        best = b.id;
+      }
+    }
+    return best;
+  }
+
+  overTray(p: Point): boolean {
+    return Math.abs(p.y - this.layout.trayY) < 45;
   }
 
   // ---- drawing ----
@@ -174,6 +219,12 @@ export class BoardView {
       const { p, size } = f.position(this.now);
       const s = this.assets.get(f.kind);
       s.draw(ctx, p.x, p.y, s.fit(size));
+    }
+    if (this.drag) {
+      const d = this.drag;
+      const s = this.assets.get(d.kind);
+      this.drawShadow(ctx, d.at.x + 4, d.at.y + 10, d.size / 2);
+      s.draw(ctx, d.at.x, d.at.y, s.fit(d.size * 1.1));
     }
   }
 
@@ -188,7 +239,7 @@ export class BoardView {
       this.drawShadow(ctx, x, c.y, this.layout.radiusPx(it.r));
       if (pile.isFree(it.id)) sprite.draw(ctx, x, c.y, scale);
       else sprite.drawShaded(ctx, x, c.y, scale);
-      if (this.hintId === it.id) this.drawGlow(ctx, x, c.y, this.layout.radiusPx(it.r));
+      if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, this.layout.radiusPx(it.r));
     }
   }
 
@@ -228,6 +279,7 @@ export class BoardView {
       const leave = closing ? Math.max(0, this.now - closingAt! - CLOSE_HOLD) / CLOSE_LEAVE : 0;
       ctx.globalAlpha = 1 - leave;
       const y = L.basketBaseY - leave * 30;
+      if (!closing && this.choices.has(b.id)) this.drawChoice(ctx, x, y);
       this.assets.get(closing ? 'ui_basket_closed' : 'ui_basket').draw(ctx, x, y, L.basketScale);
       if (!closing) {
         b.wants.forEach((kind, s) => {
@@ -248,6 +300,17 @@ export class BoardView {
       }
       ctx.globalAlpha = 1;
     }
+  }
+
+  private drawChoice(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+    const pulse = 0.55 + 0.25 * Math.sin(this.now * 6);
+    ctx.fillStyle = `rgba(255, 236, 140, ${pulse})`;
+    ctx.strokeStyle = '#e0a526';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x - 48, y - 88, 96, 122, 14);
+    ctx.fill();
+    ctx.stroke();
   }
 
   private drawCheck(ctx: CanvasRenderingContext2D, x: number, y: number): void {
@@ -275,6 +338,7 @@ export class BoardView {
       if (this.hidden.has(`t${e.itemId}`)) continue;
       const s = this.assets.get(e.kind);
       s.draw(ctx, x, L.trayY, s.fit(L.trayItemSize));
+      if (this.lifted === e.itemId) this.drawGlow(ctx, x, L.trayY, L.trayItemSize / 2);
     }
     if (full) {
       ctx.strokeStyle = `rgba(178, 51, 60, ${0.5 + 0.3 * Math.sin(this.now * 5)})`;

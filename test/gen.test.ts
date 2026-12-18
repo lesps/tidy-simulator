@@ -196,4 +196,28 @@ describe('Varieties and stacks', () => {
     expect(share(8)).toBeGreaterThan(share(0));
     expect(share(8)).toBeGreaterThan(0.3);
   });
+  it('most baskets share a kind with another basket on screen, so where an item goes is a choice', () => {
+    const shared = (n: number) => {
+      let hits = 0;
+      let total = 0;
+      for (let s = 0; s < 20; s++) {
+        const { spec } = fastGen.generate(`sh:${n}:${s}`, curve.forLevel(n));
+        spec.baskets.forEach((b, i) => {
+          if (i === 0) return;
+          const recent = new Set(spec.baskets.slice(Math.max(0, i - spec.window + 1), i).flat());
+          total++;
+          if (b.some((k) => recent.has(k))) hits++;
+        });
+      }
+      return hits / total;
+    };
+    expect(shared(0)).toBeGreaterThan(0.5);
+    expect(shared(11)).toBeGreaterThan(0.5);
+  });
+
+  it('the Kitchen ramps to a tighter tray and a harder target', () => {
+    expect(curve.forLevel(0).trayCapacity).toBe(5);
+    expect(curve.forLevel(11).trayCapacity).toBe(4);
+    expect(curve.forLevel(11).targetBand[1]).toBeLessThanOrEqual(0.65);
+  });
 });

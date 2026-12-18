@@ -20,7 +20,10 @@ export class Grader {
     for (let p = 0; p < this.playouts; p++) {
       const lv = start.clone();
       let steps = 0;
-      while (!lv.isComplete && steps++ < limit) lv.tap(this.model.choose(lv, rng));
+      while (!lv.isOver && steps++ < limit) {
+        const m = this.model.move(lv, rng);
+        lv.place(m.itemId, m.dest);
+      }
       if (lv.isComplete && lv.overflows === 0) threeStars++;
       overflows += lv.isComplete ? lv.overflows : 99;
     }

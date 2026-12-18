@@ -1,4 +1,4 @@
-import { Level, TapEvent } from '../core/Level';
+import { Destination, Level, TapEvent } from '../core/Level';
 
 /** One attempt at a level: wraps the rules with undo and hints. */
 export class PlaySession {
@@ -13,8 +13,16 @@ export class PlaySession {
   }
 
   tap(itemId: number): TapEvent[] {
+    return this.record(() => this.level.tap(itemId));
+  }
+
+  place(itemId: number, dest: Destination): TapEvent[] {
+    return this.record(() => this.level.place(itemId, dest));
+  }
+
+  private record(move: () => TapEvent[]): TapEvent[] {
     const before = this.level.clone();
-    const events = this.level.tap(itemId);
+    const events = move();
     if (events.length > 0 && events[0]!.type !== 'blocked') this.history.push(before);
     return events;
   }

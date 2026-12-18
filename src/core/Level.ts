@@ -11,7 +11,14 @@ export type TapEvent =
   | { type: 'trayToBasket'; itemId: number; basketId: number; slot: number }
   | { type: 'basketClosed'; basketId: number }
   | { type: 'overflow'; itemId: number }
-  | { type: 'complete'; stars: number };
+  | { type: 'complete'; stars: number }
+  | { type: 'failed' };
+
+/** Where the player sends an item: a basket on screen, or the tray. */
+export type Destination = { basket: number } | 'tray';
+
+/** The tray overflowing this many times loses the level. */
+export const MAX_OVERFLOWS = 3;
 
 /** Everything needed to rebuild a level's starting position. */
 export interface LevelLayout {
@@ -55,41 +62,85 @@ export class Level {
   }
 
   get stars(): number {
-    return Math.max(1, 3 - this.overflowCount);
+    return Math.max(0, 3 - this.overflowCount);
   }
 
   get isComplete(): boolean {
     return this.queue.isDone;
   }
 
-  tap(itemId: number): TapEvent[] {
-    if (this.isComplete || !this.pile.has(itemId)) return [];
-    const blockers = this.pile.blockersOf(itemId);
-    if (blockers.length > 0) return [{ type: 'blocked', itemId, blockers: blockers.map((b) => b.id) }];
+  get isFailed(): boolean {
+    return this.overflowCount >= MAX_OVERFLOWS;
+  }
 
-    const item = this.pile.remove(itemId);
-    const events: TapEvent[] = [];
-    const placed = this.queue.accept(item.kind);
-    if (placed) {
-      events.push({ type: 'toBasket', itemId, basketId: placed.basket.id, slot: placed.slot });
-      if (placed.closed) {
-        events.push({ type: 'basketClosed', basketId: placed.basket.id });
-        this.flushTray(events);
-      }
-    } else {
-      if (this.tray.isFull) {
-        const oldest = this.tray.shiftOldest()!;
-        const back = this.parked.get(oldest.itemId)!;
-        this.parked.delete(oldest.itemId);
-        this.pile.restoreOnTop(back);
-        this.overflowCount++;
-        events.push({ type: 'overflow', itemId: oldest.itemId });
-      }
-      this.tray.add(itemId, item.kind);
-      this.parked.set(itemId, item);
-      events.push({ type: 'toTray', itemId });
+  get isOver(): boolean {
+    return this.isComplete || this.isFailed;
+  }
+
+  private kindOf(itemId: number): string | undefined {
+    return this.pile.get(itemId)?.kind ?? this.parked.get(itemId)?.kind;
+  }
+
+  /** Ids of baskets on screen that have room for this item, left to right. */
+  destinations(itemId: number): number[] {
+    const kind = this.kindOf(itemId);
+    if (kind === undefined) return [];
+    return this.queue
+      .visible()
+      .filter((b) => b.slotFor(kind) >= 0)
+      .map((b) => b.id);
+  }
+
+  /** One-tap play: the first basket with room, otherwise the tray. Pile items only. */
+  tap(itemId: number): TapEvent[] {
+    if (!this.pile.has(itemId)) return [];
+    const [first] = this.destinations(itemId);
+    return this.place(itemId, first === undefined ? 'tray' : { basket: first });
+  }
+
+  /** Moves a pile item to a basket or the tray, or a tray item to a basket. */
+  place(itemId: number, dest: Destination): TapEvent[] {
+    if (this.isOver) return [];
+    const inTray = this.parked.has(itemId);
+    if (!inTray && !this.pile.has(itemId)) return [];
+    if (!inTray) {
+      const blockers = this.pile.blockersOf(itemId);
+      if (blockers.length > 0) return [{ type: 'blocked', itemId, blockers: blockers.map((b) => b.id) }];
+    }
+    if (dest === 'tray') return inTray ? [] : this.park(itemId);
+
+    const kind = this.kindOf(itemId)!;
+    const basket = this.queue.visible().find((b) => b.id === dest.basket);
+    if (!basket || basket.slotFor(kind) < 0) return [];
+    if (inTray) {
+      this.tray.remove(itemId);
+      this.parked.delete(itemId);
+    } else this.pile.remove(itemId);
+    const slot = basket.fill(kind);
+    const events: TapEvent[] = [{ type: inTray ? 'trayToBasket' : 'toBasket', itemId, basketId: basket.id, slot }];
+    if (basket.isFull) {
+      events.push({ type: 'basketClosed', basketId: basket.id });
+      this.flushTray(events);
     }
     if (this.isComplete) events.push({ type: 'complete', stars: this.stars });
+    return events;
+  }
+
+  private park(itemId: number): TapEvent[] {
+    const events: TapEvent[] = [];
+    const item = this.pile.remove(itemId);
+    if (this.tray.isFull) {
+      const oldest = this.tray.shiftOldest()!;
+      const back = this.parked.get(oldest.itemId)!;
+      this.parked.delete(oldest.itemId);
+      this.pile.restoreOnTop(back);
+      this.overflowCount++;
+      events.push({ type: 'overflow', itemId: oldest.itemId });
+    }
+    this.tray.add(itemId, item.kind);
+    this.parked.set(itemId, item);
+    events.push({ type: 'toTray', itemId });
+    if (this.isFailed) events.push({ type: 'failed' });
     return events;
   }
 

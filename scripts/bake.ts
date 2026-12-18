@@ -15,7 +15,7 @@ ROOMS.forEach((room, r) => {
     const profile = curve.forLevel(r * room.levelCount + n);
     // Re-roll the seed a few times so every campaign level lands in its difficulty band.
     let g = gen.generate(campaignSeed(room, n), profile);
-    for (let k = 1; !g.inBand && k <= 8; k++) g = gen.generate(`${campaignSeed(room, n)}#${k}`, profile);
+    for (let k = 1; !g.inBand && k <= 16; k++) g = gen.generate(`${campaignSeed(room, n)}#${k}`, profile);
     out[room.id]!.push(g.spec);
     const band = profile.targetBand;
     console.log(

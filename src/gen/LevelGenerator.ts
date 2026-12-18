@@ -10,7 +10,7 @@ import { Grade, Grader } from './Grader';
 import { Rng } from './Rng';
 
 /** Bump whenever generator output changes for the same seed. */
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2;
 
 /** The pile area is 1 wide and this tall, in item-radius units. */
 export const PILE_HEIGHT = 1.2;

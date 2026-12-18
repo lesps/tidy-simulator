@@ -13,6 +13,7 @@ Ad-free tidying game (TypeScript, Vite, Canvas 2D, PWA). See README.md for how i
 
 - Keep game rules in `src/core` free of drawing and DOM code; tests run them in Node.
 - Only `src/render/AssetLoader.ts` knows where art comes from. Missing sprites must keep falling back to placeholders.
+- `Level.place(itemId, destination)` is the move; `Level.tap` is the shortcut that picks the first basket. The third overflow (`MAX_OVERFLOWS`) ends the level with a `failed` event, and the grader's player model chooses baskets too.
 - Every generated level must stay solvable with 3 stars: the generator places items in reverse witness order. Don't add placement that breaks that.
 - Stacks are mixed items piled on each other, not piles of one kind.
 - Drawing happens in a 360x640 logical space (`src/render/Layout.ts`); `App` scales it to the screen.

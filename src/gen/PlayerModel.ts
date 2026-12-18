@@ -1,17 +1,28 @@
-import { Level } from '../core/Level';
+import { Destination, Level } from '../core/Level';
 import { Rng } from './Rng';
 
 /**
  * A casual player. When a basket's item is in plain sight she usually takes it, missing it more
  * often in a big mess. Otherwise she digs: she lifts things off items she can see a basket wants,
- * or grabs something a basket will want soon, and avoids filling a nearly full tray.
+ * or grabs something a basket will want soon, and avoids filling a nearly full tray. When two
+ * baskets want an item she often picks the one closest to full, and otherwise either.
  */
 export class PlayerModel {
   constructor(
     readonly temperature = 0.7,
     readonly baseMiss = 0.02,
     readonly missPerFreeItem = 0.004,
+    readonly closestFirst = 0.5,
   ) {}
+
+  move(level: Level, rng: Rng): { itemId: number; dest: Destination } {
+    const itemId = this.choose(level, rng);
+    const options = level.destinations(itemId);
+    if (options.length === 0) return { itemId, dest: 'tray' };
+    if (options.length === 1 || !rng.chance(this.closestFirst)) return { itemId, dest: { basket: rng.pick(options) } };
+    const open = (id: number) => level.queue.baskets[id]!.openKinds().length;
+    return { itemId, dest: { basket: options.reduce((a, b) => (open(b) < open(a) ? b : a)) } };
+  }
 
   choose(level: Level, rng: Rng): number {
     const free = level.pile.freeItems();

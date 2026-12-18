@@ -90,7 +90,7 @@ describe('Level', () => {
     expect(lv.stars).toBe(3);
   });
 
-  it('on overflow tosses the oldest tray item back on top and drops a star, never below 1', () => {
+  it('on overflow tosses the oldest tray item back on top and drops a star', () => {
     const items = [item(1, 'b', 0.1, 0.1, 0), item(2, 'c', 0.5, 0.1, 1), item(3, 'd', 0.9, 0.1, 2), item(4, 'a', 0.5, 0.9, 3)];
     const lv = level(items, [['a'], ['b'], ['c'], ['d']], 2, 1);
     lv.tap(1);
@@ -102,6 +102,55 @@ describe('Level', () => {
     expect(lv.pile.has(1)).toBe(true);
     expect(lv.pile.isFree(1)).toBe(true);
     expect(lv.pile.get(1)!.z).toBeGreaterThan(3);
+  });
+
+  it('ends the level on the third overflow', () => {
+    const kinds = ['b', 'c', 'd', 'e', 'f'];
+    const items = kinds.map((k, i) => item(i + 1, k, 0.1 + i * 0.2, 0.1, i));
+    const lv = level([...items, item(9, 'a', 0.5, 0.9, 9)], [['a'], ...kinds.map((k) => [k])], 2, 1);
+    for (const id of [1, 2, 3, 4]) lv.tap(id);
+    expect(lv.overflows).toBe(2);
+    expect(lv.isFailed).toBe(false);
+    const ev = lv.tap(5);
+    expect(ev.at(-1)).toEqual({ type: 'failed' });
+    expect(lv.isFailed).toBe(true);
+    expect(lv.stars).toBe(0);
+    expect(lv.tap(9)).toEqual([]);
+  });
+
+  it('lists every basket on screen with room for an item', () => {
+    const lv = level([item(1, 'a', 0.1, 0.1, 0), item(2, 'z', 0.9, 0.9, 1)], [['b'], ['a', 'c'], ['a']], 2, 3);
+    expect(lv.destinations(1)).toEqual([1, 2]);
+    expect(lv.destinations(2)).toEqual([]);
+  });
+
+  it('puts an item in the basket the player picks', () => {
+    const lv = level([item(1, 'a', 0.1, 0.1, 0), item(2, 'b', 0.9, 0.9, 1)], [['a', 'b'], ['a']], 2, 2);
+    expect(lv.place(1, { basket: 1 })).toEqual([{ type: 'toBasket', itemId: 1, basketId: 1, slot: 0 }, { type: 'basketClosed', basketId: 1 }]);
+    expect(lv.queue.baskets[0]!.filled).toEqual([false, false]);
+  });
+
+  it('refuses a basket that has no room for the item, or is off screen', () => {
+    const lv = level([item(1, 'a', 0.1, 0.1, 0)], [['b'], ['c'], ['a']], 2, 2);
+    expect(lv.place(1, { basket: 0 })).toEqual([]);
+    expect(lv.place(1, { basket: 2 })).toEqual([]);
+    expect(lv.pile.has(1)).toBe(true);
+  });
+
+  it('lets the player park a wanted item and send it on from the tray later', () => {
+    const lv = level([item(1, 'a', 0.1, 0.1, 0), item(2, 'a', 0.9, 0.9, 1)], [['a', 'a']], 2, 1);
+    expect(lv.place(1, 'tray').map((e) => e.type)).toEqual(['toTray']);
+    expect(lv.destinations(1)).toEqual([0]);
+    expect(lv.place(1, { basket: 0 })).toEqual([{ type: 'trayToBasket', itemId: 1, basketId: 0, slot: 0 }]);
+    expect(lv.tray.size).toBe(0);
+    expect(lv.place(2, { basket: 0 }).at(-1)).toEqual({ type: 'complete', stars: 3 });
+  });
+
+  it('won’t move a covered item or send a tray item back to the tray', () => {
+    const lv = level([item(1, 'a', 0.5, 0.5, 0), item(2, 'b', 0.5, 0.5, 1)], [['a'], ['b']], 2, 2);
+    expect(lv.place(1, { basket: 0 })[0]?.type).toBe('blocked');
+    lv.place(2, 'tray');
+    expect(lv.place(2, 'tray')).toEqual([]);
   });
 
   it('clones independently', () => {
