@@ -6,6 +6,8 @@ export interface ItemKind {
   size: SizeClass;
   /** Variety family: kinds that look alike and that baskets ask for by name. */
   group?: string;
+  /** Broad kind of thing (something to read, something soft), for baskets that take any of them. */
+  category?: string;
 }
 
 /** Footprint radius as a fraction of the pile's width. */

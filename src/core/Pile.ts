@@ -11,7 +11,7 @@ export class LayeredPile {
     this.neighbors = neighbors ?? LayeredPile.buildNeighbors([...this.byId.values()]);
   }
 
-  private static buildNeighbors(all: Item[]): Map<number, Item[]> {
+  static buildNeighbors(all: Item[]): Map<number, Item[]> {
     const map = new Map<number, Item[]>(all.map((i) => [i.id, []]));
     for (let a = 0; a < all.length; a++) {
       for (let b = a + 1; b < all.length; b++) {

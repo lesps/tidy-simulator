@@ -1,0 +1,316 @@
+import { describe, it, expect } from 'vitest';
+import * as fc from 'fast-check';
+import { Level, Destination } from '../src/core/Level';
+import { CATALOG } from '../src/data/catalog';
+import { KITCHEN, LIVING_ROOM } from '../src/data/rooms';
+import { TOOLS, toolById } from '../src/data/tools';
+import { TRINKETS } from '../src/data/trinkets';
+import { PLAN } from '../src/data/plan';
+import { LevelGenerator } from '../src/gen/LevelGenerator';
+import { Grader } from '../src/gen/Grader';
+import { Rng } from '../src/gen/Rng';
+import { DifficultyCurve } from '../src/gen/DifficultyCurve';
+import { deal } from '../src/run/Deck';
+import { coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS } from '../src/run/Modifier';
+import { Run } from '../src/run/Run';
+import { Scorer } from '../src/run/Scorer';
+import { makeOffers, rerollCost } from '../src/run/Shop';
+import { Meta } from '../src/meta/Meta';
+import { MemoryStore } from '../src/meta/Store';
+
+const T = (id: string) => TRINKETS.find((t) => t.id === id)!;
+const start = (trinkets: string[] = [], perk: string | null = null, seed = 's1') =>
+  Run.start({ seed, trinkets, perk, areas: KITCHEN.areas, pool: TOOLS.map((t) => t.id) });
+const tally = (o: Partial<{ stars: number; combos: number; parks: number; sweets: number; bestStreak: number }> = {}) => ({
+  stars: 3, combos: 0, parks: 0, sweets: 0, bestStreak: 0, kinds: [], ...o,
+});
+const AREAS = new Set([...KITCHEN.areas, ...LIVING_ROOM.areas].map((a) => a.id));
+
+describe('trinkets and heat', () => {
+  it('sums heat, caps it at 8, and sets the coin multiplier from it', () => {
+    expect(heatOf([T('small_tray'), T('narrow_counter')])).toBe(4);
+    expect(coinMultiplier(4)).toBe(2);
+    expect(coinMultiplier(-3)).toBe(0.5);
+    expect(heatOf([...TRINKETS, ...TRINKETS])).toBeLessThanOrEqual(8);
+  });
+
+  it('changes the run shape: Long lease adds stops and doubles the last; Quick tidy cuts them', () => {
+    expect(foldConfig([T('long_lease')])).toMatchObject({ stops: 8, finalPayout: 2 });
+    expect(foldConfig([T('quick_tidy')]).stops).toBe(3);
+    expect(foldConfig([T('quick_tidy'), T('quick_tidy'), T('quick_tidy')]).stops).toBe(LIMITS.stopsMin);
+  });
+
+  it('never squeezes a level past the limits, however they stack', () => {
+    const curve = new DifficultyCurve();
+    fc.assert(
+      fc.property(fc.subarray([...TRINKETS]), fc.double({ min: 0, max: 1, noNaN: true }), (mods, t) => {
+        const p = foldProfile([...mods, ...mods], curve.profileAt(t));
+        return (
+          p.trayCapacity >= LIMITS.trayMin && p.trayCapacity <= LIMITS.trayMax &&
+          p.window >= LIMITS.windowMin && p.window <= LIMITS.windowMax &&
+          p.traySlack <= p.trayCapacity - 2 && p.targetBand[0] <= p.targetBand[1] && p.targetBand[0] >= 0
+        );
+      }),
+    );
+  });
+
+  it('lowers the target 3-star rate as heat rises', () => {
+    const p = new DifficultyCurve().profileAt(0.3);
+    const cool = foldProfile([], p).targetBand[0];
+    const hot = foldProfile([T('small_tray'), T('narrow_counter')], p).targetBand[0];
+    expect(hot).toBeLessThan(cool);
+  });
+});
+
+describe('the deck', () => {
+  it('deals the asked number of stops, never the same area twice in a row', () => {
+    const d = deal(KITCHEN.areas, 9, Rng.fromString('d'));
+    expect(d).toHaveLength(9);
+    for (let i = 1; i < d.length; i++) expect(d[i]!.id).not.toBe(d[i - 1]!.id);
+  });
+
+  it('avoids the same room twice in a row when there are two rooms', () => {
+    const d = deal([...KITCHEN.areas, ...LIVING_ROOM.areas], 6, Rng.fromString('two'));
+    for (let i = 1; i < d.length; i++) expect(d[i]!.roomId).not.toBe(d[i - 1]!.roomId);
+  });
+
+  it('deals the same way for the same seed', () => {
+    expect(deal(KITCHEN.areas, 6, Rng.fromString('x'))).toEqual(deal(KITCHEN.areas, 6, Rng.fromString('x')));
+  });
+});
+
+describe('the shop', () => {
+  it('offers distinct tools, at least one charge and one passive, and nothing already maxed', () => {
+    fc.assert(
+      fc.property(fc.string(), fc.integer({ min: 0, max: 8 }), (seed, stop) => {
+        const offers = makeOffers(TOOLS, { second_chance: 1, wider_counter: 1 }, 3, stop, 0, Rng.fromString(seed));
+        const tools = offers.map((o) => toolById(o.toolId)!);
+        return (
+          offers.length === 3 &&
+          new Set(offers.map((o) => o.toolId)).size === 3 &&
+          tools.some((t) => t.kind === 'charge') &&
+          tools.some((t) => t.kind === 'passive') &&
+          !offers.some((o) => o.toolId === 'second_chance' || o.toolId === 'wider_counter')
+        );
+      }),
+    );
+  });
+
+  it('raises prices as the run goes on, and rerolls cost 2 then 4', () => {
+    const early = makeOffers(TOOLS, {}, 3, 0, 0, Rng.fromString('p'));
+    const late = makeOffers(TOOLS, {}, 3, 6, 0, Rng.fromString('p'));
+    expect(late[0]!.price).toBe(early[0]!.price + 3);
+    expect([rerollCost(0, 0), rerollCost(1, 0), rerollCost(0, 1), rerollCost(1, 1)]).toEqual([2, 4, 0, 2]);
+  });
+});
+
+describe('scoring', () => {
+  it('pays a combo for 3 baskets closed in a row without parking', () => {
+    const s = new Scorer(() => 'blueberry_muffin');
+    s.record([{ type: 'toBasket', itemId: 1, basketId: 0, slot: 0 }, { type: 'basketClosed', basketId: 0 }]);
+    s.record([{ type: 'basketClosed', basketId: 1 }]);
+    expect(s.record([{ type: 'basketClosed', basketId: 2 }])).toBe(3);
+    s.record([{ type: 'toTray', itemId: 9 }]);
+    s.record([{ type: 'basketClosed', basketId: 3 }, { type: 'complete', stars: 2 }]);
+    expect(s.result()).toMatchObject({ combos: 1, bestStreak: 3, parks: 1, sweets: 1, stars: 2, kinds: ['blueberry_muffin'] });
+  });
+
+  it('picks up mid-level from a saved tally', () => {
+    const s = new Scorer(() => 'x');
+    s.record([{ type: 'basketClosed', basketId: 0 }, { type: 'basketClosed', basketId: 1 }]);
+    const back = new Scorer(() => 'x', JSON.parse(JSON.stringify(s.toState())));
+    expect(back.record([{ type: 'basketClosed', basketId: 2 }])).toBe(3);
+  });
+});
+
+describe('a run', () => {
+  it('goes map, play, shop, map... and ends won after the final stop', () => {
+    const r = start();
+    expect(r.stopCount).toBe(6);
+    for (let i = 0; i < 6; i++) {
+      expect(r.state.status).toBe('map');
+      r.beginStop({ level: Level.fromSpec(r.withTools(new LevelGenerator(CATALOG, KITCHEN.kinds, { playouts: 4 }).generate(r.seedFor(), r.profileFor()).spec)).toState(), undos: 0 });
+      expect(r.state.status).toBe('playing');
+      r.finishStop(tally({ stars: 3 }));
+      if (i < 5) {
+        expect(r.state.status).toBe('shop');
+        expect(r.state.offers.length).toBe(3);
+        r.leaveShop();
+      }
+    }
+    expect(r.state.status).toBe('won');
+    expect(r.totals.stars).toBe(18);
+  });
+
+  it('ramps difficulty across stops and makes the final stop hardest', () => {
+    const r = start();
+    const ts = [0, 1, 2, 3, 4, 5].map((s) => r.profileFor(s).t);
+    for (let i = 1; i < ts.length; i++) expect(ts[i]!).toBeGreaterThan(ts[i - 1]!);
+  });
+
+  it('pays 3 + stars + combos, times the heat multiplier, and passives add their bonus', () => {
+    const r = start(['small_tray']);
+    r.beginStop({ level: { trayCapacity: 4, window: 3, pile: [], parked: [], tray: [], baskets: [], overflows: 0, rescued: false }, undos: 0 });
+    expect(r.coinsFor(tally({ stars: 3, combos: 2 }))).toBe(Math.round(8 * 1.5));
+    r.state.tools.sweet_tooth = 1;
+    expect(r.coinsFor(tally({ stars: 0, sweets: 4 }))).toBe(Math.round(7 * 1.5));
+  });
+
+  it('buys, refuses what it can not afford or is maxed, and rerolls for coins', () => {
+    const r = start([], 'pocket_change');
+    r.beginStop({ level: { trayCapacity: 4, window: 3, pile: [], parked: [], tray: [], baskets: [], overflows: 0, rescued: false }, undos: 0 });
+    r.finishStop(tally({ stars: 3 }));
+    expect(r.state.coins).toBe(4 + 6);
+    const i = r.state.offers.findIndex((o) => o.price <= r.state.coins);
+    if (i >= 0) {
+      const before = r.state.coins;
+      expect(r.buy(i)).toBe(true);
+      expect(r.state.coins).toBe(before - r.state.offers[i]!.price);
+      expect(r.buy(i)).toBe(false);
+    }
+    const coins = r.state.coins;
+    if (coins >= 2) {
+      expect(r.reroll()).toBe(true);
+      expect(r.state.coins).toBe(coins - 2);
+    }
+  });
+
+  it('ends when a level is lost, unless Second wind gives a life', () => {
+    const dummy = { level: { trayCapacity: 4, window: 3, pile: [], parked: [], tray: [], baskets: [], overflows: 0, rescued: false }, undos: 0 };
+    const a = start();
+    a.beginStop(dummy);
+    a.loseStop();
+    expect(a.state.status).toBe('lost');
+    const b = start(['second_wind']);
+    b.beginStop(dummy);
+    b.loseStop();
+    expect(b.state.status).toBe('shop');
+    expect(b.state.lives).toBe(0);
+  });
+
+  it('uses charges one at a time', () => {
+    const r = start([], 'toolbelt');
+    expect(r.held('undo')).toBe(1);
+    expect(r.use('undo')).toBe(true);
+    expect(r.use('undo')).toBe(false);
+    expect(r.use('bigger_tray')).toBe(false);
+  });
+
+  it('saves and loads exactly, and refuses data it can not read', () => {
+    const r = start(['long_lease', 'small_tray'], 'haggler');
+    const back = Run.fromState(JSON.parse(JSON.stringify(r.toState())), AREAS)!;
+    expect(back.toState()).toEqual(r.toState());
+    expect(Run.fromState({ version: 99 }, AREAS)).toBeNull();
+    expect(Run.fromState('junk', AREAS)).toBeNull();
+    expect(Run.fromState({ ...r.toState(), areas: ['attic:gone'] }, AREAS)).toBeNull();
+  });
+});
+
+describe('bought tools only add options', () => {
+  it('a level stays solvable with 3 stars after Bigger tray and Wider counter are added', () => {
+    const gen = new LevelGenerator(CATALOG, KITCHEN.kinds, { playouts: 4 });
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 1e6 }), (seed) => {
+        const r = start(['narrow_counter']);
+        const { spec, witness } = gen.generate(`w:${seed}`, r.profileFor(2));
+        r.state.tools = { bigger_tray: 2, wider_counter: 1 };
+        const plain = Level.fromSpec(spec);
+        const boosted = Level.fromSpec(r.withTools(spec));
+        for (const id of witness) {
+          const dests = plain.destinations(id);
+          const dest: Destination = dests.length ? { basket: dests[0]! } : 'tray';
+          plain.place(id, dest);
+          if (boosted.place(id, dest)[0]?.type === 'blocked') return false;
+        }
+        return boosted.isComplete && boosted.stars === 3;
+      }),
+      { numRuns: 25 },
+    );
+  });
+});
+
+describe('trinket stacks', () => {
+  it('every stack makes solvable levels, and hotter stacks are harder for the casual player', () => {
+    const gen = new LevelGenerator(CATALOG, KITCHEN.kinds, { playouts: 30 });
+    const grader = new Grader(60);
+    const stacks = [[], ['cozy_blanket'], ['small_tray'], ['small_tray', 'narrow_counter'], ['small_tray', 'narrow_counter', 'deep_clean', 'look_alikes']];
+    const rates: number[] = [];
+    for (const stack of stacks) {
+      let sum = 0;
+      for (const seed of ['a', 'b', 'c']) {
+        const r = start(stack, null, seed);
+        const p = r.profileFor(2);
+        const { spec, witness } = gen.generate(r.seedFor(2), p);
+        const lv = Level.fromSpec(spec);
+        for (const id of witness) lv.tap(id);
+        expect(lv.isComplete && lv.stars === 3).toBe(true);
+        sum += grader.grade(Level.fromSpec(spec), Rng.fromString(seed)).threeStarRate;
+      }
+      rates.push(sum / 3);
+    }
+    // Cozy (heat -1) easiest or close to plain; the hottest stack hardest of all.
+    expect(rates[4]!).toBeLessThan(rates[0]!);
+    expect(rates[3]!).toBeLessThan(rates[1]!);
+  });
+});
+
+describe('the house plan', () => {
+  const ready = (id: string) => id === 'living_room';
+
+  it('starts with one trinket slot, the starter tools and no perks', () => {
+    const m = new Meta(new MemoryStore(), ready);
+    expect(m.slots).toBe(1);
+    expect(m.tools).toContain('undo');
+    expect(m.tools).not.toContain('neat_freak');
+    expect(m.perks).toEqual([]);
+    expect(m.rooms).toEqual(['kitchen']);
+  });
+
+  it('spends keepsakes, needs a node before the one after it, and opens rooms only once drawn', () => {
+    const m = new Meta(new MemoryStore(), ready);
+    expect(m.buy('slot_2')).toBe(false);
+    m.awardKeepsakes('kitchen:counter', 3, 8);
+    expect(m.points).toBe(5);
+    expect(m.check(PLAN.find((n) => n.id === 'slot_3')!)).toBe('locked');
+    expect(m.buy('slot_2')).toBe(true);
+    expect(m.slots).toBe(2);
+    expect(m.points).toBe(3);
+    expect(m.check(PLAN.find((n) => n.id === 'room_bathroom')!)).toBe('soon');
+    expect(m.buy('room_living_room')).toBe(true);
+    expect(m.rooms).toEqual(['kitchen', 'living_room']);
+  });
+
+  it('holds feat nodes until the feat is done', () => {
+    const m = new Meta(new MemoryStore());
+    m.data.bonusKeepsakes = 10;
+    expect(m.check(PLAN.find((n) => n.id === 'tool_neat_freak')!)).toBe('feat');
+    m.noteStreak(5);
+    expect(m.buy('tool_neat_freak')).toBe(true);
+    expect(m.tools).toContain('neat_freak');
+  });
+
+  it('equips trinkets up to the slots it has', () => {
+    const m = new Meta(new MemoryStore());
+    expect(m.toggleTrinket('small_tray')).toBe(true);
+    expect(m.toggleTrinket('long_lease')).toBe(false);
+    expect(m.toggleTrinket('small_tray')).toBe(true);
+    expect(m.data.equipped).toEqual([]);
+  });
+
+  it('fills the recipe box and reports only new finds', () => {
+    const m = new Meta(new MemoryStore());
+    expect(m.find(['apple', 'teapot'])).toEqual(['apple', 'teapot']);
+    expect(m.find(['apple', 'egg'])).toEqual(['egg']);
+  });
+
+  it('every plan node points at something real', () => {
+    const rooms = new Set(['living_room', 'bathroom', 'bedroom', 'kids_room', 'garage']);
+    for (const n of PLAN) {
+      for (const r of n.requires) expect(PLAN.some((x) => x.id === r)).toBe(true);
+      const u = n.unlock;
+      if (u.type === 'tool') expect(toolById(u.id)).toBeTruthy();
+      if (u.type === 'trinket') expect(TRINKETS.some((t) => t.id === u.id)).toBe(true);
+      if (u.type === 'room') expect(rooms.has(u.id)).toBe(true);
+    }
+  });
+});

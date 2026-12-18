@@ -1,0 +1,53 @@
+import { FUTURE_ROOMS, RUN_ROOMS } from './rooms';
+
+/** What buying a house plan node opens up. */
+export type Unlock =
+  | { type: 'room'; id: string }
+  | { type: 'tool'; id: string }
+  | { type: 'trinket'; id: string }
+  | { type: 'slot' }
+  | { type: 'perk'; id: string };
+
+/** A record a feat node needs before it can be bought. */
+export interface Feat {
+  stat: 'bestStreak' | 'runsWon' | 'bestHeat';
+  min: number;
+  label: string;
+}
+
+export interface PlanNode {
+  id: string;
+  name: string;
+  blurb: string;
+  branch: 'Rooms' | 'Trinkets' | 'Tools' | 'Perks';
+  cost: number;
+  requires: string[];
+  feat?: Feat;
+  unlock: Unlock;
+}
+
+/**
+ * The house plan: keepsakes buy nodes, and nodes only widen choice (more rooms in the deck,
+ * more trinkets and slots, more tools in the shop, a perk to pick). None makes runs easier on
+ * its own. A new node is one entry here.
+ */
+export const PLAN: readonly PlanNode[] = [
+  ...RUN_ROOMS.slice(1).map((r): PlanNode => ({ id: `room_${r.id}`, name: r.name, blurb: `Adds the ${r.name.toLowerCase()} to the deck.`, branch: 'Rooms', cost: 3, requires: [], unlock: { type: 'room', id: r.id } })),
+  ...FUTURE_ROOMS.map((r): PlanNode => ({ id: `room_${r.id}`, name: r.name, blurb: `Adds the ${r.name.toLowerCase()} to the deck.`, branch: 'Rooms', cost: 3, requires: [], unlock: { type: 'room', id: r.id } })),
+  { id: 'slot_2', name: 'Second trinket slot', blurb: 'Wear two trinkets at once.', branch: 'Trinkets', cost: 2, requires: [], unlock: { type: 'slot' } },
+  { id: 'slot_3', name: 'Third trinket slot', blurb: 'Wear three trinkets at once.', branch: 'Trinkets', cost: 4, requires: ['slot_2'], unlock: { type: 'slot' } },
+  { id: 'slot_4', name: 'Fourth trinket slot', blurb: 'Wear four trinkets at once.', branch: 'Trinkets', cost: 6, requires: ['slot_3'], unlock: { type: 'slot' } },
+  { id: 'trinket_deep_clean', name: 'Deep clean', blurb: 'Trinket: deeper piles, +1 heat.', branch: 'Trinkets', cost: 1, requires: [], unlock: { type: 'trinket', id: 'deep_clean' } },
+  { id: 'trinket_look_alikes', name: 'Look-alikes', blurb: 'Trinket: more varieties, +1 heat.', branch: 'Trinkets', cost: 1, requires: [], unlock: { type: 'trinket', id: 'look_alikes' } },
+  { id: 'trinket_narrow_counter', name: 'Narrow counter', blurb: 'Trinket: one less basket, +2 heat.', branch: 'Trinkets', cost: 2, requires: ['trinket_deep_clean'], unlock: { type: 'trinket', id: 'narrow_counter' } },
+  { id: 'trinket_bargain_hunter', name: 'Bargain hunter', blurb: 'Trinket: a 4th shop offer at higher prices.', branch: 'Trinkets', cost: 2, requires: [], unlock: { type: 'trinket', id: 'bargain_hunter' } },
+  { id: 'trinket_second_wind', name: 'Second wind', blurb: 'Trinket: survive one lost level, -2 heat.', branch: 'Trinkets', cost: 2, requires: [], unlock: { type: 'trinket', id: 'second_wind' } },
+  { id: 'tool_sweet_tooth', name: 'Sweet tooth', blurb: 'Shop tool: coins for sweets.', branch: 'Tools', cost: 1, requires: [], unlock: { type: 'tool', id: 'sweet_tooth' } },
+  { id: 'tool_wider_counter', name: 'Wider counter', blurb: 'Shop tool: one more basket on screen.', branch: 'Tools', cost: 3, requires: [], unlock: { type: 'tool', id: 'wider_counter' } },
+  { id: 'tool_neat_freak', name: 'Neat freak', blurb: 'Shop tool: big coins for combos.', branch: 'Tools', cost: 2, requires: [], feat: { stat: 'bestStreak', min: 5, label: 'Close 5 baskets in a row' }, unlock: { type: 'tool', id: 'neat_freak' } },
+  { id: 'perk_pocket_change', name: 'Pocket change', blurb: 'Perk: start runs with 4 coins.', branch: 'Perks', cost: 1, requires: [], unlock: { type: 'perk', id: 'pocket_change' } },
+  { id: 'perk_toolbelt', name: 'Toolbelt', blurb: 'Perk: start with an Undo and a Magnifier.', branch: 'Perks', cost: 2, requires: ['perk_pocket_change'], unlock: { type: 'perk', id: 'toolbelt' } },
+  { id: 'perk_haggler', name: 'Haggler', blurb: 'Perk: a free reroll at every shop.', branch: 'Perks', cost: 2, requires: ['perk_pocket_change'], feat: { stat: 'runsWon', min: 3, label: 'Finish 3 runs' }, unlock: { type: 'perk', id: 'haggler' } },
+];
+
+export const planById = (id: string) => PLAN.find((n) => n.id === id);

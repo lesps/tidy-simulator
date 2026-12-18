@@ -1,7 +1,7 @@
 import { Room } from './Room';
-import { Store } from './Store';
+import { readJson, Store } from './Store';
 
-interface SaveData {
+export interface SaveData {
   version: 1;
   /** Best stars per room, indexed by level. */
   stars: Record<string, number[]>;
@@ -17,8 +17,35 @@ export class Progression {
     readonly rooms: readonly Room[],
     private readonly store: Store,
   ) {
-    const raw = store.load(KEY);
-    this.data = raw ? (JSON.parse(raw) as SaveData) : { version: 1, stars: {}, endless: {} };
+    this.data = Progression.clean(readJson(store, KEY));
+  }
+
+  /** Keeps whatever is readable in saved progress; anything else starts empty. */
+  static clean(raw: unknown): SaveData {
+    const data: SaveData = { version: 1, stars: {}, endless: {} };
+    if (!raw || typeof raw !== 'object') return data;
+    const r = raw as Partial<SaveData>;
+    for (const [room, list] of Object.entries(r.stars ?? {})) {
+      if (Array.isArray(list)) data.stars[room] = list.map((n) => (typeof n === 'number' ? Math.max(0, Math.min(3, n)) : 0));
+    }
+    for (const [room, n] of Object.entries(r.endless ?? {})) if (typeof n === 'number') data.endless[room] = Math.max(0, n);
+    return data;
+  }
+
+  /** Best of both: the higher stars on every level and the longer endless count. */
+  static merge(a: SaveData, b: SaveData): SaveData {
+    const out = Progression.clean(a);
+    for (const [room, list] of Object.entries(b.stars)) {
+      const mine = (out.stars[room] ??= []);
+      list.forEach((n, i) => (mine[i] = Math.max(mine[i] ?? 0, n ?? 0)));
+    }
+    for (const [room, n] of Object.entries(b.endless)) out.endless[room] = Math.max(out.endless[room] ?? 0, n);
+    return out;
+  }
+
+  /** Stars earned across every room. */
+  get totalStars(): number {
+    return Object.values(this.data.stars).reduce((s, l) => s + l.reduce((a, n) => a + (n ?? 0), 0), 0);
   }
 
   room(id: string): Room {

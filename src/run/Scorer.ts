@@ -1,0 +1,71 @@
+import { TapEvent } from '../core/Level';
+import { isSweet } from '../data/tools';
+
+/** Baskets closed in a row, without parking anything, that make a combo. */
+export const COMBO = 3;
+
+/** What happened in one level, for coins, records and the recipe box. */
+export interface StopTally {
+  stars: number;
+  combos: number;
+  bestStreak: number;
+  parks: number;
+  sweets: number;
+  /** Kinds put away in a basket, each once. */
+  kinds: string[];
+}
+
+/**
+ * Watches a level's events. A streak counts baskets closed in a row with nothing parked in
+ * between; it pays a combo when it reaches 3. Tray items flying to a basket keep the streak.
+ */
+export class Scorer {
+  private streak = 0;
+  private readonly tally: StopTally = { stars: 0, combos: 0, bestStreak: 0, parks: 0, sweets: 0, kinds: [] };
+
+  constructor(private readonly kindOf: (itemId: number) => string | undefined, from?: StopTally & { streak?: number }) {
+    if (from) {
+      const { streak, ...rest } = from;
+      Object.assign(this.tally, rest, { kinds: [...rest.kinds] });
+      this.streak = streak ?? 0;
+    }
+  }
+
+  get currentStreak(): number {
+    return this.streak;
+  }
+
+  /** Feeds one move's events; returns the streak length when this move just made a combo. */
+  record(events: readonly TapEvent[]): number | null {
+    let combo: number | null = null;
+    for (const ev of events) {
+      if (ev.type === 'toTray') {
+        this.tally.parks++;
+        this.streak = 0;
+      } else if (ev.type === 'toBasket' || ev.type === 'trayToBasket') {
+        const kind = this.kindOf(ev.itemId);
+        if (kind) {
+          if (isSweet(kind)) this.tally.sweets++;
+          if (!this.tally.kinds.includes(kind)) this.tally.kinds.push(kind);
+        }
+      } else if (ev.type === 'basketClosed') {
+        this.streak++;
+        this.tally.bestStreak = Math.max(this.tally.bestStreak, this.streak);
+        if (this.streak === COMBO) {
+          this.tally.combos++;
+          combo = this.streak;
+        } else if (this.streak > COMBO) combo = this.streak;
+      } else if (ev.type === 'complete') this.tally.stars = ev.stars;
+    }
+    return combo;
+  }
+
+  result(): StopTally {
+    return { ...this.tally, kinds: [...this.tally.kinds] };
+  }
+
+  /** For saving mid-level. */
+  toState(): StopTally & { streak: number } {
+    return { ...this.result(), streak: this.streak };
+  }
+}

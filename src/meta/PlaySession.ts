@@ -1,4 +1,10 @@
-import { Destination, Level, TapEvent } from '../core/Level';
+import { Destination, Level, LevelState, TapEvent } from '../core/Level';
+
+/** A session saved mid-level. Undo history isn't kept: it starts again from here. */
+export interface SessionState {
+  level: LevelState;
+  undos: number;
+}
 
 /** One attempt at a level: wraps the rules with undo and hints. */
 export class PlaySession {
@@ -40,6 +46,26 @@ export class PlaySession {
     this.level = this.history.pop()!;
     this.undosLeft--;
     return true;
+  }
+
+  /** Second chance after the last spill; there is no undoing back past it. */
+  rescue(): number[] {
+    const back = this.level.rescue();
+    if (back.length > 0 || this.level.rescued) this.history.length = 0;
+    return back;
+  }
+
+  /** Gives the session more undos (a run's Undo charges). */
+  set undos(n: number) {
+    this.undosLeft = Math.max(0, n);
+  }
+
+  toState(): SessionState {
+    return { level: this.level.toState(), undos: this.undosLeft };
+  }
+
+  static fromState(s: SessionState): PlaySession {
+    return new PlaySession(Level.fromState(s.level), s.undos);
   }
 
   /** A free item a basket on screen wants, if any. */

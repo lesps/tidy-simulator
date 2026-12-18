@@ -2,7 +2,7 @@ import { Item, ItemData } from './Item';
 import { LayeredPile } from './Pile';
 import { Basket } from './Basket';
 import { BasketQueue } from './BasketQueue';
-import { Tray } from './Tray';
+import { Tray, TrayEntry } from './Tray';
 
 export type TapEvent =
   | { type: 'blocked'; itemId: number; blockers: number[] }
@@ -28,8 +28,22 @@ export interface LevelLayout {
   baskets: string[][];
 }
 
+/** A level part-way through, as plain data, so it can be saved and picked up again later. */
+export interface LevelState {
+  trayCapacity: number;
+  window: number;
+  pile: ItemData[];
+  parked: ItemData[];
+  tray: TrayEntry[];
+  baskets: { wants: string[]; filled: boolean[] }[];
+  overflows: number;
+  rescued: boolean;
+}
+
 export class Level {
   private overflowCount = 0;
+  /** Set when a Second chance saved the level; a saved level earns no stars. */
+  private wasRescued = false;
   /** Items sitting in the tray, kept so an overflow can put them back. */
   private readonly parked = new Map<number, Item>();
 
@@ -57,12 +71,66 @@ export class Level {
     };
   }
 
+  /** The whole position as data; fromState gives back an equal level. */
+  toState(): LevelState {
+    return {
+      trayCapacity: this.tray.capacity,
+      window: this.queue.window,
+      pile: this.pile.items().map((i) => i.toData()),
+      parked: [...this.parked.values()].map((i) => i.toData()),
+      tray: this.tray.contents().map((e) => ({ ...e })),
+      baskets: this.queue.baskets.map((b) => ({ wants: [...b.wants], filled: [...b.filled] })),
+      overflows: this.overflowCount,
+      rescued: this.wasRescued,
+    };
+  }
+
+  static fromState(s: LevelState): Level {
+    const pile = s.pile.map(Item.from);
+    const parked = s.parked.map(Item.from);
+    // Overlaps are worked out with the tray's items too, since a spill puts them back.
+    const neighbors = LayeredPile.buildNeighbors([...pile, ...parked]);
+    const level = new Level(
+      new LayeredPile(pile, neighbors),
+      new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled)), s.window),
+      new Tray(s.trayCapacity, s.tray.map((e) => ({ ...e }))),
+    );
+    for (const it of parked) level.parked.set(it.id, it);
+    level.overflowCount = s.overflows;
+    level.wasRescued = s.rescued;
+    return level;
+  }
+
+  get rescued(): boolean {
+    return this.wasRescued;
+  }
+
+  /**
+   * Second chance: after the last spill, everything in the tray goes back on the pile and
+   * play goes on one spill from losing, for no stars.
+   */
+  rescue(): number[] {
+    if (!this.isFailed || this.isComplete) return [];
+    const back: number[] = [];
+    let entry = this.tray.shiftOldest();
+    while (entry) {
+      const item = this.parked.get(entry.itemId)!;
+      this.parked.delete(entry.itemId);
+      this.pile.restoreOnTop(item);
+      back.push(entry.itemId);
+      entry = this.tray.shiftOldest();
+    }
+    this.overflowCount = MAX_OVERFLOWS - 1;
+    this.wasRescued = true;
+    return back;
+  }
+
   get overflows(): number {
     return this.overflowCount;
   }
 
   get stars(): number {
-    return Math.max(0, 3 - this.overflowCount);
+    return this.wasRescued ? 0 : Math.max(0, 3 - this.overflowCount);
   }
 
   get isComplete(): boolean {
@@ -169,6 +237,7 @@ export class Level {
   clone(): Level {
     const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone());
     copy.overflowCount = this.overflowCount;
+    copy.wasRescued = this.wasRescued;
     for (const [id, it] of this.parked) copy.parked.set(id, it.clone());
     return copy;
   }

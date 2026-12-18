@@ -59,4 +59,60 @@ export const KITCHEN_KINDS: ItemKind[] = [
   { id: 'oatmeal_cookie', name: 'Oatmeal raisin cookie', size: 'S', group: 'cookies' },
 ];
 
-export const CATALOG = new ItemCatalog(KITCHEN_KINDS);
+/**
+ * The Living room, from the art session's list. Its items draw as stand-ins until their
+ * sprites land; the room is only offered in runs once all of its art is in the manifest.
+ * `category` is for a later mechanic (baskets that take anything to read, say); it isn't used yet.
+ */
+export const LIVING_ROOM_KINDS: ItemKind[] = [
+  { id: 'red_book', name: 'Red book', size: 'M', group: 'books', category: 'read' },
+  { id: 'blue_book', name: 'Blue book', size: 'M', group: 'books', category: 'read' },
+  { id: 'green_book', name: 'Green book', size: 'M', group: 'books', category: 'read' },
+  { id: 'yellow_book', name: 'Yellow book', size: 'M', group: 'books', category: 'read' },
+  { id: 'purple_book', name: 'Purple book', size: 'M', group: 'books', category: 'read' },
+  { id: 'magazine', name: 'Magazine', size: 'M', category: 'read' },
+  { id: 'newspaper', name: 'Newspaper', size: 'M', category: 'read' },
+  { id: 'reading_glasses', name: 'Reading glasses', size: 'S', category: 'read' },
+  { id: 'striped_cushion', name: 'Striped cushion', size: 'M', group: 'cushions', category: 'soft' },
+  { id: 'dotted_cushion', name: 'Dotted cushion', size: 'M', group: 'cushions', category: 'soft' },
+  { id: 'tassel_cushion', name: 'Tassel cushion', size: 'M', group: 'cushions', category: 'soft' },
+  { id: 'heart_cushion', name: 'Heart cushion', size: 'M', group: 'cushions', category: 'soft' },
+  { id: 'folded_blanket', name: 'Folded blanket', size: 'L', category: 'soft' },
+  { id: 'teddy_bear', name: 'Teddy bear', size: 'M', category: 'soft' },
+  { id: 'white_candle', name: 'White candle', size: 'S', group: 'candles', category: 'light' },
+  { id: 'red_candle', name: 'Red candle', size: 'S', group: 'candles', category: 'light' },
+  { id: 'blue_candle', name: 'Blue candle', size: 'S', group: 'candles', category: 'light' },
+  { id: 'jar_candle', name: 'Jar candle', size: 'S', group: 'candles', category: 'light' },
+  { id: 'table_lamp', name: 'Table lamp', size: 'L', category: 'light' },
+  { id: 'fern', name: 'Fern', size: 'M', group: 'plants', category: 'plant' },
+  { id: 'cactus', name: 'Cactus', size: 'M', group: 'plants', category: 'plant' },
+  { id: 'snake_plant', name: 'Snake plant', size: 'M', group: 'plants', category: 'plant' },
+  { id: 'flowering_plant', name: 'Flowering plant', size: 'M', group: 'plants', category: 'plant' },
+  { id: 'flower_vase', name: 'Flower vase', size: 'L', category: 'plant' },
+  { id: 'red_die', name: 'Red die', size: 'S', group: 'dice', category: 'play' },
+  { id: 'white_die', name: 'White die', size: 'S', group: 'dice', category: 'play' },
+  { id: 'green_die', name: 'Green die', size: 'S', group: 'dice', category: 'play' },
+  { id: 'pawn', name: 'Pawn', size: 'S', group: 'chess', category: 'play' },
+  { id: 'rook', name: 'Rook', size: 'S', group: 'chess', category: 'play' },
+  { id: 'king', name: 'King', size: 'S', group: 'chess', category: 'play' },
+  { id: 'playing_cards', name: 'Playing cards', size: 'S', category: 'play' },
+  { id: 'puzzle_piece', name: 'Puzzle piece', size: 'S', category: 'play' },
+  { id: 'game_controller', name: 'Game controller', size: 'M', category: 'play' },
+  { id: 'toy_car', name: 'Toy car', size: 'S', category: 'play' },
+  { id: 'red_yarn', name: 'Red yarn', size: 'S', group: 'yarn', category: 'craft' },
+  { id: 'blue_yarn', name: 'Blue yarn', size: 'S', group: 'yarn', category: 'craft' },
+  { id: 'green_yarn', name: 'Green yarn', size: 'S', group: 'yarn', category: 'craft' },
+  { id: 'knitting', name: 'Knitting', size: 'M', category: 'craft' },
+  { id: 'remote', name: 'Remote', size: 'M', category: 'music' },
+  { id: 'headphones', name: 'Headphones', size: 'M', category: 'music' },
+  { id: 'record', name: 'Record', size: 'M', category: 'music' },
+  { id: 'popcorn', name: 'Popcorn', size: 'M', category: 'snack' },
+  { id: 'chocolate_box', name: 'Box of chocolates', size: 'M', category: 'snack' },
+  { id: 'tissue_box', name: 'Tissue box', size: 'M', category: 'decor' },
+  { id: 'photo_frame', name: 'Photo frame', size: 'M', category: 'decor' },
+  { id: 'mantel_clock', name: 'Mantel clock', size: 'M', category: 'decor' },
+  { id: 'snow_globe', name: 'Snow globe', size: 'S', category: 'decor' },
+  { id: 'keys', name: 'Keys', size: 'S', category: 'decor' },
+];
+
+export const CATALOG = new ItemCatalog([...KITCHEN_KINDS, ...LIVING_ROOM_KINDS]);

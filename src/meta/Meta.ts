@@ -1,0 +1,277 @@
+import { PERKS } from '../data/perks';
+import { PLAN, planById, PlanNode } from '../data/plan';
+import { STARTER_TOOLS, TOOLS } from '../data/tools';
+import { STARTER_TRINKETS, TRINKETS } from '../data/trinkets';
+import { readJson, Store } from './Store';
+
+export const META_VERSION = 1;
+const KEY = 'meta';
+
+export interface Records {
+  runs: number;
+  runsWon: number;
+  /** Highest heat of a finished run; -99 before any. */
+  bestHeat: number;
+  bestStreak: number;
+  bestCoins: number;
+}
+
+/** What lasts between runs. Nothing here makes a level easier; it only widens choice. */
+export interface MetaData {
+  version: number;
+  bought: string[];
+  equipped: string[];
+  perk: string | null;
+  /** Item kinds she has put away at least once: the recipe box. */
+  found: string[];
+  /** `${areaId}@${heat tier}`: earned by 3-starring an area at that heat. */
+  keepsakes: string[];
+  /** Keepsakes earned by finishing runs, beyond the area ones. */
+  bonusKeepsakes: number;
+  records: Records;
+  sound: boolean;
+  /** When a backup was last exported, in ms. */
+  lastExport: number | null;
+}
+
+export type BuyCheck = 'ok' | 'bought' | 'locked' | 'feat' | 'soon' | 'points';
+
+/** Heat tiers for keepsakes: 3 stars at heat 4 earns the 0, 2 and 4 keepsakes for that area. */
+export const HEAT_TIERS = [0, 2, 4, 6, 8];
+
+export function emptyMeta(): MetaData {
+  return {
+    version: META_VERSION,
+    bought: [],
+    equipped: [],
+    perk: null,
+    found: [],
+    keepsakes: [],
+    bonusKeepsakes: 0,
+    records: { runs: 0, runsWon: 0, bestHeat: -99, bestStreak: 0, bestCoins: 0 },
+    sound: true,
+    lastExport: null,
+  };
+}
+
+const strings = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === 'string'))] : []);
+const num = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+
+export class Meta {
+  data: MetaData;
+
+  constructor(
+    private readonly store: Store,
+    /** Whether a room's art is all here, so it can be offered. */
+    private readonly roomReady: (roomId: string) => boolean = () => true,
+  ) {
+    this.data = Meta.clean(readJson(store, KEY));
+    this.fitEquipped();
+  }
+
+  /** Keeps whatever is readable and known in saved data; ids this version doesn't know are dropped. */
+  static clean(raw: unknown): MetaData {
+    const d = emptyMeta();
+    if (!raw || typeof raw !== 'object') return d;
+    const r = raw as Partial<MetaData>;
+    const rec = (r.records ?? {}) as Partial<Records>;
+    return {
+      version: META_VERSION,
+      bought: strings(r.bought).filter((id) => planById(id)),
+      equipped: strings(r.equipped).filter((id) => TRINKETS.some((t) => t.id === id)),
+      perk: typeof r.perk === 'string' && PERKS.some((p) => p.id === r.perk) ? r.perk : null,
+      found: strings(r.found),
+      keepsakes: strings(r.keepsakes),
+      bonusKeepsakes: Math.max(0, num(r.bonusKeepsakes, 0)),
+      records: {
+        runs: num(rec.runs, 0),
+        runsWon: num(rec.runsWon, 0),
+        bestHeat: num(rec.bestHeat, -99),
+        bestStreak: num(rec.bestStreak, 0),
+        bestCoins: num(rec.bestCoins, 0),
+      },
+      sound: r.sound !== false,
+      lastExport: typeof r.lastExport === 'number' ? r.lastExport : null,
+    };
+  }
+
+  /** Combines two saves without losing anything either one earned. */
+  static merge(a: MetaData, b: MetaData): MetaData {
+    const x = Meta.clean(a);
+    const y = Meta.clean(b);
+    return {
+      ...x,
+      bought: [...new Set([...x.bought, ...y.bought])],
+      found: [...new Set([...x.found, ...y.found])],
+      keepsakes: [...new Set([...x.keepsakes, ...y.keepsakes])],
+      bonusKeepsakes: Math.max(x.bonusKeepsakes, y.bonusKeepsakes),
+      records: {
+        runs: Math.max(x.records.runs, y.records.runs),
+        runsWon: Math.max(x.records.runsWon, y.records.runsWon),
+        bestHeat: Math.max(x.records.bestHeat, y.records.bestHeat),
+        bestStreak: Math.max(x.records.bestStreak, y.records.bestStreak),
+        bestCoins: Math.max(x.records.bestCoins, y.records.bestCoins),
+      },
+    };
+  }
+
+  save(): boolean {
+    return this.store.save(KEY, JSON.stringify(this.data));
+  }
+
+  // ---- house plan ----
+
+  get earned(): number {
+    return this.data.keepsakes.length + this.data.bonusKeepsakes;
+  }
+
+  get spent(): number {
+    return this.data.bought.reduce((s, id) => s + (planById(id)?.cost ?? 0), 0);
+  }
+
+  /** Keepsakes free to spend on the plan. */
+  get points(): number {
+    return Math.max(0, this.earned - this.spent);
+  }
+
+  isBought(id: string): boolean {
+    return this.data.bought.includes(id);
+  }
+
+  check(node: PlanNode): BuyCheck {
+    if (this.isBought(node.id)) return 'bought';
+    if (node.unlock.type === 'room' && !this.roomReady(node.unlock.id)) return 'soon';
+    if (!node.requires.every((r) => this.isBought(r))) return 'locked';
+    if (node.feat && this.data.records[node.feat.stat] < node.feat.min) return 'feat';
+    if (this.points < node.cost) return 'points';
+    return 'ok';
+  }
+
+  buy(id: string): boolean {
+    const node = planById(id);
+    if (!node || this.check(node) !== 'ok') return false;
+    this.data.bought.push(id);
+    this.save();
+    return true;
+  }
+
+  private unlocked(type: string): string[] {
+    return this.data.bought.flatMap((id) => {
+      const u = planById(id)?.unlock;
+      return u && u.type === type && 'id' in u ? [u.id] : [];
+    });
+  }
+
+  get slots(): number {
+    return 1 + this.data.bought.filter((id) => planById(id)?.unlock.type === 'slot').length;
+  }
+
+  get trinkets(): string[] {
+    const open = new Set([...STARTER_TRINKETS, ...this.unlocked('trinket')]);
+    return TRINKETS.filter((t) => open.has(t.id)).map((t) => t.id);
+  }
+
+  get tools(): string[] {
+    const open = new Set([...STARTER_TOOLS, ...this.unlocked('tool')]);
+    return TOOLS.filter((t) => open.has(t.id)).map((t) => t.id);
+  }
+
+  get perks(): string[] {
+    const open = new Set(this.unlocked('perk'));
+    return PERKS.filter((p) => open.has(p.id)).map((p) => p.id);
+  }
+
+  /** Rooms in the run deck: the Kitchen always, others once bought and drawn. */
+  get rooms(): string[] {
+    return ['kitchen', ...this.unlocked('room').filter((id) => this.roomReady(id))];
+  }
+
+  // ---- trinkets and perk for the next run ----
+
+  toggleTrinket(id: string): boolean {
+    const eq = this.data.equipped;
+    if (eq.includes(id)) this.data.equipped = eq.filter((x) => x !== id);
+    else if (this.trinkets.includes(id) && eq.length < this.slots) eq.push(id);
+    else return false;
+    this.save();
+    return true;
+  }
+
+  setPerk(id: string | null): void {
+    this.data.perk = id && this.perks.includes(id) ? id : null;
+    this.save();
+  }
+
+  private fitEquipped(): void {
+    this.data.equipped = this.data.equipped.filter((id) => this.trinkets.includes(id)).slice(0, this.slots);
+    if (this.data.perk && !this.perks.includes(this.data.perk)) this.data.perk = null;
+  }
+
+  // ---- recipe box, keepsakes and records ----
+
+  /** Adds kinds to the recipe box; returns the ones that are new. */
+  find(kinds: readonly string[]): string[] {
+    const fresh = kinds.filter((k) => !this.data.found.includes(k));
+    if (fresh.length === 0) return [];
+    this.data.found.push(...fresh);
+    this.save();
+    return fresh;
+  }
+
+  isFound(kind: string): boolean {
+    return this.data.found.includes(kind);
+  }
+
+  /** 3 stars at an area earns its keepsakes up to the run's heat tier. Returns how many are new. */
+  awardKeepsakes(areaId: string, stars: number, heat: number): number {
+    if (stars < 3) return 0;
+    const ids = HEAT_TIERS.filter((t) => t <= heat).map((t) => `${areaId}@${t}`);
+    const fresh = ids.filter((id) => !this.data.keepsakes.includes(id));
+    if (fresh.length === 0) return 0;
+    this.data.keepsakes.push(...fresh);
+    this.save();
+    return fresh.length;
+  }
+
+  hasKeepsake(areaId: string, tier = 0): boolean {
+    return this.data.keepsakes.includes(`${areaId}@${tier}`);
+  }
+
+  noteStreak(streak: number): void {
+    if (streak <= this.data.records.bestStreak) return;
+    this.data.records.bestStreak = streak;
+    this.save();
+  }
+
+  /** A finished run: a keepsake for getting through it, and records. */
+  recordRun(won: boolean, heat: number, coins: number): number {
+    const r = this.data.records;
+    r.runs++;
+    r.bestCoins = Math.max(r.bestCoins, coins);
+    let bonus = 0;
+    if (won) {
+      r.runsWon++;
+      r.bestHeat = Math.max(r.bestHeat, heat);
+      bonus = 1;
+      this.data.bonusKeepsakes += bonus;
+    }
+    this.save();
+    return bonus;
+  }
+
+  toggleSound(): boolean {
+    this.data.sound = !this.data.sound;
+    this.save();
+    return this.data.sound;
+  }
+
+  markExported(at: number): void {
+    this.data.lastExport = at;
+    this.save();
+  }
+
+  /** All plan nodes, for the plan screen. */
+  get plan(): readonly PlanNode[] {
+    return PLAN;
+  }
+}
