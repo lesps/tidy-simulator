@@ -44,8 +44,8 @@ export class App {
     this.home();
     this.openFromAddress();
     const frame = (ms: number) => {
-      this.render(ms / 1000);
       requestAnimationFrame(frame);
+      this.render(ms / 1000);
     };
     requestAnimationFrame(frame);
   }

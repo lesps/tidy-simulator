@@ -186,6 +186,7 @@ export class GameScreen implements Screen {
 
   private finish(stars: number): void {
     this.doneAt = this.now + 0.4;
+    if (this.autoplay) return;
     if (this.ref.mode === 'campaign') this.app.progression.record(this.ref.room.id, this.ref.index, stars);
     else this.app.progression.bumpEndless(this.ref.room.id);
   }

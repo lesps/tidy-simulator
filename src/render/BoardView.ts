@@ -234,7 +234,14 @@ export class BoardView {
           const o = L.slotOffset(s);
           const sprite = this.assets.get(kind);
           const filled = b.filled[s] && !this.hidden.has(`b${b.id}:${s}`);
-          ctx.globalAlpha = filled ? 1 : 0.4;
+          if (!filled) {
+            ctx.globalAlpha = 0.75;
+            ctx.fillStyle = '#fffaec';
+            ctx.beginPath();
+            ctx.arc(x + o.x, y + o.y, L.slotIconSize / 2 + 1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = filled ? 1 : 0.6;
           sprite.draw(ctx, x + o.x, y + o.y, sprite.fit(L.slotIconSize));
           if (filled) this.drawCheck(ctx, x + o.x + 9, y + o.y + 9);
         });

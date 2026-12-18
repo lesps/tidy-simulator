@@ -17,7 +17,7 @@ export class BoardLayout {
   readonly basketBaseY = 140;
   readonly basketGap = 104;
   readonly basketScale = 1.5;
-  readonly slotIconSize = 26;
+  readonly slotIconSize = 30;
   readonly trayY = 562;
   readonly trayGap = 60;
   readonly traySlotScale = 1.4;
@@ -42,7 +42,7 @@ export class BoardLayout {
 
   /** Centre of a wanted-item icon above a basket. */
   slotOffset(slot: number): Point {
-    return { x: (slot - 1) * 28, y: -62 };
+    return { x: (slot - 1) * 31, y: -64 };
   }
 
   trayX(index: number, capacity: number): number {
