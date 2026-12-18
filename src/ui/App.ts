@@ -42,6 +42,7 @@ export class App {
     // Treat a cancelled press as one that slid away, so it never counts as a tap.
     c.addEventListener('pointercancel', () => active()?.pointerMove({ x: -1e4, y: -1e4 }));
     this.home();
+    this.openFromAddress();
     const frame = (ms: number) => {
       this.render(ms / 1000);
       requestAnimationFrame(frame);
@@ -49,16 +50,27 @@ export class App {
     requestAnimationFrame(frame);
   }
 
+  /** ?level=N opens a Kitchen level directly; adding &demo makes it play itself. */
+  private openFromAddress(): void {
+    const q = new URLSearchParams(location.search);
+    const n = Number(q.get('level'));
+    const room = this.rooms[0]!;
+    if (!Number.isInteger(n) || n < 1 || n > room.levelCount) return;
+    this.play({ mode: 'campaign', room, index: n - 1 }, q.has('demo'));
+  }
+
   home(room: Room = this.rooms[0]!): void {
     this.screen = new HomeScreen(this, room);
   }
 
-  play(ref: LevelRef): void {
+  play(ref: LevelRef, autoplay = false): void {
     this.loading = 'Making a mess…';
     // Let the loading text paint before generating, which can take a moment for endless levels.
     setTimeout(() => {
       const spec = this.levels.get(ref);
-      this.screen = new GameScreen(this, ref, spec);
+      const game = new GameScreen(this, ref, spec);
+      game.autoplay = autoplay;
+      this.screen = game;
       this.loading = null;
     }, 30);
   }

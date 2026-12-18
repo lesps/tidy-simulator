@@ -22,6 +22,8 @@ npm test           # rules, generator and level tests
 npm run build      # type-check and build to dist/
 ```
 
+Add `?level=3` to the address to open a level directly, and `?level=3&demo` to watch the game play it by itself (handy for checking a build).
+
 Every push to `main` runs the tests, builds, and deploys to GitHub Pages (`.github/workflows/deploy.yml`).
 
 ## How the code is laid out

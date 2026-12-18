@@ -33,6 +33,9 @@ export class GameScreen implements Screen {
   private now = 0;
   private lastAction = 0;
   private doneAt: number | null = null;
+  /** Watch mode (?demo in the address): the game taps for itself, to check a build by eye. */
+  autoplay = false;
+  private nextAuto = 0;
 
   constructor(
     private readonly app: App,
@@ -59,6 +62,7 @@ export class GameScreen implements Screen {
     this.board.update(now);
     if (this.press && !this.press.shown && now - this.press.t > LONG_PRESS) this.showName(this.press);
     if (this.board.hintId === null && !this.doneAt && now - this.lastAction > IDLE_HINT) this.showHint(false);
+    if (this.autoplay && !this.doneAt && now > this.nextAuto) this.autoTap();
     if (this.doneAt !== null && !this.overlay && now > this.doneAt && !this.board.busy) this.openOverlay();
     this.undoButton.enabled = this.session.canUndo;
     this.undoButton.label = `Undo (${this.session.undos})`;
@@ -158,6 +162,13 @@ export class GameScreen implements Screen {
           break;
       }
     }
+  }
+
+  private autoTap(): void {
+    this.nextAuto = this.now + 0.7;
+    const free = this.level.pile.freeItems();
+    const id = this.session.hint() ?? free[Math.floor(Math.random() * free.length)]?.id;
+    if (id !== undefined) this.tap(id);
   }
 
   private undo(): void {
