@@ -5,6 +5,8 @@ export class Basket {
     readonly id: number,
     readonly wants: readonly string[],
     filled?: boolean[],
+    /** A Garage box: packed straight from the pile, never from the tray. */
+    readonly box = false,
   ) {
     this.filled = filled ? [...filled] : wants.map(() => false);
   }
@@ -29,6 +31,6 @@ export class Basket {
   }
 
   clone(): Basket {
-    return new Basket(this.id, this.wants, this.filled);
+    return new Basket(this.id, this.wants, this.filled, this.box);
   }
 }

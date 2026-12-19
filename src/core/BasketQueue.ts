@@ -30,8 +30,10 @@ export class BasketQueue {
     return this.visible().some((b) => b.slotFor(kind) >= 0);
   }
 
-  accept(kind: string): Accepted | null {
+  /** Fills the first basket on screen with room; tray items skip boxes. */
+  accept(kind: string, fromTray = false): Accepted | null {
     for (const basket of this.visible()) {
+      if (fromTray && basket.box) continue;
       const slot = basket.fill(kind);
       if (slot >= 0) return { basket, slot, closed: basket.isFull };
     }

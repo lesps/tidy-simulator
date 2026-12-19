@@ -54,13 +54,15 @@ export class LayeredPile {
     const out: Item[] = [];
     for (const n of this.neighbors.get(id) ?? []) {
       const live = this.byId.get(n.id);
-      if (live && live.z > target.z) out.push(live);
+      if (live && !live.hidden && live.z > target.z) out.push(live);
     }
     return out;
   }
 
+  /** Free: in the pile, not shut away in a drawer or chest, and nothing on top of it. */
   isFree(id: number): boolean {
-    return this.has(id) && this.blockersOf(id).length === 0;
+    const it = this.byId.get(id);
+    return it !== undefined && !it.hidden && this.blockersOf(id).length === 0;
   }
 
   /** True when this item lies over at least one other. */

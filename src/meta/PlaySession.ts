@@ -26,10 +26,16 @@ export class PlaySession {
     return this.record(() => this.level.place(itemId, dest));
   }
 
+  /** Opens a drawer. */
+  open(id: string): TapEvent[] {
+    return this.record(() => this.level.open(id));
+  }
+
   private record(move: () => TapEvent[]): TapEvent[] {
     const before = this.level.clone();
     const events = move();
-    if (events.length > 0 && events[0]!.type !== 'blocked') this.history.push(before);
+    const t = events[0]?.type;
+    if (t && t !== 'blocked' && t !== 'refused') this.history.push(before);
     return events;
   }
 

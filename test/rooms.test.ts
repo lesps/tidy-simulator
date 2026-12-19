@@ -6,6 +6,9 @@ import { PLAN } from '../src/data/plan';
 import { RUN_ROOMS } from '../src/data/rooms';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { LevelGenerator } from '../src/gen/LevelGenerator';
+import { Rng } from '../src/gen/Rng';
+import { applyRule, replay } from '../src/gen/RoomRules';
+import { ItemData } from '../src/core/Item';
 
 const manifest = JSON.parse(readFileSync('public/art/manifest.json', 'utf8')) as {
   items: Record<string, unknown>;
@@ -47,7 +50,7 @@ describe('rooms', () => {
   it('every room makes levels its witness clears with 3 stars', () => {
     const curve = new DifficultyCurve();
     for (const room of RUN_ROOMS.slice(1)) {
-      const gen = new LevelGenerator(CATALOG, room.kinds, { playouts: 30 });
+      const gen = new LevelGenerator(CATALOG, room.pool, { playouts: 30 });
       for (const t of [0.1, 0.6]) {
         const { spec, witness } = gen.generate(`${room.id}:${t}`, curve.profileAt(t));
         const lv = Level.fromSpec(spec);
@@ -55,5 +58,87 @@ describe('rooms', () => {
         expect(lv.isComplete && lv.overflows === 0, room.id).toBe(true);
       }
     }
+  });
+});
+
+describe('room twists', () => {
+  const curve = new DifficultyCurve();
+  const twisted = (room: (typeof RUN_ROOMS)[number], seed: string, t = 0.5) => {
+    const made = new LevelGenerator(CATALOG, room.pool, { playouts: 20 }).generate(seed, curve.profileAt(t));
+    return applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(`${seed}:rule`));
+  };
+
+  it('every twisted room makes levels whose perfect run still clears with 3 stars, and the twist shows up', () => {
+    const seen: Record<string, number> = {};
+    for (const room of RUN_ROOMS.filter((r) => r.rule)) {
+      for (let i = 0; i < 6; i++) {
+        const { spec, witness } = twisted(room, `${room.id}:${i}`, i / 6);
+        expect(replay(spec, witness), `${room.id}:${i}`).not.toBeNull();
+        const s = JSON.stringify(spec);
+        const shows = { pairs: s.includes('"flip"') || room.twistKinds.some((k) => spec.baskets.flat().includes(k)), drawers: s.includes('drawer:'), fragile: s.includes('"fragile"'), dust: s.includes('"dusty"'), chest: s.includes('"chest"'), boxes: (spec.boxes ?? []).length > 0 }[room.rule!];
+        if (shows) seen[room.rule!] = (seen[room.rule!] ?? 0) + 1;
+      }
+    }
+    for (const rule of ['pairs', 'drawers', 'fragile', 'dust', 'chest', 'boxes']) expect(seen[rule] ?? 0, rule).toBeGreaterThanOrEqual(4);
+  });
+
+  it('saves and loads a twisted level exactly, mid-way through', () => {
+    for (const room of RUN_ROOMS.filter((r) => r.rule)) {
+      const { spec, witness } = twisted(room, `save:${room.id}`);
+      const lv = Level.fromSpec(spec);
+      for (const s of witness.slice(0, Math.floor(witness.length / 2))) lv.step(s);
+      const again = Level.fromState(JSON.parse(JSON.stringify(lv.toState())));
+      expect(again.toState()).toEqual(lv.toState());
+      for (const s of witness.slice(Math.floor(witness.length / 2))) again.step(s);
+      expect(again.isComplete && again.overflows === 0, room.id).toBe(true);
+    }
+  });
+});
+
+describe('twist rules', () => {
+  const item = (id: number, kind: string, x: number, z: number, extra: Partial<ItemData> = {}): ItemData => ({ id, kind, x, y: 0.5, z, r: 0.08, ...extra });
+
+  it('dust comes off on the first tap; the second puts it away', () => {
+    const lv = Level.fromSpec({ trayCapacity: 5, window: 1, items: [item(0, 'a', 0.2, 0, { dusty: true })], baskets: [['a']] });
+    expect(lv.tap(0)[0]?.type).toBe('dusted');
+    expect(lv.tap(0)[0]?.type).toBe('toBasket');
+    expect(lv.isComplete).toBe(true);
+  });
+
+  it('a fragile item bounces off the tray', () => {
+    const lv = Level.fromSpec({ trayCapacity: 5, window: 1, items: [item(0, 'a', 0.2, 0), item(1, 'b', 0.6, 0, { fragile: true })], baskets: [['a'], ['b']] });
+    expect(lv.tap(1)).toEqual([{ type: 'refused', itemId: 1, reason: 'fragile' }]);
+    expect(lv.tray.size).toBe(0);
+  });
+
+  it('a box takes items from the pile but not from the tray', () => {
+    const lv = Level.fromSpec({ trayCapacity: 5, window: 1, boxes: [1], items: [item(0, 'a', 0.2, 0), item(1, 'b', 0.6, 0), item(2, 'b', 0.9, 0)], baskets: [['a'], ['b', 'b']] });
+    lv.tap(1);
+    expect(lv.tray.size).toBe(1);
+    lv.tap(0);
+    expect(lv.tray.size).toBe(1);
+    expect(lv.place(1, { basket: 1 })[0]).toEqual({ type: 'refused', itemId: 1, reason: 'box' });
+    expect(lv.destinations(2)).toEqual([1]);
+  });
+
+  it('a drawer hides its items until opened, and the chest opens only with its key', () => {
+    const lv = Level.fromSpec({
+      trayCapacity: 5,
+      window: 2,
+      containers: [
+        { id: 'drawer:0', kind: 'drawer', x: 0.2, y: 0.5, open: false },
+        { id: 'chest', kind: 'chest', x: 0.8, y: 0.5, open: false },
+      ],
+      items: [item(0, 'a', 0.2, 0, { hidden: 'drawer:0' }), item(1, 'key', 0.5, 0, { opens: 'chest' }), item(2, 'b', 0.8, 0, { hidden: 'chest' })],
+      baskets: [['a', 'key'], ['b']],
+    });
+    expect(lv.tap(0)).toEqual([]);
+    expect(lv.pile.freeItems().map((i) => i.id)).toEqual([1]);
+    expect(lv.open('chest')[0]?.type).toBe('refused');
+    expect(lv.open('drawer:0')).toEqual([{ type: 'opened', container: 'drawer:0', itemIds: [0] }]);
+    expect(lv.tap(1).find((e) => e.type === 'opened')).toEqual({ type: 'opened', container: 'chest', itemIds: [2] });
+    lv.tap(0);
+    lv.tap(2);
+    expect(lv.isComplete).toBe(true);
   });
 });

@@ -24,7 +24,14 @@ A run is a trip through the house: a handful of short stops dealt from the rooms
 - **Trinkets** are tradeoffs worn before a run, as many as you have slots. Each has heat (+ harder, - easier). Total heat sets the coin multiplier (+25% per heat) and lowers the 3-star target.
 - **Losing a stop** ends the run, unless Second wind gives a spare life. Second chance (a rare tool) empties the tray back onto the pile once, for no stars.
 - **Keepsakes:** 3 stars at a stop earns that area's keepsake for each heat tier up to the run's heat (0, 2, 4, 6, 8), and finishing a run earns one. They buy nodes on the **house plan**: rooms for the deck, trinkets, trinket slots, shop tools and perks. Nothing on the plan makes levels easier.
-- **Rooms:** the Kitchen, then the Living room, Bedroom, Study, Bathroom, Craft room, Attic and Garage, bought on the house plan (3 to 6 keepsakes, rising). Each room has three areas with their own backdrop. For now every room plays by the Kitchen's rules; each room's own twist (pairs, drawers, fragile items, dust, a chest and key, boxes) is drawn but not built yet, and the items carry `traits` ready for it.
+- **Rooms:** the Kitchen, then the Living room, Bedroom, Study, Bathroom, Craft room, Attic and Garage, bought on the house plan (3 to 6 keepsakes, rising). Each room has three areas with their own backdrop. Each room after the Living room adds a twist:
+  - **Bedroom, pairs:** some baskets want a pair, both halves of one sock, shoe or earring.
+  - **Study, drawers:** a few items start in closed drawers; tap a drawer to open it.
+  - **Bathroom, fragile:** glass and china can't go in the tray; tapping one with no basket for it bounces it.
+  - **Craft room, dust:** dusty items need one tap to wipe them, then another to put them away.
+  - **Attic, chest and key:** putting the key in its basket opens the chest, and more items come out.
+  - **Garage, boxes:** some baskets are boxes, packed straight from the pile, never from the tray.
+  The Living room's category baskets are not built yet.
 - **Trinkets:** four to start (Long lease, Quick tidy, Small tray, Cozy blanket); the other five are on the house plan, and the run setup lists them as locked.
 - **Your house:** the house plan's **See your house** shows each room messy until every area has a keepsake, then tidy, with the keepsakes earned standing in it.
 - **Recipe box:** every item you put away is collected, room by room.
@@ -74,6 +81,7 @@ Every push to `main` runs the tests, builds, and deploys to GitHub Pages (`.gith
 - **Difficulty:** tune `src/gen/DifficultyCurve.ts`, then run `npm run bake` to regenerate the campaign. Bump `GENERATOR_VERSION` when the generator's output changes for the same seed.
 - **A new room for runs:** add its items to the catalog and a `Room` with its areas (one background each) to `RUN_ROOMS` in `src/data/rooms.ts`. The house plan gives it a node, priced by its place in the list. It shows as coming soon until all of its art is in the manifest, and it needs `keepsake_<area>`, `before_<room>`, `after_<room>` and a slot on `ui_house_frame` (`test/rooms.test.ts` checks all of this).
 - **A new campaign room:** add it to `ROOMS` too, and rebake.
+- **A room twist:** a `RoomRule` in `src/gen/RoomRules.ts`. It rewrites a generated level around its perfect run (only where the run allows it), then replays the run; if the run no longer clears with 3 stars the level is kept as it was. The rules themselves live in `Level` (events `dusted`, `refused`, `opened`), and `BoardView` draws them.
 - **A trinket or perk:** one `Modifier` entry in `src/data/trinkets.ts` or `perks.ts` (a `config` and/or `profile` function and a heat), plus a node in `src/data/plan.ts` if it should be unlocked. Limits in `src/run/Modifier.ts` keep stacks sane.
 - **A shop tool:** an entry in `src/data/tools.ts`; a charge also needs its button in `GameScreen`, a passive its effect in `Run.withTools` or `Run.coinsFor`.
 - **A save format change:** bump that save's version and teach its `clean` to read the old one. Never drop a save silently.

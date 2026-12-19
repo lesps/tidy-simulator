@@ -21,6 +21,13 @@ Sprites come from the art folder's `manifest.json` (`npm run art -- <folder>`). 
 | `before_<room>`, `after_<room>` (with `keepsakeSpots`) | room pictures in Your house | yes |
 | `ui_house_frame` (with `slots`, `slotSize`) | the house picture's frame | yes |
 
-Each room's mechanic UI (pairs, drawers, fragile, dust, chest and key, boxes) is in the art folder but not used until those rules are built.
+| `ui_pair_badge`, `ui_pair_half` | Bedroom pair slots | yes |
+| `ui_drawer_closed`, `ui_drawer_open` | Study drawers | yes |
+| `ui_fragile_badge`, `ui_tray_blocked` | Bathroom fragile items | yes |
+| `ui_dust_s`, `ui_dust_m`, `ui_dust_l` | Craft room dust covers | yes |
+| `ui_chest_closed`, `ui_chest_open`, `ui_lock_badge` | Attic chest | yes |
+| `ui_box_open`, `ui_box_sealed`, `ui_box_badge` | Garage boxes | yes |
+
+Not used yet: `ui_dust_texture`, `ui_dust_puff`, `ui_box_packed`, `tool_shuffle`, `ui_book_frame`, `ui_book_slot`.
 
 A room joins runs once every background and item it lists is in the manifest (`Room.art`).

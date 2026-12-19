@@ -56,6 +56,13 @@ export class GameScreen implements Screen {
     private readonly session: PlaySession,
   ) {
     this.board = new BoardView(app.assets, this.session.level);
+    for (const b of this.session.level.queue.baskets) {
+      for (const kind of b.wants) {
+        const traits = app.catalog.has(kind) ? (app.catalog.get(kind).traits ?? []) : [];
+        if (traits.includes('pair_same')) this.board.pairs.set(kind, false);
+        if (traits.includes('pair_mirror')) this.board.pairs.set(kind, true);
+      }
+    }
     const kinds = new Map<number, string>();
     const st = this.session.level.toState();
     for (const it of [...st.pile, ...st.parked]) kinds.set(it.id, it.kind);
@@ -162,6 +169,18 @@ export class GameScreen implements Screen {
     if (this.board.lifted !== null && this.chooseFor(this.board.lifted, t, p)) return;
     if (t?.type === 'item') this.tapItem(t.id);
     else if (t?.type === 'tray') this.tapTray(t.id);
+    else if (t?.type === 'container') this.openContainer(t.id);
+  }
+
+  /** A tap on a drawer opens it; the chest waits for its key. */
+  private openContainer(id: string): void {
+    const events = this.session.open(id);
+    if (events[0]?.type === 'opened') {
+      this.lastAction = this.now;
+      this.board.hintId = null;
+      this.persist();
+    }
+    this.animate(events, '', { x: 0, y: 0 }, 0, new Map());
   }
 
   private showName(press: Press): void {
@@ -169,14 +188,15 @@ export class GameScreen implements Screen {
     const t = press.target;
     if (!t) return;
     const at = t.type === 'item' ? press.at : t.at;
-    this.label = { text: this.app.catalog.nameOf(t.kind), at, until: this.now + 1.6 };
+    const name = t.type === 'container' ? (t.id === 'chest' ? 'Locked chest' : 'Drawer') : this.app.catalog.nameOf(t.kind);
+    this.label = { text: name, at, until: this.now + 1.6 };
   }
 
   // ---- choosing where an item goes ----
 
   /** A tap on a free pile item: straight in when there is one place for it, otherwise pick it up. */
   private tapItem(id: number): void {
-    if (!this.level.pile.isFree(id)) {
+    if (!this.level.pile.isFree(id) || this.level.pile.get(id)?.dusty) {
       this.send(id, () => this.session.tap(id));
       return;
     }
@@ -187,7 +207,9 @@ export class GameScreen implements Screen {
 
   private tapTray(id: number): void {
     const dests = this.level.destinations(id);
-    if (dests.length === 0) this.say('No basket on screen wants that yet.');
+    const kind = this.level.tray.contents().find((e) => e.itemId === id)?.kind ?? '';
+    const box = this.level.queue.visible().some((b) => b.box && b.slotFor(kind) >= 0);
+    if (dests.length === 0) this.say(box ? 'Boxes are packed straight from the pile, not from the tray.' : 'No basket on screen wants that yet.');
     else if (dests.length === 1) this.send(id, () => this.session.place(id, { basket: dests[0]! }));
     else this.lift(id, dests);
   }
@@ -202,7 +224,7 @@ export class GameScreen implements Screen {
   private chooseFor(id: number, t: BoardTarget | null, p: Point): boolean {
     const basket = this.board.basketAt(p);
     const fromPile = this.level.pile.get(id) !== undefined;
-    const sameItem = t !== null && t.type !== 'slot' && t.id === id;
+    const sameItem = t !== null && (t.type === 'item' || t.type === 'tray') && t.id === id;
     this.board.clearChoice();
     this.toast = null;
     if (sameItem) return true;
@@ -365,6 +387,36 @@ export class GameScreen implements Screen {
           if (left > 0) this.say(left === 1 ? 'Tray spilled! One more spill ends the level.' : `Tray spilled! ${left} more spills end the level.`);
           break;
         }
+        case 'dusted': {
+          const it = this.level.pile.get(ev.itemId);
+          const at = it ? b.itemPoint(it) : from;
+          fx.puff(at, 8);
+          sfx.park();
+          if (!this.dustSeen) this.say('Dusted off! Tap it again to put it away.');
+          this.dustSeen = true;
+          break;
+        }
+        case 'refused': {
+          sfx.blocked();
+          if (ev.reason === 'fragile') {
+            b.wiggle([ev.itemId]);
+            b.trayBlockedUntil = this.now + 0.9;
+            this.say("That's fragile, so it can't go in the tray. Wait for its basket.");
+          } else if (ev.reason === 'box') this.say('Boxes are packed straight from the pile, not from the tray.');
+          else this.say('The chest opens when its key goes in a basket.');
+          break;
+        }
+        case 'opened': {
+          const c = this.level.containers.get(ev.container);
+          const at = c ? b.itemPoint(c) : from;
+          this.later(delay, () => {
+            fx.sparkle(at, 12);
+            fx.puff(at, 8);
+            sfx.find();
+          });
+          if (ev.container === 'chest') this.later(delay + 0.2, () => fx.say('The chest is open!', { x: at.x, y: at.y - 40 }, '#ffe08a', 18));
+          break;
+        }
         case 'complete':
           this.finish(ev.stars);
           break;
@@ -376,6 +428,7 @@ export class GameScreen implements Screen {
   }
 
   private readonly timers: { at: number; run: () => void }[] = [];
+  private dustSeen = false;
   private nextFindAt = 0;
 
   private later(delay: number, run: () => void): void {
@@ -416,6 +469,8 @@ export class GameScreen implements Screen {
 
   private autoTap(): void {
     this.nextAuto = this.now + 0.7;
+    const drawer = [...this.level.containers.values()].find((c) => c.kind === 'drawer' && !c.open);
+    if (drawer && this.session.hint() === null) return this.openContainer(drawer.id);
     const free = this.level.pile.freeItems();
     const id = this.session.hint() ?? free[Math.floor(Math.random() * free.length)]?.id;
     if (id === undefined) return;
@@ -471,7 +526,8 @@ export class GameScreen implements Screen {
     }
     this.board.hintId = id;
     this.lastAction = this.now;
-    if (id === null && asked) this.toast = { text: 'Nothing on top fits a basket. Park something in the tray.', until: this.now + 2.4 };
+    const drawer = [...this.level.containers.values()].some((c) => c.kind === 'drawer' && !c.open);
+    if (id === null && asked) this.toast = { text: drawer ? 'Nothing on top fits a basket. Try opening a drawer.' : 'Nothing on top fits a basket. Park something in the tray.', until: this.now + 2.4 };
   }
 
   private finish(stars: number): void {

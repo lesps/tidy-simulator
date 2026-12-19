@@ -6,12 +6,15 @@ import { BoardLayout, Point } from './Layout';
 
 const CLOSE_HOLD = 0.45;
 const CLOSE_LEAVE = 0.3;
+/** Drawers and the chest are drawn a little larger than their art. */
+const CONTAINER_SCALE = 1.15;
 
 /** What a press landed on. */
 export type BoardTarget =
   | { type: 'item'; id: number; kind: string }
   | { type: 'tray'; id: number; kind: string; at: Point }
-  | { type: 'slot'; kind: string; at: Point };
+  | { type: 'slot'; kind: string; at: Point }
+  | { type: 'container'; id: string; at: Point };
 
 /** An item following the player's finger. */
 export interface Drag {
@@ -40,6 +43,10 @@ export class BoardView {
   drag: Drag | null = null;
   /** Until this time the top layer is see-through (the Peek tool). */
   peekUntil = 0;
+  /** Until this time the tray shows a no-entry mark (a fragile item bounced). */
+  trayBlockedUntil = 0;
+  /** Pair kinds and whether their second half is drawn mirrored (Bedroom). */
+  pairs = new Map<string, boolean>();
   private now = 0;
   private dt = 0;
 
@@ -170,7 +177,7 @@ export class BoardView {
     const items = this.level.pile.items();
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]!;
-      if (this.hidden.has(`p${it.id}`)) continue;
+      if (it.hidden || this.hidden.has(`p${it.id}`)) continue;
       const c = this.itemPoint(it);
       const scale = this.itemScale(it);
       if (this.assets.get(it.kind).hitsLocal((p.x - c.x) / scale, (p.y - c.y) / scale)) return { type: 'item', id: it.id, kind: it.kind };
@@ -178,9 +185,14 @@ export class BoardView {
     // Forgiving second pass for fingers that land just off an item's pixels.
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]!;
-      if (this.hidden.has(`p${it.id}`)) continue;
+      if (it.hidden || this.hidden.has(`p${it.id}`)) continue;
       const c = this.itemPoint(it);
       if (Math.hypot(p.x - c.x, p.y - c.y) < this.layout.radiusPx(it.r) * 0.6) return { type: 'item', id: it.id, kind: it.kind };
+    }
+    for (const c of this.level.containers.values()) {
+      if (c.open) continue;
+      const at = this.itemPoint(c);
+      if (Math.abs(p.x - at.x) < 34 * CONTAINER_SCALE && Math.abs(p.y - at.y) < 26 * CONTAINER_SCALE) return { type: 'container', id: c.id, at };
     }
     for (const b of this.rowBaskets()) {
       if (b.isFull) continue;
@@ -239,14 +251,28 @@ export class BoardView {
   private drawPile(ctx: CanvasRenderingContext2D): void {
     const pile = this.level.pile;
     const peeking = this.now < this.peekUntil;
+    // Drawers and the chest sit under the pile, where the things in them lie.
+    for (const c of this.level.containers.values()) {
+      const at = this.itemPoint(c);
+      const id = c.kind === 'drawer' ? (c.open ? 'ui_drawer_open' : 'ui_drawer_closed') : c.open ? 'ui_chest_open' : 'ui_chest_closed';
+      this.drawShadow(ctx, at.x, at.y + 4, 30);
+      this.assets.get(id).draw(ctx, at.x, at.y, CONTAINER_SCALE);
+      if (c.kind === 'chest' && !c.open) this.assets.get('ui_lock_badge').draw(ctx, at.x + 26, at.y - 22, 1.2);
+    }
     for (const it of pile.items()) {
-      if (this.hidden.has(`p${it.id}`)) continue;
+      if (it.hidden || this.hidden.has(`p${it.id}`)) continue;
       const c = this.itemPoint(it);
       const x = c.x + this.wiggleOffset(it.id);
       const sprite = this.assets.get(it.kind);
       const scale = this.itemScale(it);
-      this.drawShadow(ctx, x, c.y, this.layout.radiusPx(it.r));
+      const r = this.layout.radiusPx(it.r);
+      this.drawShadow(ctx, x, c.y, r);
       const free = pile.isFree(it.id);
+      if (it.flip) {
+        ctx.save();
+        ctx.translate(2 * x, 0);
+        ctx.scale(-1, 1);
+      }
       if (peeking) {
         // See-through top layer: what covers something fades, and what's under it shows plainly.
         ctx.globalAlpha = free && pile.covering(it.id) ? 0.28 : 1;
@@ -254,7 +280,13 @@ export class BoardView {
         ctx.globalAlpha = 1;
       } else if (free) sprite.draw(ctx, x, c.y, scale);
       else sprite.drawShaded(ctx, x, c.y, scale);
-      if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, this.layout.radiusPx(it.r));
+      if (it.flip) ctx.restore();
+      if (it.dusty) {
+        const dust = this.assets.get(sprite.w >= 48 ? 'ui_dust_l' : sprite.w >= 32 ? 'ui_dust_m' : 'ui_dust_s');
+        dust.draw(ctx, x, c.y, (r * 2.1) / dust.w);
+      }
+      if (it.fragile) this.assets.get('ui_fragile_badge').draw(ctx, x + r * 0.7, c.y - r * 0.7, 1);
+      if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, r);
     }
   }
 
@@ -295,7 +327,11 @@ export class BoardView {
       ctx.globalAlpha = 1 - leave;
       const y = L.basketBaseY - leave * 30;
       if (!closing && this.choices.has(b.id)) this.drawChoice(ctx, x, y);
-      this.assets.get(closing ? 'ui_basket_closed' : 'ui_basket').draw(ctx, x, y, L.basketScale);
+      if (b.box) {
+        // A box sits on the same line as a basket: its art's bottom is 25 px below its anchor.
+        const box = this.assets.get(closing ? 'ui_box_sealed' : 'ui_box_open');
+        box.draw(ctx, x, y - (box.h - box.anchor[1]) * L.basketScale, L.basketScale);
+      } else this.assets.get(closing ? 'ui_basket_closed' : 'ui_basket').draw(ctx, x, y, L.basketScale);
       if (!closing) {
         b.wants.forEach((kind, s) => {
           const o = L.slotOffset(s);
@@ -309,9 +345,29 @@ export class BoardView {
             ctx.fill();
           }
           ctx.globalAlpha = filled ? 1 : 0.6;
+          // The second half of a mirrored pair faces the other way.
+          const mirror = s > 0 && b.wants[s - 1] === kind && this.pairs.get(kind) === true;
+          if (mirror) {
+            ctx.save();
+            ctx.translate(2 * (x + o.x), 0);
+            ctx.scale(-1, 1);
+          }
           sprite.draw(ctx, x + o.x, y + o.y, sprite.fit(L.slotIconSize));
+          if (mirror) ctx.restore();
           if (filled) this.drawCheck(ctx, x + o.x + 9, y + o.y + 9);
         });
+        ctx.globalAlpha = 1;
+        // A pair: one badge between its two slots, half-filled once one half is in.
+        for (let s = 0; s + 1 < b.wants.length; s++) {
+          const kind = b.wants[s]!;
+          if (b.wants[s + 1] !== kind || !this.pairs.has(kind)) continue;
+          const a = L.slotOffset(s);
+          const c = L.slotOffset(s + 1);
+          const half = b.filled[s] !== b.filled[s + 1];
+          this.assets.get(half ? 'ui_pair_half' : 'ui_pair_badge').draw(ctx, x + (a.x + c.x) / 2, y + Math.min(a.y, c.y) - L.slotIconSize / 2, 1);
+          s++;
+        }
+        if (b.box) this.assets.get('ui_box_badge').draw(ctx, x + 30, y - 6, 1);
       }
       ctx.globalAlpha = 1;
     }
@@ -354,6 +410,13 @@ export class BoardView {
       const s = this.assets.get(e.kind);
       s.draw(ctx, x, L.trayY, s.fit(L.trayItemSize));
       if (this.lifted === e.itemId) this.drawGlow(ctx, x, L.trayY, L.trayItemSize / 2);
+    }
+    if (this.now < this.trayBlockedUntil) {
+      const blocked = this.assets.get('ui_tray_blocked');
+      const i = Math.min(this.level.tray.size, cap - 1);
+      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(this.now * 12);
+      blocked.draw(ctx, L.trayX(i, cap), L.trayY, L.traySlotScale);
+      ctx.globalAlpha = 1;
     }
     if (full) {
       ctx.strokeStyle = `rgba(178, 51, 60, ${0.5 + 0.3 * Math.sin(this.now * 5)})`;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 (2026-12-19)
+
+- Each new room has its own twist: pairs in the Bedroom, drawers in the Study, fragile glass in the Bathroom, dust in the Craft room, a chest and key in the Attic, and boxes in the Garage.
+- Twists are added around each level's perfect run and checked by replaying it, so every level can still be cleared with 3 stars.
+- Messages explain a move a twist doesn't allow, and Hint suggests a drawer when nothing else fits.
+
 ## 0.4.0 (2026-12-18)
 
 - Six more rooms for runs: Bedroom, Study, Bathroom, Craft room, Attic and Garage, each with its items and three areas, bought on the house plan for 3 to 6 keepsakes. They play by the Kitchen's rules for now.

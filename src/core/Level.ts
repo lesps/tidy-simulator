@@ -12,7 +12,25 @@ export type TapEvent =
   | { type: 'basketClosed'; basketId: number }
   | { type: 'overflow'; itemId: number }
   | { type: 'complete'; stars: number }
-  | { type: 'failed' };
+  | { type: 'failed' }
+  /** First tap on a dusty item: the dust comes off and it stays put. */
+  | { type: 'dusted'; itemId: number }
+  /** A move the room's rule doesn't allow: fragile into the tray, tray into a box, a locked chest. */
+  | { type: 'refused'; itemId: number; reason: 'fragile' | 'box' | 'locked' }
+  /** A drawer or chest opened and its items are now in the pile. */
+  | { type: 'opened'; container: string; itemIds: number[] };
+
+/** One step of a perfect run: tap an item, or open a drawer by its id. */
+export type Step = number | string;
+
+/** A Study drawer or the Attic chest, drawn where its hidden items lie. */
+export interface ContainerData {
+  id: string;
+  kind: 'drawer' | 'chest';
+  x: number;
+  y: number;
+  open: boolean;
+}
 
 /** Where the player sends an item: a basket on screen, or the tray. */
 export type Destination = { basket: number } | 'tray';
@@ -26,6 +44,9 @@ export interface LevelLayout {
   window: number;
   items: ItemData[];
   baskets: string[][];
+  /** Indexes of baskets that are Garage boxes. */
+  boxes?: number[];
+  containers?: ContainerData[];
 }
 
 /** A level part-way through, as plain data, so it can be saved and picked up again later. */
@@ -38,6 +59,8 @@ export interface LevelState {
   baskets: { wants: string[]; filled: boolean[] }[];
   overflows: number;
   rescued: boolean;
+  boxes?: number[];
+  containers?: ContainerData[];
 }
 
 export class Level {
@@ -46,19 +69,43 @@ export class Level {
   private wasRescued = false;
   /** Items sitting in the tray, kept so an overflow can put them back. */
   private readonly parked = new Map<number, Item>();
+  /** Drawers and the chest, by id. */
+  readonly containers = new Map<string, ContainerData>();
 
   constructor(
     readonly pile: LayeredPile,
     readonly queue: BasketQueue,
     readonly tray: Tray,
-  ) {}
+    containers: ContainerData[] = [],
+  ) {
+    for (const c of containers) this.containers.set(c.id, { ...c });
+  }
 
   static fromSpec(spec: LevelLayout): Level {
+    const boxes = new Set(spec.boxes ?? []);
     return new Level(
       new LayeredPile(spec.items.map(Item.from)),
-      new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w)), spec.window),
+      new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w, undefined, boxes.has(i))), spec.window),
       new Tray(spec.trayCapacity),
+      spec.containers,
     );
+  }
+
+  private boxIds(): number[] {
+    return this.queue.baskets.filter((b) => b.box).map((b) => b.id);
+  }
+
+  private containerList(): ContainerData[] {
+    return [...this.containers.values()].map((c) => ({ ...c }));
+  }
+
+  /** Adds the room-rule fields to a layout or state only when the level has them. */
+  private extras(): { boxes?: number[]; containers?: ContainerData[] } {
+    const out: { boxes?: number[]; containers?: ContainerData[] } = {};
+    const boxes = this.boxIds();
+    if (boxes.length) out.boxes = boxes;
+    if (this.containers.size) out.containers = this.containerList();
+    return out;
   }
 
   /** Snapshot of the starting layout; only meaningful before the first tap. */
@@ -68,6 +115,7 @@ export class Level {
       window: this.queue.window,
       items: this.pile.items().map((i) => i.toData()),
       baskets: this.queue.baskets.map((b) => [...b.wants]),
+      ...this.extras(),
     };
   }
 
@@ -82,6 +130,7 @@ export class Level {
       baskets: this.queue.baskets.map((b) => ({ wants: [...b.wants], filled: [...b.filled] })),
       overflows: this.overflowCount,
       rescued: this.wasRescued,
+      ...this.extras(),
     };
   }
 
@@ -90,10 +139,12 @@ export class Level {
     const parked = s.parked.map(Item.from);
     // Overlaps are worked out with the tray's items too, since a spill puts them back.
     const neighbors = LayeredPile.buildNeighbors([...pile, ...parked]);
+    const boxes = new Set(s.boxes ?? []);
     const level = new Level(
       new LayeredPile(pile, neighbors),
-      new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled)), s.window),
+      new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled, boxes.has(i))), s.window),
       new Tray(s.trayCapacity, s.tray.map((e) => ({ ...e }))),
+      s.containers,
     );
     for (const it of parked) level.parked.set(it.id, it);
     level.overflowCount = s.overflows;
@@ -149,14 +200,45 @@ export class Level {
     return this.pile.get(itemId)?.kind ?? this.parked.get(itemId)?.kind;
   }
 
-  /** Ids of baskets on screen that have room for this item, left to right. */
+  /** Ids of baskets on screen that have room for this item, left to right. Boxes don't take tray items. */
   destinations(itemId: number): number[] {
     const kind = this.kindOf(itemId);
     if (kind === undefined) return [];
+    const inTray = this.parked.has(itemId);
     return this.queue
       .visible()
-      .filter((b) => b.slotFor(kind) >= 0)
+      .filter((b) => b.slotFor(kind) >= 0 && !(inTray && b.box))
       .map((b) => b.id);
+  }
+
+  /** A perfect-run step: tap an item, or open a drawer. */
+  step(s: Step): TapEvent[] {
+    return typeof s === 'number' ? this.tap(s) : this.open(s);
+  }
+
+  /** Opens a closed drawer; the chest only opens when its key is put away. */
+  open(id: string): TapEvent[] {
+    const c = this.containers.get(id);
+    if (!c || c.open || this.isOver) return [];
+    if (c.kind === 'chest') return [{ type: 'refused', itemId: -1, reason: 'locked' }];
+    return [this.release(c)];
+  }
+
+  private release(c: ContainerData): TapEvent {
+    c.open = true;
+    const itemIds: number[] = [];
+    for (const it of this.pile.items()) {
+      if (it.hidden !== c.id) continue;
+      delete it.hidden;
+      itemIds.push(it.id);
+    }
+    return { type: 'opened', container: c.id, itemIds };
+  }
+
+  /** After an item lands in a basket: a key opens its chest. */
+  private landed(item: Item | undefined, events: TapEvent[]): void {
+    const c = item?.opens ? this.containers.get(item.opens) : undefined;
+    if (c && !c.open) events.push(this.release(c));
   }
 
   /** One-tap play: the first basket with room, otherwise the tray. Pile items only. */
@@ -172,20 +254,31 @@ export class Level {
     const inTray = this.parked.has(itemId);
     if (!inTray && !this.pile.has(itemId)) return [];
     if (!inTray) {
+      const it = this.pile.get(itemId)!;
+      if (it.hidden) return [];
       const blockers = this.pile.blockersOf(itemId);
       if (blockers.length > 0) return [{ type: 'blocked', itemId, blockers: blockers.map((b) => b.id) }];
+      if (it.dusty) {
+        delete it.dusty;
+        return [{ type: 'dusted', itemId }];
+      }
+      if (dest === 'tray' && it.fragile) return [{ type: 'refused', itemId, reason: 'fragile' }];
     }
     if (dest === 'tray') return inTray ? [] : this.park(itemId);
 
     const kind = this.kindOf(itemId)!;
     const basket = this.queue.visible().find((b) => b.id === dest.basket);
     if (!basket || basket.slotFor(kind) < 0) return [];
+    if (inTray && basket.box) return [{ type: 'refused', itemId, reason: 'box' }];
+    let item: Item | undefined;
     if (inTray) {
       this.tray.remove(itemId);
+      item = this.parked.get(itemId);
       this.parked.delete(itemId);
-    } else this.pile.remove(itemId);
+    } else item = this.pile.remove(itemId);
     const slot = basket.fill(kind);
     const events: TapEvent[] = [{ type: inTray ? 'trayToBasket' : 'toBasket', itemId, basketId: basket.id, slot }];
+    this.landed(item, events);
     if (basket.isFull) {
       events.push({ type: 'basketClosed', basketId: basket.id });
       this.flushTray(events);
@@ -222,11 +315,13 @@ export class Level {
     while (moved) {
       moved = false;
       for (const entry of this.tray.contents()) {
-        const placed = this.queue.accept(entry.kind);
+        const placed = this.queue.accept(entry.kind, true);
         if (!placed) continue;
         this.tray.remove(entry.itemId);
+        const item = this.parked.get(entry.itemId);
         this.parked.delete(entry.itemId);
         events.push({ type: 'trayToBasket', itemId: entry.itemId, basketId: placed.basket.id, slot: placed.slot });
+        this.landed(item, events);
         if (placed.closed) events.push({ type: 'basketClosed', basketId: placed.basket.id });
         moved = true;
         break;
@@ -235,7 +330,7 @@ export class Level {
   }
 
   clone(): Level {
-    const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone());
+    const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone(), this.containerList());
     copy.overflowCount = this.overflowCount;
     copy.wasRescued = this.wasRescued;
     for (const [id, it] of this.parked) copy.parked.set(id, it.clone());

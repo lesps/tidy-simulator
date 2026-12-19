@@ -8,9 +8,25 @@ export interface ItemData {
   y: number;
   z: number;
   r: number;
+  /** Covered in dust: the first tap only wipes it (Craft room). */
+  dusty?: boolean;
+  /** Can't go in the tray (Bathroom). */
+  fragile?: boolean;
+  /** Drawn mirrored: the second half of a pair (Bedroom). */
+  flip?: boolean;
+  /** Id of the closed drawer or chest it is in; it can't be seen or tapped until that opens. */
+  hidden?: string;
+  /** Putting it in a basket opens this container: the Attic's key. */
+  opens?: string;
 }
 
 export class Item implements ItemData {
+  dusty?: boolean;
+  fragile?: boolean;
+  flip?: boolean;
+  hidden?: string;
+  opens?: string;
+
   constructor(
     readonly id: number,
     readonly kind: string,
@@ -21,7 +37,13 @@ export class Item implements ItemData {
   ) {}
 
   static from(d: ItemData): Item {
-    return new Item(d.id, d.kind, d.x, d.y, d.z, d.r);
+    const it = new Item(d.id, d.kind, d.x, d.y, d.z, d.r);
+    if (d.dusty) it.dusty = true;
+    if (d.fragile) it.fragile = true;
+    if (d.flip) it.flip = true;
+    if (d.hidden) it.hidden = d.hidden;
+    if (d.opens) it.opens = d.opens;
+    return it;
   }
 
   overlaps(other: Item): boolean {
@@ -34,10 +56,17 @@ export class Item implements ItemData {
   }
 
   clone(): Item {
-    return new Item(this.id, this.kind, this.x, this.y, this.z, this.r);
+    return Item.from(this.toData());
   }
 
+  /** Plain data; room-rule fields only appear when set, so Kitchen levels stay as they were. */
   toData(): ItemData {
-    return { id: this.id, kind: this.kind, x: this.x, y: this.y, z: this.z, r: this.r };
+    const d: ItemData = { id: this.id, kind: this.kind, x: this.x, y: this.y, z: this.z, r: this.r };
+    if (this.dusty) d.dusty = true;
+    if (this.fragile) d.fragile = true;
+    if (this.flip) d.flip = true;
+    if (this.hidden) d.hidden = this.hidden;
+    if (this.opens) d.opens = this.opens;
+    return d;
   }
 }

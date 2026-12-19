@@ -3,6 +3,8 @@ import { Level } from '../core/Level';
 import { CATALOG } from '../data/catalog';
 import { RUN_ROOMS } from '../data/rooms';
 import { LevelGenerator } from '../gen/LevelGenerator';
+import { Rng } from '../gen/Rng';
+import { applyRule } from '../gen/RoomRules';
 import { LevelSource } from '../levels/LevelSource';
 import { Meta } from '../meta/Meta';
 import { PlaySession } from '../meta/PlaySession';
@@ -245,8 +247,10 @@ export class App {
     if (!run || run.state.status !== 'map') return;
     this.after('Making a mess…', () => {
       const room = this.roomOf(run.area) ?? RUN_ROOMS[0]!;
-      const made = new LevelGenerator(CATALOG, room.kinds, { playouts: 60 }).generate(run.seedFor(), run.profileFor());
-      const session = new PlaySession(Level.fromSpec(run.withTools(made.spec)), run.held('undo'));
+      const seed = run.seedFor();
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 60 }).generate(seed, run.profileFor());
+      const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(`${seed}:${room.rule}`));
+      const session = new PlaySession(Level.fromSpec(run.withTools(ruled.spec)), run.held('undo'));
       run.beginStop(session.toState());
       this.saveRun();
       this.resume.save({ screen: 'run' });
