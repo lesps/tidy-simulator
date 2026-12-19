@@ -18,8 +18,6 @@ Sprites come from the art folder's `manifest.json` (`npm run art -- <folder>`). 
 | `ui_life` | spare lives on the run map | yes |
 
 | `keepsake_<area>` | keepsakes standing in the house picture | yes, all 24 |
-| `before_<room>`, `after_<room>` (with `keepsakeSpots`) | room pictures in Your house | yes |
-| `ui_house_frame` (with `slots`, `slotSize`) | the house picture's frame | yes |
 
 | `ui_pair_badge`, `ui_pair_half` | Bedroom pair slots | yes |
 | `ui_drawer_closed`, `ui_drawer_open` | Study drawers | yes |
@@ -34,9 +32,9 @@ A room joins runs once every background and item it lists is in the manifest (`R
 
 ## Furniture
 
-`furn_<piece>_<style>` (style `a` Classic, `b` Cottage, `c` Retro), in the manifest's `ui` section, drawn into each piece's box from `src/data/furniture.ts` (the anchor is honoured). Optional `tops` give each surface's top face as `[left, back edge, right, front edge]` (fractions of the box) for the 2.5D room, and replace `spots` for that sprite; without them the game uses a shallow band under each spot (the redraw brief is `furniture-tops.md` in the art folder). Optional `spots` (fractions of the box) move where items sit; optional `styleName` renames a style. The full piece list with sizes is `furniture-list.md` in the art folder. A missing piece draws a plain stand-in; a style is offered on the house plan only once every piece of that room has it.
+`furn_<piece>_<style>` (style `a` Classic, `b` Cottage, `c` Retro), in the manifest's `ui` section, drawn into each piece's box from `src/data/furniture.ts` (the anchor is honoured). Optional `tops` give each surface's top face as `[left, back edge, right, front edge]` (fractions of the box) for the 2.5D room, and replace `spots` for that sprite; every piece has them since 0.12.1 (brief: `furniture-tops.md` in the art folder); without them the game falls back to a shallow band under each spot. Optional `spots` (fractions of the box) move where items sit; optional `styleName` renames a style. The full piece list with sizes is `furniture-list.md` in the art folder. A missing piece draws a plain stand-in; a style is offered on the house plan only once every piece of that room has it.
 
 ## House
 
-`ui_house_shell` (360x520, 8 transparent openings of `slotSize` at `slots`) is the house the home screen and Your house draw, with each room's backdrop and furniture drawn into its opening. Rooms not opened show `ui_room_closed` (curtains) with the lock on top. The title screen draws `ui_title_bg` full screen and `ui_logo` at the top; layout in the art folder's `title-screen.md`. `ui_house_frame` and the `before_`/`after_` scenes are no longer used.
+`ui_house_shell` (360x520, 8 transparent openings of `slotSize` at `slots`) is the house the home screen and Your house draw, with each room's backdrop and furniture drawn into its opening. Rooms not opened show `ui_room_closed` (curtains) with the lock on top. The title screen draws `ui_title_bg` full screen and `ui_logo` at the top; layout in the art folder's `title-screen.md`. The old `ui_house_frame` and `before_`/`after_` scenes were removed in 0.12.1.
 

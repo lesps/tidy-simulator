@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.1 (2026-12-19)
+
+- The furniture is redrawn at the items' three-quarter angle, so table and counter tops, shelf boards, seats and stools show from above (all 8 rooms, 3 styles each). Clutter now stands front to back on them, using each piece's drawn top faces (`tops` in the manifest); a shelf's top is a surface too, the sink vanity has a top each side of the basin, and a crate holds things inside it.
+- Harder stops bury a little more often, so the deeper surfaces don't make stops easier: 56 of 72 sample stops land in their target band.
+- The unused before/after room scenes and the old house frame are gone from the art.
+
 ## 0.12.0 (2026-12-19)
 
 - The room in 2.5D: clutter reads as objects in a room seen from a little above. Every surface has depth (table and stool tops, each shelf board, seats, the rug, the floor in front of each piece), things further back are drawn smaller, everything is drawn back to front, and each item has a soft shadow where it rests (fainter when it rests on another item). Items are a little smaller overall so the furniture shows.

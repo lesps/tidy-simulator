@@ -14,8 +14,10 @@ import { ItemData } from '../src/core/Item';
 
 const manifest = JSON.parse(readFileSync('public/art/manifest.json', 'utf8')) as {
   items: Record<string, unknown>;
-  ui: Record<string, { slots?: Record<string, [number, number]>; keepsakeSpots?: [number, number][] }>;
+  ui: Record<string, { slots?: Record<string, [number, number]>; keepsakeSpots?: [number, number][]; tops?: [number, number, number, number][] }>;
 };
+/** The furniture's drawn top faces, as the art gives them. */
+const topsOf = (sprite: string) => manifest.ui[sprite]?.tops;
 const art = (id: string) => id in manifest.items || id in manifest.ui;
 
 describe('rooms', () => {
@@ -186,6 +188,19 @@ describe('furniture', () => {
       }
   });
 
+  it('every piece of furniture gives its drawn top faces, and they have real depth', () => {
+    for (const [area, placed] of Object.entries(AREA_FURNITURE))
+      for (const style of STYLES)
+        for (const f of placed) {
+          const tops = topsOf(`furn_${f.piece}_${style.id}`);
+          expect(tops?.length, `${area} ${f.piece} ${style.id}`).toBeGreaterThan(0);
+          for (const [l, back, r, front] of tops!) {
+            expect(r).toBeGreaterThan(l);
+            expect((front - back) * f.h, `${f.piece} ${style.id} top depth`).toBeGreaterThanOrEqual(8);
+          }
+        }
+  });
+
   it('a manifest entry can give a piece deeper tops', () => {
     const area = 'kitchen:counter';
     // The counter's own top, not the strip of floor in front of it.
@@ -200,7 +215,7 @@ describe('furniture', () => {
     const curve = new DifficultyCurve();
     for (const room of RUN_ROOMS)
       for (const area of room.areas) {
-        const surfaces = pileSurfaces(area.id);
+        const surfaces = pileSurfaces(area.id, undefined, 'a', topsOf);
         const made = new LevelGenerator(CATALOG, room.pool, { playouts: 6, surfaces }).generate(`spread:${area.id}`, curve.profileAt(0.6));
         const items = made.spec.items;
         const byPiece = new Map<string, number>();
@@ -245,7 +260,7 @@ describe('furniture', () => {
     let leaning = 0;
     for (const room of RUN_ROOMS) {
       const area = room.areas[1]!;
-      const surfaces = pileSurfaces(area.id);
+      const surfaces = pileSurfaces(area.id, undefined, 'b', topsOf);
       const made = new LevelGenerator(CATALOG, room.pool, { playouts: 10, surfaces }).generate(`furniture:${room.id}`, curve.profileAt(0.5));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString('r'));
       const spec = { ...ruled.spec, furniture: sceneFurniture(area.id, 'b') };

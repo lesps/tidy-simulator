@@ -101,7 +101,7 @@ export class Settler {
       // Each surface's fair share of what's placed so far; the ones furthest behind come first.
       const placed = z + 1;
       const due = this.surfaces.map((_, i) => (placed * weights[i]!) / total - this.counts[i]!);
-      const bury = rng.chance(k.coverage);
+      const bury = rng.chance(Math.min(0.95, 0.1 + k.coverage * 1.3));
       let best: { b: Body; depth: number; score: number; stack?: number[] } | null = null;
       for (const c of this.candidates(base, due, open, bury, rng)) {
         const r = base * this.scaleAt(c.surface, c.ground);
@@ -113,7 +113,7 @@ export class Settler {
         // Low, open and where it's due beats high, crowded and where there's plenty already.
         const rise = b.ground - (b.item.y + h);
         const room = this.roomAround(b);
-        const score = c.stack ? 9 : c.due * 0.6 + room * 0.8 - rise * 3 + (bury && covers ? 0.7 + k.coverage : 0) + rng.next() * 0.05;
+        const score = c.stack ? 9 : c.due * 0.6 + room * 0.8 - rise * 3 + (bury && covers ? 1.2 + k.coverage : 0) + rng.next() * 0.05;
         const fits = depth <= k.depthCap;
         const bestFits = best !== null && best.depth <= k.depthCap;
         if (!best || (fits && !bestFits) || (fits === bestFits && (fits ? score > best.score : depth < best.depth))) best = { b, depth, score, stack: c.stack };
