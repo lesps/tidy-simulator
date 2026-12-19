@@ -52,10 +52,15 @@ export abstract class MenuScreen implements Screen {
     this.scroll = Math.max(0, Math.min(max, this.scroll));
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  /** What shows behind the list: a soft cream wash over the kitchen, unless a screen has its own. */
+  protected drawBackdrop(ctx: CanvasRenderingContext2D): void {
     this.app.assets.get('bg_kitchen').draw(ctx, 0, 0, 1);
     ctx.fillStyle = 'rgba(255, 250, 236, 0.92)';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+
+  draw(ctx: CanvasRenderingContext2D): void {
+    this.drawBackdrop(ctx);
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, TOP, VIEW_W, this.bottom - TOP);

@@ -6,9 +6,8 @@ import { Icons } from '../render/Icons';
 import { BoardLayout } from '../render/Layout';
 import type { App } from './App';
 
-/** The new cutaway dollhouse; the older picture frame is used until it's in. */
+/** The cutaway dollhouse: rooms are drawn into its openings. */
 const SHELL = 'ui_house_shell';
-const FRAME = 'ui_house_frame';
 /** The part of a room's 360x640 scene shown through its opening: the furnished floor. */
 const VIEW = { x: 0, y: 140, w: 360, h: 380 };
 
@@ -21,11 +20,8 @@ export interface Box {
 
 /** The house art in use, and its size at scale 1. */
 export function houseArt(app: App): { id: string; w: number; h: number } | null {
-  for (const id of [SHELL, FRAME]) {
-    const info = app.assets.info(id);
-    if (info && app.assets.has(id)) return { id, w: info.w, h: info.h };
-  }
-  return null;
+  const info = app.assets.info(SHELL);
+  return info && app.assets.has(SHELL) ? { id: SHELL, w: info.w, h: info.h } : null;
 }
 
 /** A room's opening in the house, drawn at (x0, y0) and scale s. */
@@ -34,7 +30,7 @@ export function roomBox(app: App, roomId: string, x0: number, y0: number, s: num
   const info = art && app.assets.info(art.id);
   const at = info?.slots?.[roomId];
   if (!info || !at) return null;
-  const [w, h] = info.slotSize ?? [160, 112];
+  const [w, h] = info.slotSize ?? [100, 106];
   return { x: x0 + at[0] * s, y: y0 + at[1] * s, w: w * s, h: h * s };
 }
 
@@ -108,14 +104,21 @@ export function drawHouse(ctx: CanvasRenderingContext2D, app: App, x0: number, y
   for (const room of RUN_ROOMS) {
     const box = roomBox(app, room.id, x0, y0, s);
     if (!box) continue;
-    drawRoom(ctx, app, room, box);
     const open = m.rooms.includes(room.id);
     if (!open) {
-      ctx.fillStyle = 'rgba(42, 29, 44, 0.5)';
-      ctx.fillRect(box.x, box.y, box.w, box.h);
+      // A room not opened yet: drawn curtains, and the lock on them.
+      if (a.has('ui_room_closed')) {
+        const c = a.get('ui_room_closed');
+        c.draw(ctx, box.x + c.anchor[0] * (box.w / c.w), box.y + c.anchor[1] * (box.w / c.w), box.w / c.w);
+      } else {
+        drawRoom(ctx, app, room, box);
+        ctx.fillStyle = 'rgba(42, 29, 44, 0.5)';
+        ctx.fillRect(box.x, box.y, box.w, box.h);
+      }
       Icons.draw(ctx, a, 'ui_lock', box.x + box.w / 2, box.y + box.h / 2, Math.max(12, 22 * s));
       continue;
     }
+    drawRoom(ctx, app, room, box);
     // Keepsakes earned here, as small charms along the bottom of the opening.
     const got = room.areas.filter((ar) => m.hasKeepsake(ar.id));
     got.forEach((ar, i) => {

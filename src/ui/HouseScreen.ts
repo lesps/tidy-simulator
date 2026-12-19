@@ -23,6 +23,11 @@ export class HouseScreen extends MenuScreen {
     this.app.openPlan();
   }
 
+  protected override drawBackdrop(ctx: CanvasRenderingContext2D): void {
+    if (this.app.assets.has('ui_title_bg')) this.app.assets.get('ui_title_bg').draw(ctx, 0, 0, 1);
+    else super.drawBackdrop(ctx);
+  }
+
   private get scale(): number {
     return W / (houseArt(this.app)?.w ?? 360);
   }
@@ -33,7 +38,7 @@ export class HouseScreen extends MenuScreen {
 
   protected drawContent(ctx: CanvasRenderingContext2D): void {
     const tidy = RUN_ROOMS.filter((r) => r.areas.every((a) => this.app.meta.hasKeepsake(a.id))).length;
-    Text.draw(ctx, `${tidy} of ${RUN_ROOMS.length} rooms tidy`, VIEW_W / 2, 14, { size: 15, color: '#76462e' });
+    Text.draw(ctx, `${tidy} of ${RUN_ROOMS.length} rooms tidy`, VIEW_W / 2, 14, { size: 15, color: '#3a2230' });
     if (!houseArt(this.app)) {
       Text.draw(ctx, 'The house picture is coming soon.', VIEW_W / 2, 120, { size: 14, color: '#76462e' });
       return;

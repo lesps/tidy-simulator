@@ -38,5 +38,5 @@ A room joins runs once every background and item it lists is in the manifest (`R
 
 ## House
 
-`ui_house_shell` (360x520, 8 transparent openings of `slotSize` at `slots`) is the house the home screen and Your house draw, with each room's backdrop and furniture drawn into its opening. The older `ui_house_frame` is used only if the shell is missing.
+`ui_house_shell` (360x520, 8 transparent openings of `slotSize` at `slots`) is the house the home screen and Your house draw, with each room's backdrop and furniture drawn into its opening. Rooms not opened show `ui_room_closed` (curtains) with the lock on top. The title screen draws `ui_title_bg` full screen and `ui_logo` at the top; layout in the art folder's `title-screen.md`. `ui_house_frame` and the `before_`/`after_` scenes are no longer used.
 

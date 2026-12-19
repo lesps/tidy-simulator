@@ -7,7 +7,7 @@
 - Settled stops stay at the right difficulty: the generator buries more on harder stops and gets more tries to hit its target.
 - A new house: a cutaway dollhouse (attic and craft room under the roof, three rooms on each floor below) drawn by the art set.
 - The house shows every room as it really is: its backdrop and furniture in the picked style, with a little clutter until the room is tidy, and its keepsakes as small charms.
-- A new home screen: the house on a hill under a morning sky, with the run button and the four extras below. The subtitles that explained the obvious are gone, here and on Your house and the furnish screen.
+- A new title screen to the art's design: the dollhouse on a painted sky and lawn under the logo, a coral Play pill, round Trinkets and House plan buttons beside it, and Recipes and Settings in the top corners. Rooms not opened yet show drawn curtains. The subtitles that explained the obvious are gone, here and on Your house and the furnish screen.
 
 ## 0.10.1 (2026-12-19)
 

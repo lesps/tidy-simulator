@@ -32,13 +32,10 @@ describe('rooms', () => {
   });
 
   it('every room has its art, keepsakes and house pictures in the manifest', () => {
-    const slots = manifest.ui.ui_house_frame?.slots ?? {};
+    const slots = manifest.ui.ui_house_shell?.slots ?? {};
     for (const room of RUN_ROOMS) {
       for (const id of room.art) expect(art(id), id).toBe(true);
       for (const a of room.areas) expect(art(`keepsake_${a.id.split(':')[1]}`), a.id).toBe(true);
-      for (const state of ['before', 'after']) {
-        expect(manifest.ui[`${state}_${room.id}`]?.keepsakeSpots?.length, `${state}_${room.id}`).toBe(room.areas.length);
-      }
       expect(slots[room.id], room.id).toBeTruthy();
     }
   });
