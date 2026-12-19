@@ -67,11 +67,12 @@ function drawRoom(ctx: CanvasRenderingContext2D, app: App, room: Room, box: Box)
   ctx.translate(-vx, -vy);
   const bg = app.backgroundsFor(room)[0]!;
   if (a.has(bg)) a.get(bg).draw(ctx, 0, 0, 1);
-  for (const f of sceneFurniture(area.id, app.meta.styleFor(room.id))) drawFurniture(ctx, a, f);
+  const view = app.viewOf(area.id);
+  for (const f of sceneFurniture(area.id, app.meta.styleFor(room.id), view)) drawFurniture(ctx, a, f);
   const tidy = room.areas.every((ar) => app.meta.hasKeepsake(ar.id));
   if (!tidy) {
     const L = new BoardLayout();
-    const surfaces = pileSurfaces(area.id);
+    const surfaces = pileSurfaces(area.id, undefined, app.meta.styleFor(room.id), (sp) => a.info(sp)?.tops, view);
     const kinds = room.pool.filter((kind) => a.has(kind));
     for (let i = 0; i < 10 && kinds.length && surfaces.length; i++) {
       const s = surfaces[Math.floor(hash(`${room.id}:s${i}`) * surfaces.length)]!;

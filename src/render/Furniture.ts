@@ -1,5 +1,5 @@
 import type { FurnitureData } from '../core/Level';
-import { PIECES, SHAPE_SPOTS, Shape } from '../data/furniture';
+import { PIECES, SHAPE_SPOTS, Shape, TOP_TOPS } from '../data/furniture';
 import type { AssetLoader } from './AssetLoader';
 
 /** Placeholder colours per style, until a piece's art is in: Classic, Cottage, Retro. */
@@ -38,6 +38,11 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, assets: AssetLoader
     ctx.fill();
     ctx.stroke();
   };
+  if (f.top) {
+    drawTopStandIn(ctx, f, shape, light, dark, style, box);
+    ctx.restore();
+    return;
+  }
   // Each surface sits a little below its spot, where items rest on it.
   const boards = SHAPE_SPOTS[shape].map(([, , , b]) => f.y + b * f.h + 12);
   switch (shape) {
@@ -69,4 +74,28 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, assets: AssetLoader
     }
   }
   ctx.restore();
+}
+
+/** A stand-in seen from above: each top face light, with the piece's front side darker under it. */
+function drawTopStandIn(
+  ctx: CanvasRenderingContext2D,
+  f: FurnitureData,
+  shape: Shape,
+  light: string,
+  dark: string,
+  style: string,
+  box: (x: number, y: number, w: number, h: number, fill: string, r?: number) => void,
+): void {
+  if (shape === 'rug') {
+    box(f.x, f.y, f.w, f.h, RUG[style] ?? RUG.a!, 18);
+    return;
+  }
+  const tops = TOP_TOPS[shape];
+  const last = tops[tops.length - 1]!;
+  // The body, from the first face down to the floor.
+  box(f.x + 2, f.y + tops[0]![1] * f.h, f.w - 4, f.h * (1 - tops[0]![1]), dark, 8);
+  for (const [a, back, c, front] of tops) box(f.x + a * f.w, f.y + back * f.h, (c - a) * f.w, (front - back) * f.h, light, 6);
+  // Legs or a plinth under the last face.
+  ctx.fillStyle = 'rgba(42, 29, 44, 0.18)';
+  ctx.fillRect(f.x + 6, f.y + last[3] * f.h + 2, f.w - 12, Math.max(0, f.h * (1 - last[3]) - 6));
 }

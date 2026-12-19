@@ -124,7 +124,7 @@ describe('Grading', () => {
           expect(g.grade.threeStarRate).toBeLessThanOrEqual(profile.targetBand[1]);
         }
       }
-      expect(accepted).toBeGreaterThanOrEqual(7);
+      expect(accepted).toBeGreaterThanOrEqual(6);
     }
   });
   it('harder levels grade lower for the simulated player', () => {

@@ -3,9 +3,9 @@ import { Level } from '../core/Level';
 import { CATALOG } from '../data/catalog';
 import { RUN_ROOMS } from '../data/rooms';
 import { DifficultyCurve } from '../gen/DifficultyCurve';
-import { GENERATOR_VERSION, LevelGenerator } from '../gen/LevelGenerator';
+import { GENERATOR_VERSION, LevelGenerator, TOP_SCALE } from '../gen/LevelGenerator';
 import { Rng } from '../gen/Rng';
-import { pileSurfaces, roomPieces, sceneFurniture, spriteId, StyleId } from '../data/furniture';
+import { forView, pileSurfaces, roomPieces, sceneFurniture, spriteId, StyleId, View } from '../data/furniture';
 import { applyRule } from '../gen/RoomRules';
 import { oldStars } from '../meta/Legacy';
 import { Meta } from '../meta/Meta';
@@ -122,9 +122,10 @@ export class App {
     this.after('Making a mess…', () => {
       const seed = `demo:${Date.now()}`;
       const area = room.areas[0]!.id;
-      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 40, ...this.placing(area, 'a') }).generate(seed, new DifficultyCurve().profileAt(0.3));
+      const view = this.viewOf(area);
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 40, ...this.placing(area, 'a') }).generate(seed, forView(new DifficultyCurve().profileAt(0.3), view));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(seed));
-      const spec = { ...ruled.spec, furniture: sceneFurniture(area, 'a') };
+      const spec = { ...ruled.spec, furniture: sceneFurniture(area, 'a', view) };
       const game = new GameScreen(this, new DemoMode(this, room), new PlaySession(Level.fromSpec(spec)));
       game.autoplay = true;
       return game;
@@ -276,9 +277,17 @@ export class App {
   }
 
   /** How clutter comes to rest in an area: on its furniture's surfaces as the art draws them, each item at its own height. */
+  /** Whether an area is drawn from above: once its backdrop is the overhead art. */
+  viewOf(areaId: string): View {
+    const bg = this.area(areaId)?.background;
+    return bg && this.assets.info(bg)?.view === 'top' ? 'top' : 'side';
+  }
+
   private placing(areaId: string, style: StyleId) {
+    const view = this.viewOf(areaId);
     return {
-      surfaces: pileSurfaces(areaId, (sprite) => this.assets.info(sprite)?.spots, style, (sprite) => this.assets.info(sprite)?.tops),
+      ...(view === 'top' ? { itemScale: TOP_SCALE } : {}),
+      surfaces: pileSurfaces(areaId, (sprite) => this.assets.info(sprite)?.spots, style, (sprite) => this.assets.info(sprite)?.tops, view),
       halfHeight: (kind: string, r: number) => {
         const info = this.assets.info(kind);
         if (!info?.bbox || !info.footprintRadius) return r * 0.75;
@@ -299,9 +308,10 @@ export class App {
       const room = this.roomOf(run.area) ?? RUN_ROOMS[0]!;
       const seed = run.seedFor();
       const style = this.meta.styleFor(room.id);
-      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 60, ...this.placing(run.area, style) }).generate(seed, run.profileFor());
+      const view = this.viewOf(run.area);
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 60, ...this.placing(run.area, style) }).generate(seed, forView(run.profileFor(), view));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(`${seed}:${room.rule}`));
-      const spec = { ...ruled.spec, furniture: sceneFurniture(run.area, style) };
+      const spec = { ...ruled.spec, furniture: sceneFurniture(run.area, style, view) };
       const session = new PlaySession(Level.fromSpec(run.withTools(spec)), run.held('undo'));
       run.beginStop(session.toState(), GENERATOR_VERSION);
       this.saveRun();

@@ -1,4 +1,4 @@
-import { AREA_FURNITURE, sceneFurniture, STYLES, styleName } from '../data/furniture';
+import { AREA_FURNITURE, sceneFurniture, STYLES, styleName, topScene } from '../data/furniture';
 import { Room } from '../meta/Room';
 import { drawFurniture } from '../render/Furniture';
 import { VIEW_W } from '../render/Layout';
@@ -67,13 +67,14 @@ export class FurnishScreen extends MenuScreen {
     const now = m.styleFor(this.room.id);
     Text.draw(ctx, `${this.keepsakes} of ${this.room.areas.length} keepsakes in this room`, VIEW_W / 2, 14, { size: 13, color: '#76462e', maxW: W });
     const area = this.room.areas[0]!.id;
-    const placed = AREA_FURNITURE[area] ?? [];
+    const view = this.app.viewOf(area);
+    const placed = view === 'top' ? topScene(area) : (AREA_FURNITURE[area] ?? []);
     STYLES.forEach((s, i) => {
       const y = 36 + i * (ROW + 10);
       const has = owned.includes(s.id);
       card(ctx, X, y, W, ROW, s.id === now ? '#e5f3dc' : '#fffaec');
       // Preview: the area's furniture, scaled to fit a box on the left of the card.
-      const pieces = sceneFurniture(area, s.id);
+      const pieces = sceneFurniture(area, s.id, view);
       const x0 = Math.min(...placed.map((f) => f.x));
       const y0 = Math.min(...placed.map((f) => f.y));
       const x1 = Math.max(...placed.map((f) => f.x + f.w));

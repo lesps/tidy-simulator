@@ -22,6 +22,8 @@ export interface SpriteInfo {
   spots?: [number, number, number, number][];
   /** Furniture: each top face as [left, back edge, right, front edge], fractions of the box. */
   tops?: [number, number, number, number][];
+  /** Room backdrops and furniture drawn from above. */
+  view?: 'top' | 'side';
   /** Furniture: the style's name, when the art names it. */
   styleName?: string;
 }

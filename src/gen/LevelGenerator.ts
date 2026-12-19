@@ -11,9 +11,11 @@ import { Rng } from './Rng';
 import { Settler, Surface } from './Settle';
 
 /** Bump whenever generator output changes for the same seed. */
-export const GENERATOR_VERSION = 5;
+export const GENERATOR_VERSION = 6;
 /** Items in a furnished room are drawn this much smaller than in an open heap, so the furniture reads. */
 const ROOM_SCALE = 0.85;
+/** Seen from above, items are drawn smaller still, so a low carpet of them covers the room. */
+export const TOP_SCALE = 0.72;
 
 /** The pile area is 1 wide and this tall, in item-radius units. */
 export const PILE_HEIGHT = 1.2;
@@ -48,13 +50,16 @@ export class LevelGenerator {
   private readonly settler: Settler | null;
   /** True while a level that won't fit on the furniture is being built as a free heap instead. */
   private freeHeap = false;
+  /** How big items are drawn on furniture, against their art: smaller seen from above, so a carpet of them fits. */
+  private readonly itemScale: number;
 
   constructor(
     readonly catalog: ItemCatalog,
     readonly kindPool: readonly string[],
-    opts: { playouts?: number; surfaces?: readonly Surface[]; halfHeight?: (kind: string, r: number) => number; aspect?: (kind: string) => number } = {},
+    opts: { playouts?: number; surfaces?: readonly Surface[]; halfHeight?: (kind: string, r: number) => number; aspect?: (kind: string) => number; itemScale?: number } = {},
   ) {
     this.grader = new Grader(opts.playouts ?? 160);
+    this.itemScale = opts.itemScale ?? ROOM_SCALE;
     const surfaces = (opts.surfaces ?? []).filter((s) => s.x1 > s.x0 && s.y1 >= s.y0);
     this.settler = surfaces.length ? new Settler(surfaces, opts.halfHeight ?? ((_k, r) => r * 0.75), opts.aspect) : null;
   }
@@ -235,7 +240,7 @@ export class LevelGenerator {
    * and a touch smaller than drawn so the room around them shows. Surfaces scale them again for depth.
    */
   private settleScale(kinds: string[], k: Knobs): number {
-    return ROOM_SCALE * Math.min(1.15, Math.max(0.75, this.radiusScale(kinds, k)));
+    return this.itemScale * Math.min(1.15, Math.max(0.75, this.radiusScale(kinds, k)));
   }
 
   /** Shrinks or grows items so the pile has roughly the number of layers the difficulty asks for. */

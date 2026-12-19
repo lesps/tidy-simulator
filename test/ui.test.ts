@@ -339,5 +339,22 @@ describe('screens', () => {
     // Saved before it reloads: the pile comes back exactly as it was.
     expect(JSON.parse(store.load('run')!).level).toEqual(JSON.parse(JSON.stringify(g.session.toState())));
   });
+
+  it('an area whose backdrop is drawn from above plays from above: overhead furniture and more, smaller clutter', async () => {
+    const { app } = await boot();
+    app.startRun();
+    const area = app.run!.area;
+    const bg = app.area(area)!.background;
+    const side = app.viewOf(area);
+    expect(side).toBe('side');
+    (app.assets as unknown as { infos: Map<string, unknown> }).infos.set(bg, { view: 'top' });
+    expect(app.viewOf(area)).toBe('top');
+    app.playStop();
+    await settle();
+    const g = screenOf(app);
+    expect(g.constructor.name).toBe('GameScreen');
+    expect(g.level.furniture.every((f: { top?: boolean }) => f.top)).toBe(true);
+    expect(g.level.pile.items().every((it: { surface?: number }) => it.surface !== undefined)).toBe(true);
+  });
 });
 

@@ -8,8 +8,8 @@ import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { LevelGenerator } from '../src/gen/LevelGenerator';
 import { Rng } from '../src/gen/Rng';
 import { applyRule, replay } from '../src/gen/RoomRules';
-import { AREA_FURNITURE, PIECES, STYLES, pileSurfaces, sceneFurniture } from '../src/data/furniture';
-import { PILE_HEIGHT } from '../src/gen/LevelGenerator';
+import { AREA_FURNITURE, PIECES, STYLES, forView, pileSurfaces, sceneFurniture, topScene } from '../src/data/furniture';
+import { PILE_HEIGHT, TOP_SCALE } from '../src/gen/LevelGenerator';
 import { ItemData } from '../src/core/Item';
 
 const manifest = JSON.parse(readFileSync('public/art/manifest.json', 'utf8')) as {
@@ -336,5 +336,70 @@ describe('furniture', () => {
     const moved = pileSurfaces(area, (sprite) => (sprite.startsWith('furn_pantry_shelf') ? [[0.2, 0.3, 0.8, 0.4]] : undefined));
     expect(moved.length).toBe(plain.length - 2);
     expect(STYLES.map((x) => x.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('rooms seen from above', () => {
+  const curve = new DifficultyCurve();
+  const band = { x0: 0, x1: 360, y0: 140, y1: 512 };
+  const overlaps = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
+    a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+  it('every area lays out its big piece, small piece and rug inside the room, apart, with open floor around them', () => {
+    for (const area of Object.keys(AREA_FURNITURE)) {
+      const placed = topScene(area);
+      expect(placed.length, area).toBe(3);
+      for (const f of placed) {
+        expect(f.x, area).toBeGreaterThanOrEqual(band.x0);
+        expect(f.x + f.w, area).toBeLessThanOrEqual(band.x1);
+        expect(f.y, area).toBeGreaterThanOrEqual(band.y0);
+        expect(f.y + f.h, area).toBeLessThanOrEqual(band.y1);
+      }
+      const [rug, big, small] = placed;
+      expect(overlaps(big!, small!), `${area} big and small`).toBe(false);
+      expect(overlaps(rug!, small!), `${area} rug and small`).toBe(false);
+      expect(overlaps(rug!, big!), `${area} rug and big`).toBe(false);
+      const surfaces = pileSurfaces(area, undefined, 'a', undefined, 'top');
+      const floors = surfaces.filter((s) => s.piece === 'floor');
+      expect(floors.length, area).toBeGreaterThanOrEqual(4);
+      const view = (s: { x0: number; x1: number; y0: number; y1: number }) => ({ x: 30 + s.x0 * 300, y: 150 + s.y0 * 300, w: (s.x1 - s.x0) * 300, h: (s.y1 - s.y0) * 300 });
+      for (const s of floors) for (const f of placed) expect(overlaps(view(s), f), `${area} floor under ${f.piece}`).toBe(false);
+      expect(sceneFurniture(area, 'a', 'top').every((f) => f.top)).toBe(true);
+    }
+  });
+
+  it('clutter is a low carpet of small things over the floor, the rug and the furniture, and the room still ends empty', () => {
+    let tipped = 0;
+    for (const room of RUN_ROOMS) {
+      const area = room.areas[0]!.id;
+      const surfaces = pileSurfaces(area, undefined, 'a', undefined, 'top');
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 8, surfaces, halfHeight: realHalf, aspect, itemScale: TOP_SCALE }).generate(`top:${area}`, forView(curve.profileAt(0.5), 'top'));
+      const items = made.spec.items;
+      const half = (it: ItemData) => (Math.abs(it.tilt ?? 0) > 0.8 ? it.r * 0.6 : realHalf(it.kind, it.r));
+      for (const it of items) {
+        expect(it.surface, area).toBeDefined();
+        const s = surfaces[it.surface!]!;
+        expect(it.ground!, area).toBeGreaterThanOrEqual(s.y0 - 1e-9);
+        expect(it.ground!, area).toBeLessThanOrEqual(s.y1 + 1e-9);
+        expect(it.ground! - (it.y + half(it)), `${area} item ${it.id} rises`).toBeLessThanOrEqual(0.2 + 1e-9);
+        // Big enough to tap on a phone: about 26 points across or more.
+        expect(it.r * 300 * 2, `${area} ${it.kind} size`).toBeGreaterThanOrEqual(22);
+        if (Math.abs(it.tilt ?? 0) > 0.8) tipped++;
+      }
+      // Smaller than in the side view.
+      const mean = items.reduce((a, it) => a + it.r / CATALOG.radiusOf(it.kind), 0) / items.length;
+      expect(mean, area).toBeLessThan(0.85);
+      // Spread over the whole room: most of the open floor has something on it, and no one place holds most of it.
+      const floorIdx = surfaces.flatMap((s, i) => (s.piece === 'floor' ? [i] : []));
+      const used = floorIdx.filter((i) => items.some((it) => it.surface === i)).length;
+      expect(used, area).toBeGreaterThanOrEqual(Math.ceil(floorIdx.length * 0.7));
+      const byPiece = new Map<string, number>();
+      for (const it of items) byPiece.set(surfaces[it.surface!]!.piece!, (byPiece.get(surfaces[it.surface!]!.piece!) ?? 0) + 1);
+      for (const [piece, n] of byPiece) expect(n, `${area} ${piece}`).toBeLessThanOrEqual(items.length * 0.6);
+      const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString('r'));
+      const done = replay({ ...ruled.spec, furniture: sceneFurniture(area, 'a', 'top') }, ruled.witness);
+      expect(done?.size, room.id).toBe(ruled.spec.items.length);
+    }
+    expect(tipped).toBeGreaterThan(3);
   });
 });

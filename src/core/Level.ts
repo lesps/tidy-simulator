@@ -27,6 +27,8 @@ export interface FurnitureData {
   y: number;
   w: number;
   h: number;
+  /** Seen from above (the overhead art); a stand-in is drawn to match. */
+  top?: boolean;
 }
 
 /** One step of a perfect run: tap an item, or open a drawer by its id. */

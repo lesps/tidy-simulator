@@ -150,9 +150,65 @@ export const styleName = (id: string): string => STYLES.find((s) => s.id === id)
 export const spriteId = (piece: string, style: StyleId): string => `furn_${piece}_${style}`;
 
 
+/** How a room is seen: from the side (the first art) or from above (the overhead art). */
+export type View = 'side' | 'top';
+
+/** Box sizes in the overhead view. */
+const TOP_SIZE: Record<Shape, [number, number]> = {
+  top: [220, 135],
+  shelf: [190, 165],
+  seat: [220, 130],
+  small: [84, 84],
+  rug: [230, 120],
+};
+
+/** Where each shape's top faces are in the overhead art, until a sprite gives its own `tops`. */
+export const TOP_TOPS: Record<Shape, readonly Top[]> = {
+  top: [[0.05, 0.06, 0.95, 0.66]],
+  shelf: [
+    [0.06, 0.02, 0.94, 0.12],
+    [0.08, 0.32, 0.92, 0.42],
+    [0.08, 0.58, 0.92, 0.68],
+    [0.08, 0.84, 0.92, 0.94],
+  ],
+  seat: [[0.08, 0.25, 0.92, 0.8]],
+  small: [[0.1, 0.06, 0.9, 0.7]],
+  rug: [[0.05, 0.06, 0.95, 0.94]],
+};
+
+/** The overhead play area in the view: the back wall's skirting down to just above the tray. */
+const TOP_BAND = { y0: 196, y1: 505, x0: 8, x1: 352 };
+
+/** An area's furniture seen from above: the big piece against the back wall, the small one beside it, the rug in front. */
+export function topScene(areaId: string): Placed[] {
+  const placed = AREA_FURNITURE[areaId];
+  if (!placed) return [];
+  const [rug, big, small] = placed as [Placed, Placed, Placed];
+  const shape = PIECES[big.piece]!.shape;
+  const [bw, bh] = TOP_SIZE[shape];
+  const [sw, sh] = TOP_SIZE.small;
+  // Beside a small piece in front, the rug is narrower.
+  const [rw0, rh] = TOP_SIZE.rug;
+  const side = big.x < 60 ? 'left' : big.x + big.w > 300 ? 'right' : 'middle';
+  const by = shape === 'shelf' ? 150 : 168;
+  const bx = side === 'left' ? 14 : side === 'right' ? 360 - 14 - bw : (360 - bw) / 2;
+  // Beside the big piece; in front and to the side when the big piece stands in the middle.
+  const sx = side === 'left' ? 360 - 12 - sw : 12;
+  const sy = side === 'middle' ? 380 : 232;
+  const rw = side === 'middle' ? 360 - 12 - (sx + sw + 8) : rw0;
+  const rx = side === 'middle' ? sx + sw + 8 : (360 - rw) / 2;
+  return [
+    { piece: rug.piece, x: rx, y: 376, w: rw, h: rh },
+    { piece: big.piece, x: bx, y: by, w: bw, h: bh },
+    { piece: small.piece, x: sx, y: sy, w: sw, h: sh },
+  ];
+}
+
+const placedFor = (areaId: string, view: View) => (view === 'top' ? topScene(areaId) : (AREA_FURNITURE[areaId] ?? []));
+
 /** An area's furniture in one style, back to front, ready to store with a level. */
-export function sceneFurniture(areaId: string, style: StyleId = DEFAULT_STYLE): FurnitureData[] {
-  return (AREA_FURNITURE[areaId] ?? []).map((f) => ({ sprite: spriteId(f.piece, style), x: f.x, y: f.y, w: f.w, h: f.h }));
+export function sceneFurniture(areaId: string, style: StyleId = DEFAULT_STYLE, view: View = 'side'): FurnitureData[] {
+  return placedFor(areaId, view).map((f) => ({ sprite: spriteId(f.piece, style), x: f.x, y: f.y, w: f.w, h: f.h, ...(view === 'top' ? { top: true } : {}) }));
 }
 
 /** How far below a spot the drawn surface is: where an item's bottom rests. */
@@ -197,7 +253,9 @@ export function pileSurfaces(
   spotsOf: (sprite: string) => readonly Spot[] | undefined = () => undefined,
   style: StyleId = DEFAULT_STYLE,
   topsOf: (sprite: string) => readonly Top[] | undefined = () => undefined,
+  view: View = 'side',
 ): Surface[] {
+  if (view === 'top') return topSurfaces(areaId, style, topsOf);
   const L = new BoardLayout();
   const px = (x: number) => Math.min(1, Math.max(0, (x - L.pileX) / L.pileW));
   const py = (y: number) => (Math.min(FLOOR_LIMIT, y) - L.pileY) / L.pileW;
@@ -266,4 +324,76 @@ export function pileSurfaces(
     }
   }
   return out;
+}
+
+/** How much clutter a surface takes in the overhead view, per unit of area (pile widths squared). */
+const TOP_SHARE: Record<Shape | 'floor', number> = { top: 1.25, shelf: 0.9, seat: 1.2, small: 1.1, rug: 1.0, floor: 0.85 };
+/** Things at the back of the room are drawn this much smaller than at the front. */
+const TOP_BACK_SCALE = 0.9;
+/** Overhead clutter lies at all angles: how far it turns, as a spread in radians. */
+const TOP_SCATTER = 0.45;
+/** The open floor is cut into pieces about this big, in view pixels, so it's spread over evenly. */
+const FLOOR_CELL = 80;
+
+/**
+ * Where clutter can come to rest in a room seen from above: each piece's top faces, the rug, and
+ * the open floor around them, cut into cells clear of the furniture. Every surface is a band from
+ * its far edge to its near edge, and its weight is its area, so the mess covers the room evenly.
+ */
+function topSurfaces(areaId: string, style: StyleId, topsOf: (sprite: string) => readonly Top[] | undefined): Surface[] {
+  const L = new BoardLayout();
+  const px = (x: number) => (x - L.pileX) / L.pileW;
+  const py = (y: number) => (Math.min(FLOOR_LIMIT, y) - L.pileY) / L.pileW;
+  const scaleAt = (y: number) => {
+    const t = Math.min(1, Math.max(0, (y - TOP_BAND.y0) / (TOP_BAND.y1 - TOP_BAND.y0)));
+    return TOP_BACK_SCALE + (1 - TOP_BACK_SCALE) * t;
+  };
+  const out: Surface[] = [];
+  const face = (piece: string, share: number, x0v: number, backV: number, x1v: number, frontV: number) => {
+    const x0 = px(x0v);
+    const x1 = px(x1v);
+    const y0 = py(backV);
+    const y1 = py(frontV);
+    if (x1 <= x0 || y1 <= y0) return;
+    out.push({ x0, x1, y0, y1, piece, scale: scaleAt(frontV), scaleBack: scaleAt(backV), weight: (x1 - x0) * (y1 - y0) * share, scatter: TOP_SCATTER });
+  };
+  const placed = topScene(areaId);
+  for (const f of placed) {
+    const shape = PIECES[f.piece]!.shape;
+    for (const [a, back, c, front] of topsOf(spriteId(f.piece, style)) ?? TOP_TOPS[shape])
+      face(f.piece, TOP_SHARE[shape], f.x + a * f.w, f.y + back * f.h, f.x + c * f.w, f.y + front * f.h);
+  }
+  // The open floor: the play area cut into strips at each piece's top and bottom edge, each strip's
+  // stretches clear of furniture, cut again into pieces no wider than a hand so it's spread evenly.
+  const { x0, x1, y0, y1 } = TOP_BAND;
+  const pad = 4;
+  const boxes = placed.map((f) => ({ x0: f.x - pad, x1: f.x + f.w + pad, y0: f.y - pad, y1: f.y + f.h + pad }));
+  const cuts = [...new Set([y0, y1, ...boxes.flatMap((b) => [b.y0, b.y1])])].filter((y) => y >= y0 && y <= y1).sort((a, b) => a - b);
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const sy0 = cuts[i]!;
+    const sy1 = cuts[i + 1]!;
+    if (sy1 - sy0 < 24) continue;
+    let spans: [number, number][] = [[x0, x1]];
+    for (const b of boxes) {
+      if (b.y1 <= sy0 || b.y0 >= sy1) continue;
+      spans = spans.flatMap(([a, c]): [number, number][] => {
+        const parts: [number, number][] = b.x1 <= a || b.x0 >= c ? [[a, c]] : [[a, b.x0], [b.x1, c]];
+        return parts.filter(([p, q]) => q - p >= 26);
+      });
+    }
+    for (const [a, c] of spans) {
+      const parts = Math.max(1, Math.round((c - a) / FLOOR_CELL));
+      const w = (c - a) / parts;
+      // Tall strips are cut down too.
+      const rows = Math.max(1, Math.round((sy1 - sy0) / FLOOR_CELL));
+      const h = (sy1 - sy0) / rows;
+      for (let k = 0; k < parts; k++) for (let r = 0; r < rows; r++) face('floor', TOP_SHARE.floor, a + k * w + 2, sy0 + r * h + 2, a + (k + 1) * w - 2, sy0 + (r + 1) * h - 2);
+    }
+  }
+  return out;
+}
+
+/** Seen from above, a stop has about half again as many baskets, so the smaller clutter carpets the room. */
+export function forView<P extends { baskets: number }>(profile: P, view: View): P {
+  return view === 'top' ? { ...profile, baskets: Math.round(profile.baskets * 1.6) } : profile;
 }

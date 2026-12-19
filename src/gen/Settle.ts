@@ -22,6 +22,8 @@ export interface Surface {
   scaleBack?: number;
   /** How much of the clutter it takes; by default its width. */
   weight?: number;
+  /** Seen from above, things lie at all angles: how far they turn, in radians (a spread). */
+  scatter?: number;
 }
 
 /** How high anything sits above its ground, in pile widths (about 60 px): a mess is wide and low. */
@@ -128,8 +130,9 @@ export class Settler {
         // gathering in a heap.
         const rise = b.ground - (b.item.y + b.h);
         const room = this.roomAround(b);
-        const hides = bury && under > 0 ? 1.2 + k.coverage - (under > 2 ? 0.8 : 0) : 0;
-        const score = c.stack ? 9 : c.due * 0.6 + room * 0.8 - rise * 4 + hides + rng.next() * 0.05;
+        // Hiding only counts where that part of the room is still short of its share of the mess.
+        const hides = bury && under > 0 && c.due > -0.2 ? 1.2 + k.coverage - (under > 2 ? 0.8 : 0) : 0;
+        const score = c.stack ? 9 : c.due * 1.4 + room * 0.8 - rise * 4 + hides + rng.next() * 0.05;
         const fits = depth <= k.depthCap;
         const bestFits = best !== null && best.depth <= k.depthCap;
         if (!best || (fits && !bestFits) || (fits === bestFits && (fits ? score > best.score : depth < best.depth))) best = { b, depth, score, stack: c.stack };
@@ -189,8 +192,14 @@ export class Settler {
       // Partly over something on its own: beside it, overlapping its edge, or just in front of it.
       const loose = this.bodies.filter((o) => o.level === 0 && !this.bodies.some((p) => p.item.z > o.item.z && p.item.overlaps(o.item)));
       const pool = loose.length ? loose : this.bodies;
+      // Hide things where the room is still short of its share, so burying doesn't pull everything into one heap.
+      const weights = pool.map((o) => Math.max(0.05, due[o.surface]!));
+      const total = weights.reduce((a, b) => a + b, 0);
       for (let i = 0; i < 10; i++) {
-        const o = rng.pick(pool);
+        let pick = rng.next() * total;
+        let at = 0;
+        while (at < pool.length - 1 && (pick -= weights[at]!) > 0) at++;
+        const o = pool[at]!;
         const s = this.surfaces[o.surface]!;
         const side = (rng.chance(0.5) ? 1 : -1) * rng.range(0.35, 0.7) * (o.item.r + base);
         const forward = rng.chance(0.6) ? rng.range(0, Math.min(0.07, s.y1 - o.ground)) : 0;
@@ -209,8 +218,8 @@ export class Settler {
     const s = this.surfaces[surface]!;
     // Keep the whole thing on its surface, not hanging past the edge, where the surface is wide enough.
     const inset = Math.min(r * 0.35, (s.x1 - s.x0) / 2);
-    const lo = Math.max(s.x0 + inset, r * 0.6);
-    const hi = Math.min(s.x1 - inset, 1 - r * 0.6);
+    const lo = Math.max(s.x0 + inset, -0.07 + r * 0.6);
+    const hi = Math.min(s.x1 - inset, 1.07 - r * 0.6);
     return { x: Math.min(hi, Math.max(lo, x)), ground: Math.min(s.y1, Math.max(s.y0, ground)), surface, due };
   }
 
@@ -253,7 +262,10 @@ export class Settler {
     const item = new Item(id, kind, x, y, z, r);
     if (tip) item.tilt = (rng.chance(0.5) ? 1 : -1) * rng.range(1.15, 1.45);
     // Leaning against what it rests on, it tips away from that one's middle; on flat ground, barely at all.
-    else item.tilt = support ? clampTilt(((x - support.item.x) / (support.item.r + r)) * 0.9) : clampTilt(gauss(rng) * 0.06);
+    else {
+      const scatter = this.surfaces[surface]!.scatter ?? 0;
+      item.tilt = support ? clampTilt(((x - support.item.x) / (support.item.r + r)) * 0.9, scatter) : clampTilt(gauss(rng) * Math.max(0.06, scatter), scatter);
+    }
     const body: Body = { item, h, level: support ? support.level + 1 : 0, ground: support ? support.ground : ground, surface };
     item.ground = body.ground;
     item.surface = surface;
@@ -289,6 +301,8 @@ function gauss(rng: Rng): number {
   return (rng.next() + rng.next() + rng.next() - 1.5) / 0.5;
 }
 
-function clampTilt(t: number): number {
-  return Math.max(-0.35, Math.min(0.35, t));
+/** Leaning stays gentle from the side; seen from above, things may lie at any angle up to a quarter turn. */
+function clampTilt(t: number, scatter = 0): number {
+  const most = scatter > 0 ? 0.75 : 0.35;
+  return Math.max(-most, Math.min(most, t));
 }
