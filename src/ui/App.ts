@@ -3,7 +3,7 @@ import { Level } from '../core/Level';
 import { CATALOG } from '../data/catalog';
 import { RUN_ROOMS } from '../data/rooms';
 import { DifficultyCurve } from '../gen/DifficultyCurve';
-import { LevelGenerator } from '../gen/LevelGenerator';
+import { GENERATOR_VERSION, LevelGenerator } from '../gen/LevelGenerator';
 import { Rng } from '../gen/Rng';
 import { pileSurfaces, roomPieces, sceneFurniture, spriteId, StyleId } from '../data/furniture';
 import { applyRule } from '../gen/RoomRules';
@@ -262,6 +262,13 @@ export class App {
     }
     this.resume.save({ screen: 'run' });
     if (s.status === 'playing' && s.level) {
+      // A stop laid out by an older version starts again with today's layout, so a change to how
+      // rooms look shows up without giving up the run. Only this stop's moves are lost.
+      if (s.layout !== GENERATOR_VERSION) {
+        run.restartStop();
+        this.saveRun();
+        return this.playStop();
+      }
       this.show(new GameScreen(this, new RunMode(this, run), PlaySession.fromState(s.level)));
       return;
     }
@@ -296,7 +303,7 @@ export class App {
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(`${seed}:${room.rule}`));
       const spec = { ...ruled.spec, furniture: sceneFurniture(run.area, style) };
       const session = new PlaySession(Level.fromSpec(run.withTools(spec)), run.held('undo'));
-      run.beginStop(session.toState());
+      run.beginStop(session.toState(), GENERATOR_VERSION);
       this.saveRun();
       this.resume.save({ screen: 'run' });
       return new GameScreen(this, new RunMode(this, run), session);

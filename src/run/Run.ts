@@ -73,6 +73,8 @@ export interface RunState {
   bestStreak: number;
   /** The level in progress, saved after every move. */
   level: SessionState | null;
+  /** Which version of the level maker laid out the stop in progress; absent before 0.12.3. */
+  layout?: number;
   scorer: (StopTally & { streak: number }) | null;
   /** A first run: easier stops, and the first one teaches the basics. */
   gentle?: boolean;
@@ -149,6 +151,7 @@ export class Run {
       results: s.results ?? [],
       bestStreak: s.bestStreak ?? 0,
       level: s.level ?? null,
+      ...(typeof s.layout === 'number' ? { layout: s.layout } : {}),
       scorer: s.scorer ?? null,
       ...(s.gentle === true ? { gentle: true } : {}),
     };
@@ -223,11 +226,22 @@ export class Run {
     };
   }
 
-  beginStop(level: SessionState): void {
+  beginStop(level: SessionState, layout?: number): void {
     if (this.state.status !== 'map') return;
     this.state.status = 'playing';
     this.state.level = level;
     this.state.scorer = null;
+    if (layout === undefined) delete this.state.layout;
+    else this.state.layout = layout;
+  }
+
+  /** Puts the stop in progress back to its start, so it can be made again. Nothing else changes. */
+  restartStop(): void {
+    if (this.state.status !== 'playing') return;
+    this.state.status = 'map';
+    this.state.level = null;
+    this.state.scorer = null;
+    delete this.state.layout;
   }
 
   /** Saves the level in progress. */
@@ -282,6 +296,7 @@ export class Run {
   private afterStop(): void {
     this.state.level = null;
     this.state.scorer = null;
+    delete this.state.layout;
     if (this.isFinal) {
       this.state.status = 'won';
       return;

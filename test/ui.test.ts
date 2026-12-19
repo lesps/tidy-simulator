@@ -200,7 +200,7 @@ describe('screens', () => {
   });
 
   for (const version of ['0.3.0', '0.10.1']) {
-    it(`a run left mid-stop in version ${version} picks up and plays on`, async () => {
+    it(`a run left mid-stop in version ${version} picks up, its stop laid out afresh, and plays on`, async () => {
       const { readFileSync } = await import('node:fs');
       const { MemoryStore } = await import('../src/meta/Store');
       const saved = JSON.parse(readFileSync(new URL(`./fixtures/run-${version}.json`, import.meta.url), 'utf8'));
@@ -209,9 +209,24 @@ describe('screens', () => {
       store.save('resume', JSON.stringify(saved.resume));
       const { app } = await boot(store);
       expect(app.run).not.toBeNull();
+      const coins = app.run!.state.coins;
+      const { GENERATOR_VERSION } = await import('../src/gen/LevelGenerator');
       (app as unknown as { pickUp(p: unknown): void }).pickUp(app.resume.load());
+      await settle();
       const g = screenOf(app);
       expect(g.constructor.name).toBe('GameScreen');
+      // The stop was laid out by an older version, so it starts again with today's layout: same
+      // stop of the same run, nothing else lost.
+      expect(app.run!.state.layout).toBe(GENERATOR_VERSION);
+      expect(app.run!.state.stop).toBe(saved.run.stop);
+      expect(app.run!.state.coins).toBe(coins);
+      expect(g.level.pile.items().every((it: { ground?: number }) => it.ground !== undefined)).toBe(true);
+      // And picks up exactly from here next time.
+      const before = JSON.stringify(g.session.toState().level);
+      g.persist();
+      const again = await boot(store);
+      (again.app as unknown as { pickUp(p: unknown): void }).pickUp(again.app.resume.load());
+      expect(JSON.stringify(screenOf(again.app).session.toState().level)).toBe(before);
       for (let m = 0; m < 400 && !g.overlay; m++) {
         move(g);
         frame(app, 4);

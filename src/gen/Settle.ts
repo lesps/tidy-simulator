@@ -207,7 +207,11 @@ export class Settler {
 
   private clamp(x: number, ground: number, surface: number, r: number, due: number): Spot {
     const s = this.surfaces[surface]!;
-    return { x: Math.min(Math.min(s.x1, 1 - r * 0.6), Math.max(Math.max(s.x0, r * 0.6), x)), ground: Math.min(s.y1, Math.max(s.y0, ground)), surface, due };
+    // Keep the whole thing on its surface, not hanging past the edge, where the surface is wide enough.
+    const inset = Math.min(r * 0.35, (s.x1 - s.x0) / 2);
+    const lo = Math.max(s.x0 + inset, r * 0.6);
+    const hi = Math.min(s.x1 - inset, 1 - r * 0.6);
+    return { x: Math.min(hi, Math.max(lo, x)), ground: Math.min(s.y1, Math.max(s.y0, ground)), surface, due };
   }
 
   /**

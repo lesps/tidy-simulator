@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.3 (2026-12-19)
+
+- A stop that was laid out by an older version starts again with today's layout when it's picked up, so changes to how rooms look show up without giving up the run. Only that stop's moves are lost; coins, tools and the rest of the run stay. (A run in progress kept its old towers after 0.12.2 because the stop it was on had been saved as laid out.) The run save records the layout version (`layout`, optional, no format change).
+- Clutter stays on its surface instead of hanging past the edge of a table or shelf. 66 of 72 sample stops land in their target band.
+
 ## 0.12.2 (2026-12-19)
 
 - Clutter lies wide and low, like a real mess: nothing rests more than one layer up (stacks top out at 3), and things that land beside each other lean against each other and overlap sideways instead of balancing in towers. No item sits more than about 60 px above where it stands.

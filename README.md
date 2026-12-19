@@ -44,7 +44,7 @@ A run is a trip through the house: a handful of short stops dealt from the rooms
 
 ## Saves and backups
 
-Everything saves as you go: after every move (mid-level included), after every shop purchase, and when the app is hidden. Opening it again lands exactly where it was left, on the same pile.
+Everything saves as you go: after every move (mid-level included), after every shop purchase, and when the app is hidden. Opening it again lands exactly where it was left, on the same pile. The one exception: a stop laid out by an older version of the level maker (`GENERATOR_VERSION`, recorded as the run's `layout`) starts again with today's layout, so looks changes reach a run in progress.
 
 - Saves live in localStorage under `tidy:progress`, `tidy:meta`, `tidy:run` and `tidy:resume`. Each has a version and is cleaned on load: ids a version doesn't know are dropped, and data that can't be read is kept aside under `<key>:unreadable` rather than lost. The run save is the exception: a run in a format this version can't read or migrate (`RUN_MIGRATIONS` in `src/run/Run.ts`) is erased, since it's only the trip in progress.
 - The installed app checks for a new version whenever it comes back on screen and hourly while open. A new version takes over in the background and the page reloads into it at a calm moment: straight away on any screen but a stop, after a stop, or when the app is put away (`src/ui/Updates.ts`). Every move is saved, so it picks up exactly where it was.
