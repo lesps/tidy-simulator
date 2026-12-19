@@ -172,6 +172,9 @@ const SHALLOW: Record<Shape, number> = { top: 16, shelf: 8, seat: 0, small: 10, 
 /** How much of the clutter each kind of surface takes, per unit of width. */
 const SHARE: Record<Shape, number> = { top: 1.3, shelf: 0.75, seat: 1.3, small: 1.1, rug: 0.85 };
 const SPILL_SHARE = 0.35;
+const FLOOR_SHARE = 0.55;
+/** The furthest back open floor starts, in the view. */
+const FLOOR_BACK = 330;
 
 /** The camera looks down into the room: things at the back (higher up the view) are drawn smaller. */
 const BACK_SCALE = 0.8;
@@ -228,6 +231,38 @@ export function pileSurfaces(
       const scale = depthScale(band ? front : foot);
       const scaleBack = band ? depthScale(back) : scale * 0.95;
       out.push({ x0, x1, y0: py(back), y1: py(front), piece: f.piece, scale, scaleBack, weight: (x1 - x0) * SHARE[shape], ...(spill !== undefined ? { spill } : {}) });
+    }
+  }
+  // The open floor between the big piece and the rug, either side of the small piece: things get
+  // dropped there too.
+  const placed = AREA_FURNITURE[areaId] ?? [];
+  const rug = placed.find((f) => PIECES[f.piece]!.shape === 'rug');
+  const big = placed[1];
+  const small = placed[2];
+  if (rug && big) {
+    // Beside a tall piece the floor runs further back.
+    const back = Math.min(big.y + big.h + 16, FLOOR_BACK);
+    const front = rug.y + 8;
+    if (front - back > 30) {
+      const spans: [number, number][] = [[L.pileX + 8, L.pileX + L.pileW - 8]];
+      const cut = (a: number, b: number) => {
+        const next: [number, number][] = [];
+        for (const [x0, x1] of spans.splice(0)) {
+          if (b <= x0 || a >= x1) next.push([x0, x1]);
+          else {
+            if (a - x0 > 40) next.push([x0, a]);
+            if (x1 - b > 40) next.push([b, x1]);
+          }
+        }
+        spans.push(...next);
+      };
+      if (big.y + big.h > back) cut(big.x - 6, big.x + big.w + 6);
+      if (small && small.y + small.h > back) cut(small.x - 6, small.x + small.w + 6);
+      for (const [x0v, x1v] of spans) {
+        const x0 = px(x0v);
+        const x1 = px(x1v);
+        out.push({ x0, x1, y0: py(back), y1: py(front), piece: 'floor', scale: depthScale(front), scaleBack: depthScale(back), weight: (x1 - x0) * FLOOR_SHARE });
+      }
     }
   }
   return out;

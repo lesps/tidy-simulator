@@ -277,6 +277,10 @@ export class App {
         if (!info?.bbox || !info.footprintRadius) return r * 0.75;
         return (r * (info.bbox[3] - info.bbox[1])) / 2 / info.footprintRadius;
       },
+      aspect: (kind: string) => {
+        const b = this.assets.info(kind)?.bbox;
+        return b ? (b[3] - b[1] + 1) / (b[2] - b[0] + 1) : 1;
+      },
     };
   }
 

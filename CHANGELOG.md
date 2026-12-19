@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.2 (2026-12-19)
+
+- Clutter lies wide and low, like a real mess: nothing rests more than one layer up (stacks top out at 3), and things that land beside each other lean against each other and overlap sideways instead of balancing in towers. No item sits more than about 60 px above where it stands.
+- Thin things often lie on their side: cutlery, crayons and the like usually, bottles and jars sometimes, round things never.
+- The open floor between the furniture and the rug takes clutter too, left and right of the small piece.
+- Harder stops partly cover one or two things at a time, all over the room, rather than piling onto one heap; 61 of 72 sample stops land in their target band (56 before).
+
 ## 0.12.1 (2026-12-19)
 
 - The furniture is redrawn at the items' three-quarter angle, so table and counter tops, shelf boards, seats and stools show from above (all 8 rooms, 3 styles each). Clutter now stands front to back on them, using each piece's drawn top faces (`tops` in the manifest); a shelf's top is a surface too, the sink vanity has a top each side of the basin, and a crate holds things inside it.

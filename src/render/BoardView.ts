@@ -1,5 +1,6 @@
 import { Level } from '../core/Level';
 import type { Item } from '../core/Item';
+import { TIPPED_HALF } from '../gen/Settle';
 import { Basket, CATEGORY } from '../core/Basket';
 import { AssetLoader } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
@@ -387,7 +388,8 @@ export class BoardView {
   private drawContact(ctx: CanvasRenderingContext2D, it: Item, x: number, y: number, r: number): void {
     if (it.ground === undefined) return this.drawShadow(ctx, x, y, r);
     const info = this.assets.info(it.kind);
-    const half = info?.bbox && info.footprintRadius ? (r * (info.bbox[3] - info.bbox[1])) / 2 / info.footprintRadius : r * 0.75;
+    const tipped = Math.abs(it.tilt ?? 0) > 0.8;
+    const half = tipped ? r * TIPPED_HALF : info?.bbox && info.footprintRadius ? (r * (info.bbox[3] - info.bbox[1])) / 2 / info.footprintRadius : r * 0.75;
     const bottom = y + half;
     const ground = this.itemPoint({ x: it.x, y: it.ground }).y;
     const standing = Math.abs(bottom - ground) < 5;

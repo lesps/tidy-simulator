@@ -52,11 +52,11 @@ export class LevelGenerator {
   constructor(
     readonly catalog: ItemCatalog,
     readonly kindPool: readonly string[],
-    opts: { playouts?: number; surfaces?: readonly Surface[]; halfHeight?: (kind: string, r: number) => number } = {},
+    opts: { playouts?: number; surfaces?: readonly Surface[]; halfHeight?: (kind: string, r: number) => number; aspect?: (kind: string) => number } = {},
   ) {
     this.grader = new Grader(opts.playouts ?? 160);
     const surfaces = (opts.surfaces ?? []).filter((s) => s.x1 > s.x0 && s.y1 >= s.y0);
-    this.settler = surfaces.length ? new Settler(surfaces, opts.halfHeight ?? ((_k, r) => r * 0.75)) : null;
+    this.settler = surfaces.length ? new Settler(surfaces, opts.halfHeight ?? ((_k, r) => r * 0.75), opts.aspect) : null;
   }
 
   /** Builds a level; clutter that can't be made to rest on the furniture falls back to a free heap rather than fail. */

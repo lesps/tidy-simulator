@@ -24,13 +24,19 @@ export interface Surface {
   weight?: number;
 }
 
-/** How high a heap can climb above its ground, in pile widths (about 60 px). */
-const MAX_RISE = 0.26;
+/** How high anything sits above its ground, in pile widths (about 60 px): a mess is wide and low. */
+const MAX_RISE = 0.2;
+/** The tallest a stack gets. */
+const STACK_CAP = 3;
+/** Half the height of something lying on its side, for its radius. */
+export const TIPPED_HALF = 0.6;
 /** Two pictures closer than this, as a share of their radii, touch on screen. */
 const TOUCH = 0.95;
 
 interface Body {
   item: Item;
+  /** 0 on the surface, 1 resting on something, more in a stack. */
+  level: number;
   /** Half the item's visible height. */
   h: number;
   /** The ground line it stands on (or the one under the pile it sits on). */
@@ -74,7 +80,15 @@ export class Settler {
     private readonly surfaces: readonly Surface[],
     /** An item's half height, from its radius and kind. */
     private readonly halfHeight: (kind: string, r: number) => number,
+    /** How tall a kind is for its width, as drawn: the taller and thinner, the likelier it lies tipped over. */
+    private readonly aspect: (kind: string) => number = () => 1,
   ) {}
+
+  /** How often a kind lies on its side: cutlery and crayons usually, bottles and jars sometimes, round things never. */
+  private tipChance(kind: string): number {
+    const a = this.aspect(kind);
+    return a > 1.9 ? 0.7 : a > 1.5 ? 0.35 : a > 1.25 ? 0.15 : 0;
+  }
 
   /** How big things look on a surface at a ground line: smaller toward its back edge. */
   scaleAt(surface: number, ground: number): number {
@@ -105,15 +119,17 @@ export class Settler {
       let best: { b: Body; depth: number; score: number; stack?: number[] } | null = null;
       for (const c of this.candidates(base, due, open, bury, rng)) {
         const r = base * this.scaleAt(c.surface, c.ground);
-        const h = this.halfHeight(kind, r);
-        const b = this.settle(id, kind, z, r, h, c.x, c.ground, c.surface, rng);
+        const b = this.settle(id, kind, z, r, c.x, c.ground, c.surface, rng, c.stack ? Math.min(k.stackMax, STACK_CAP) : 0);
         if (!b) continue;
         const depth = this.depthWith(b);
-        const covers = this.bodies.some((o) => b.item.overlaps(o.item));
-        // Low, open and where it's due beats high, crowded and where there's plenty already.
-        const rise = b.ground - (b.item.y + h);
+        const under = this.bodies.filter((o) => b.item.overlaps(o.item)).length;
+        // Low, open and where it's due beats high, crowded and where there's plenty already. Burying
+        // partly covers one or two things at a time, so the mess hides things all over rather than
+        // gathering in a heap.
+        const rise = b.ground - (b.item.y + b.h);
         const room = this.roomAround(b);
-        const score = c.stack ? 9 : c.due * 0.6 + room * 0.8 - rise * 3 + (bury && covers ? 1.2 + k.coverage : 0) + rng.next() * 0.05;
+        const hides = bury && under > 0 ? 1.2 + k.coverage - (under > 2 ? 0.8 : 0) : 0;
+        const score = c.stack ? 9 : c.due * 0.6 + room * 0.8 - rise * 4 + hides + rng.next() * 0.05;
         const fits = depth <= k.depthCap;
         const bestFits = best !== null && best.depth <= k.depthCap;
         if (!best || (fits && !bestFits) || (fits === bestFits && (fits ? score > best.score : depth < best.depth))) best = { b, depth, score, stack: c.stack };
@@ -123,7 +139,7 @@ export class Settler {
       this.counts[best.b.surface]!++;
       if (best.stack) {
         best.stack.push(id);
-        if (best.stack.length >= k.stackMax) open.splice(open.indexOf(best.stack), 1);
+        if (best.stack.length >= Math.min(k.stackMax, STACK_CAP)) open.splice(open.indexOf(best.stack), 1);
       } else if (rng.chance(k.stackRate)) {
         const s = [id];
         stacks.push(s);
@@ -170,12 +186,15 @@ export class Settler {
       out.push(this.anywhere(si, base, dueOf(si), rng));
     }
     if (bury && this.bodies.length > 0) {
-      for (let i = 0; i < 8; i++) {
-        const o = rng.pick(this.bodies);
+      // Partly over something on its own: beside it, overlapping its edge, or just in front of it.
+      const loose = this.bodies.filter((o) => o.level === 0 && !this.bodies.some((p) => p.item.z > o.item.z && p.item.overlaps(o.item)));
+      const pool = loose.length ? loose : this.bodies;
+      for (let i = 0; i < 10; i++) {
+        const o = rng.pick(pool);
         const s = this.surfaces[o.surface]!;
-        // Just in front of it, or on it.
-        const forward = rng.chance(0.5) ? rng.range(0, Math.min(0.06, s.y1 - o.ground)) : 0;
-        out.push(this.clamp(o.item.x + gauss(rng) * o.item.r * 0.5, o.ground + forward, o.surface, base, dueOf(o.surface)));
+        const side = (rng.chance(0.5) ? 1 : -1) * rng.range(0.35, 0.7) * (o.item.r + base);
+        const forward = rng.chance(0.6) ? rng.range(0, Math.min(0.07, s.y1 - o.ground)) : 0;
+        out.push(this.clamp(o.item.x + side, o.ground + forward, o.surface, base, dueOf(o.surface)));
       }
     }
     return out;
@@ -192,29 +211,46 @@ export class Settler {
   }
 
   /**
-   * Drops an item at x onto its ground: it rests on the highest thing below it on the same surface
-   * and row (nestled a little, so it sits in the pile rather than on a point), else on the ground
-   * itself. Returns null where its picture would touch something further forward in the room, which
-   * is drawn before it and would wrongly end up behind it.
+   * Drops an item at x onto its ground. On the surface it rests flat, or, if it's tall, now and then
+   * lying tipped over. Beside something on the same row it leans up against it: the closer it lands
+   * to the other's middle the higher it rests, so neighbours overlap sideways and nothing balances
+   * on a point. It only ever rests on things that are on the surface themselves, so nothing towers;
+   * a stack (`stackCap` > 0) is the one exception. Returns null where its picture would touch
+   * something further forward in the room, which is drawn before it and would wrongly end up behind it.
    */
-  private settle(id: number, kind: string, z: number, r: number, h: number, x: number, ground: number, surface: number, rng: Rng): Body | null {
+  private settle(id: number, kind: string, z: number, r: number, x: number, ground: number, surface: number, rng: Rng, stackCap: number): Body | null {
     const same = (b: Body) => b.surface === surface && Math.abs(b.ground - ground) < 0.03;
-    let y = ground - h;
+    const upright = this.halfHeight(kind, r);
+    let lift = 0;
     let support: Body | null = null;
     for (const b of this.bodies) {
-      if (!same(b) || Math.abs(b.item.x - x) > (b.item.r + r) * 0.62) continue;
-      const rest = b.item.y - (b.h + h) * 0.8;
-      if (rest < y) {
-        y = rest;
+      if (!same(b)) continue;
+      if (stackCap > 0 ? b.level >= stackCap - 1 : b.level > 0) continue;
+      const reach = (b.item.r + r) * (stackCap > 0 ? 0.62 : 0.75);
+      const dx = Math.abs(b.item.x - x);
+      if (dx >= reach) continue;
+      const top = b.ground - (b.item.y - b.h);
+      const l = top * 0.85 * (1 - (dx / reach) ** 2);
+      if (l > lift) {
+        lift = l;
         support = b;
       }
     }
-    // Nothing balances more than a hand's height above where it stands.
-    if (y - h < -0.02 || ground - (y + h) > MAX_RISE) return null;
+    // Barely touching counts as on the surface.
+    if (lift < 0.012) {
+      lift = 0;
+      support = null;
+    }
+    const tip = !support && rng.chance(this.tipChance(kind));
+    const h = tip ? r * TIPPED_HALF : upright;
+    if (lift > MAX_RISE) return null;
+    const y = (support ? support.ground : ground) - lift - h;
+    if (y - h < -0.02) return null;
     const item = new Item(id, kind, x, y, z, r);
-    // Leaning: off-centre on what it rests on, it tips that way; on flat ground, barely at all.
-    item.tilt = support ? clampTilt(((x - support.item.x) / (support.item.r + r)) * 0.9) : clampTilt(gauss(rng) * 0.06);
-    const body: Body = { item, h, ground: support ? support.ground : ground, surface };
+    if (tip) item.tilt = (rng.chance(0.5) ? 1 : -1) * rng.range(1.15, 1.45);
+    // Leaning against what it rests on, it tips away from that one's middle; on flat ground, barely at all.
+    else item.tilt = support ? clampTilt(((x - support.item.x) / (support.item.r + r)) * 0.9) : clampTilt(gauss(rng) * 0.06);
+    const body: Body = { item, h, level: support ? support.level + 1 : 0, ground: support ? support.ground : ground, surface };
     item.ground = body.ground;
     item.surface = surface;
     for (const b of this.bodies) {

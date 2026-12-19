@@ -18,6 +18,16 @@ const manifest = JSON.parse(readFileSync('public/art/manifest.json', 'utf8')) as
 };
 /** The furniture's drawn top faces, as the art gives them. */
 const topsOf = (sprite: string) => manifest.ui[sprite]?.tops;
+/** An item's half height from its drawn outline, as the game measures it. */
+const realHalf = (kind: string, r: number) => {
+  const i = (manifest.items as Record<string, { bbox?: number[]; footprintRadius?: number }>)[kind];
+  return i?.bbox && i.footprintRadius ? (r * (i.bbox[3]! - i.bbox[1]!)) / 2 / i.footprintRadius : r * 0.75;
+};
+/** How tall a kind is for its width, as drawn. */
+const aspect = (kind: string) => {
+  const b = (manifest.items as Record<string, { bbox?: number[] }>)[kind]?.bbox;
+  return b ? (b[3]! - b[1]! + 1) / (b[2]! - b[0]! + 1) : 1;
+};
 const art = (id: string) => id in manifest.items || id in manifest.ui;
 
 describe('rooms', () => {
@@ -177,12 +187,12 @@ describe('furniture', () => {
           if (s.spill !== undefined) expect(surfaces[s.spill]!.y0).toBeGreaterThan(s.y1);
           // Every surface is a top face seen from above: it has depth, back edge to front edge.
           expect(s.y1, area.id).toBeGreaterThan(s.y0);
-          expect(f!.some((x) => x.piece === s.piece), area.id).toBe(true);
+          expect(s.piece === 'floor' || f!.some((x) => x.piece === s.piece), area.id).toBe(true);
           expect(s.scale, area.id).toBeGreaterThan(0.5);
           expect(s.scale, area.id).toBeLessThanOrEqual(1);
         }
         // Further into the room is drawn smaller: the big piece at the back is smaller than the rug in front.
-        const scaleOf = (shape: string) => Math.max(...surfaces.filter((s) => PIECES[s.piece!]!.shape === shape).map((s) => s.scale!));
+        const scaleOf = (shape: string) => Math.max(...surfaces.filter((s) => PIECES[s.piece!]?.shape === shape).map((s) => s.scale!));
         const big = PIECES[f![1]!.piece]!.shape;
         expect(scaleOf(big), area.id).toBeLessThan(scaleOf('rug'));
       }
@@ -199,6 +209,23 @@ describe('furniture', () => {
             expect((front - back) * f.h, `${f.piece} ${style.id} top depth`).toBeGreaterThanOrEqual(8);
           }
         }
+  });
+
+  it('the open floor between the furniture and the rug takes clutter too, clear of the small piece', () => {
+    let withFloor = 0;
+    for (const [area, placed] of Object.entries(AREA_FURNITURE)) {
+      const floors = pileSurfaces(area).filter((s) => s.piece === 'floor');
+      if (floors.length) withFloor++;
+      const small = placed[2]!;
+      const L = { x: (v: number) => 30 + v * 300 };
+      for (const f of floors) {
+        expect(f.y1 - f.y0, area).toBeGreaterThan(0.1);
+        // No floor runs behind the small piece's legs.
+        expect(L.x(f.x1) <= small.x + 1 || L.x(f.x0) >= small.x + small.w - 1, area).toBe(true);
+      }
+    }
+    // A room filled by a tall piece and its neighbour may have no open floor left.
+    expect(withFloor).toBeGreaterThanOrEqual(14);
   });
 
   it('a manifest entry can give a piece deeper tops', () => {
@@ -256,29 +283,35 @@ describe('furniture', () => {
 
   it('clutter rests on the furniture, the floor and each other, and the room still ends empty', () => {
     const curve = new DifficultyCurve();
-    const h = (r: number) => r * 0.75;
+    // Half an item's visible height: lower when it lies tipped over on its side.
+    const half = (it: ItemData) => (Math.abs(it.tilt ?? 0) > 0.8 ? it.r * 0.6 : realHalf(it.kind, it.r));
     let leaning = 0;
+    let tipped = 0;
     for (const room of RUN_ROOMS) {
       const area = room.areas[1]!;
       const surfaces = pileSurfaces(area.id, undefined, 'b', topsOf);
-      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 10, surfaces }).generate(`furniture:${room.id}`, curve.profileAt(0.5));
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 10, surfaces, halfHeight: realHalf, aspect }).generate(`furniture:${room.id}`, curve.profileAt(0.5));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString('r'));
       const spec = { ...ruled.spec, furniture: sceneFurniture(area.id, 'b') };
       const items = spec.items;
       for (const it of items) {
-        const bottom = it.y + h(it.r);
+        const bottom = it.y + half(it);
         const onGround = surfaces.some((s) => it.x >= s.x0 - 0.05 && it.x <= s.x1 + 0.05 && bottom >= s.y0 - 1e-6 && bottom <= s.y1 + 1e-6);
-        const onItem = items.some((o) => o.z < it.z && Math.abs(o.x - it.x) <= (o.r + it.r) * 0.62 + 1e-9 && bottom >= o.y - h(o.r) - 1e-6 && bottom <= o.y + h(o.r) + 1e-6);
+        const onItem = items.some((o) => o.z < it.z && Math.abs(o.x - it.x) <= (o.r + it.r) * 0.8 + 1e-9 && bottom >= o.y - half(o) - 1e-6 && bottom <= o.y + half(o) + 1e-6);
         expect(onGround || onItem, `${area.id} item ${it.id} floats`).toBe(true);
+        // A real mess is wide and low: nothing rises far above where it stands, no towers.
+        expect(it.ground! - bottom, `${area.id} item ${it.id} rises`).toBeLessThanOrEqual(0.2 + 1e-9);
         if (Math.abs(it.tilt ?? 0) > 0.1) leaning++;
+        if (Math.abs(it.tilt ?? 0) > 0.8) tipped++;
       }
+      for (const st of spec.stacks) expect(st.length, `${area.id} stack`).toBeLessThanOrEqual(3);
       // Drawn back to front: wherever two items' pictures touch, the one drawn later lies on the other
       // or stands in front of it, never behind it.
       for (const a of items)
         for (const b of items) {
           if (a.z <= b.z || (a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= ((a.r + b.r) * 0.95) ** 2) continue;
-          const lies = a.y + h(a.r) <= b.y + 1e-6 && a.y + h(a.r) >= b.y - h(b.r) - 0.03;
-          const front = (a.ground ?? a.y + h(a.r)) >= (b.ground ?? b.y + h(b.r)) - 1e-6;
+          const lies = a.y + half(a) <= b.y + 1e-6 && a.y + half(a) >= b.y - half(b) - 0.03;
+          const front = (a.ground ?? a.y + half(a)) >= (b.ground ?? b.y + half(b)) - 1e-6;
           expect(lies || front, `${area.id}: ${a.id} drawn over ${b.id}`).toBe(true);
         }
       const done = replay(spec, ruled.witness);
@@ -292,6 +325,8 @@ describe('furniture', () => {
       expect(lv.clone().furniture).toEqual(lv.furniture);
     }
     expect(leaning).toBeGreaterThan(20);
+    // Some tall things lie tipped over on their sides.
+    expect(tipped).toBeGreaterThan(5);
   });
 
   it('a manifest entry can move a piece\'s surfaces', () => {
