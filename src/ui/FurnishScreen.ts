@@ -36,7 +36,7 @@ export class FurnishScreen extends MenuScreen {
     const now = m.styleFor(this.room.id);
     const buttons: Button[] = [];
     STYLES.forEach((s, i) => {
-      const y = 58 + i * (ROW + 10);
+      const y = 36 + i * (ROW + 10);
       const bx = X + W - 84;
       if (owned.includes(s.id)) {
         const b = new Button(bx, y + ROW / 2 - 18, 76, 36, s.id === now ? 'In use' : 'Use', () => {
@@ -52,7 +52,7 @@ export class FurnishScreen extends MenuScreen {
       }
     });
     this.rows.buttons = buttons;
-    this.contentH = 58 + STYLES.length * (ROW + 10);
+    this.contentH = 36 + STYLES.length * (ROW + 10);
   }
 
   /** The style's look, from the room's first area: its rug and big piece, shrunk into the card. */
@@ -66,11 +66,10 @@ export class FurnishScreen extends MenuScreen {
     const owned = m.stylesFor(this.room.id);
     const now = m.styleFor(this.room.id);
     Text.draw(ctx, `${this.keepsakes} of ${this.room.areas.length} keepsakes in this room`, VIEW_W / 2, 14, { size: 13, color: '#76462e', maxW: W });
-    Text.draw(ctx, 'Pick how the room is furnished. It changes the look only.', VIEW_W / 2, 34, { size: 11, weight: 700, color: '#76462e', maxW: W });
     const area = this.room.areas[0]!.id;
     const placed = AREA_FURNITURE[area] ?? [];
     STYLES.forEach((s, i) => {
-      const y = 58 + i * (ROW + 10);
+      const y = 36 + i * (ROW + 10);
       const has = owned.includes(s.id);
       card(ctx, X, y, W, ROW, s.id === now ? '#e5f3dc' : '#fffaec');
       // Preview: the area's furniture, scaled to fit a box on the left of the card.

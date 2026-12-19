@@ -1,0 +1,131 @@
+import { pileSurfaces, sceneFurniture } from '../data/furniture';
+import { RUN_ROOMS } from '../data/rooms';
+import { Room } from '../meta/Room';
+import { drawFurniture } from '../render/Furniture';
+import { Icons } from '../render/Icons';
+import { BoardLayout } from '../render/Layout';
+import type { App } from './App';
+
+/** The new cutaway dollhouse; the older picture frame is used until it's in. */
+const SHELL = 'ui_house_shell';
+const FRAME = 'ui_house_frame';
+/** The part of a room's 360x640 scene shown through its opening: the furnished floor. */
+const VIEW = { x: 0, y: 140, w: 360, h: 380 };
+
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The house art in use, and its size at scale 1. */
+export function houseArt(app: App): { id: string; w: number; h: number } | null {
+  for (const id of [SHELL, FRAME]) {
+    const info = app.assets.info(id);
+    if (info && app.assets.has(id)) return { id, w: info.w, h: info.h };
+  }
+  return null;
+}
+
+/** A room's opening in the house, drawn at (x0, y0) and scale s. */
+export function roomBox(app: App, roomId: string, x0: number, y0: number, s: number): Box | null {
+  const art = houseArt(app);
+  const info = art && app.assets.info(art.id);
+  const at = info?.slots?.[roomId];
+  if (!info || !at) return null;
+  const [w, h] = info.slotSize ?? [160, 112];
+  return { x: x0 + at[0] * s, y: y0 + at[1] * s, w: w * s, h: h * s };
+}
+
+/** Deterministic small numbers from a string, so a room's mess is the same every time it's drawn. */
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0) / 4294967296;
+}
+
+/**
+ * One room as it really looks: its backdrop and its furniture in the style picked for it, and,
+ * until every part of it has a keepsake, a little clutter left about.
+ */
+function drawRoom(ctx: CanvasRenderingContext2D, app: App, room: Room, box: Box): void {
+  const a = app.assets;
+  const area = room.areas[0]!;
+  // Fill the opening with the middle of the room's view, keeping its shape.
+  const k = Math.max(box.w / VIEW.w, box.h / VIEW.h);
+  const vx = VIEW.x + (VIEW.w - box.w / k) / 2;
+  const vy = VIEW.y + (VIEW.h - box.h / k) / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(box.x, box.y, box.w, box.h);
+  ctx.clip();
+  ctx.translate(box.x, box.y);
+  ctx.scale(k, k);
+  ctx.translate(-vx, -vy);
+  const bg = app.backgroundsFor(room)[0]!;
+  if (a.has(bg)) a.get(bg).draw(ctx, 0, 0, 1);
+  for (const f of sceneFurniture(area.id, app.meta.styleFor(room.id))) drawFurniture(ctx, a, f);
+  const tidy = room.areas.every((ar) => app.meta.hasKeepsake(ar.id));
+  if (!tidy) {
+    const L = new BoardLayout();
+    const surfaces = pileSurfaces(area.id);
+    const kinds = room.pool.filter((kind) => a.has(kind));
+    for (let i = 0; i < 7 && kinds.length && surfaces.length; i++) {
+      const s = surfaces[Math.floor(hash(`${room.id}:s${i}`) * surfaces.length)]!;
+      const kind = kinds[Math.floor(hash(`${room.id}:k${i}`) * kinds.length)]!;
+      const sprite = a.get(kind);
+      const size = 34;
+      const scale = size / (sprite.footprint * 2);
+      const gx = s.x0 + hash(`${room.id}:x${i}`) * (s.x1 - s.x0);
+      const gy = s.y0 + hash(`${room.id}:y${i}`) * (s.y1 - s.y0);
+      const p = L.pileToScreen(gx, gy);
+      ctx.save();
+      ctx.translate(p.x, p.y - size * 0.4);
+      ctx.rotate((hash(`${room.id}:t${i}`) - 0.5) * 0.5);
+      sprite.draw(ctx, 0, 0, scale);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * The house: every room shows its real furniture through its opening, messy until each of its
+ * parts has a keepsake, then tidy. Rooms not yet opened are dimmed with a lock.
+ */
+export function drawHouse(ctx: CanvasRenderingContext2D, app: App, x0: number, y0: number, s: number): void {
+  const art = houseArt(app);
+  if (!art) return;
+  const a = app.assets;
+  const m = app.meta;
+  for (const room of RUN_ROOMS) {
+    const box = roomBox(app, room.id, x0, y0, s);
+    if (!box) continue;
+    drawRoom(ctx, app, room, box);
+    const open = m.rooms.includes(room.id);
+    if (!open) {
+      ctx.fillStyle = 'rgba(42, 29, 44, 0.5)';
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      Icons.draw(ctx, a, 'ui_lock', box.x + box.w / 2, box.y + box.h / 2, Math.max(12, 22 * s));
+      continue;
+    }
+    // Keepsakes earned here, as small charms along the bottom of the opening.
+    const got = room.areas.filter((ar) => m.hasKeepsake(ar.id));
+    got.forEach((ar, i) => {
+      const icon = `keepsake_${ar.id.split(':')[1]}`;
+      const size = Math.max(10, 16 * s);
+      if (a.has(icon)) Icons.draw(ctx, a, icon, box.x + box.w - size * (0.7 + i * 1.05), box.y + box.h - size * 0.7, size);
+    });
+  }
+  a.get(art.id).draw(ctx, x0, y0, s);
+}
+
+/** The room whose opening holds a point, if any. */
+export function roomAt(app: App, x0: number, y0: number, s: number, p: { x: number; y: number }): Room | null {
+  for (const room of RUN_ROOMS) {
+    const b = roomBox(app, room.id, x0, y0, s);
+    if (b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return room;
+  }
+  return null;
+}

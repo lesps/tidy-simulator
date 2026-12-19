@@ -1,4 +1,5 @@
 import type { FurnitureData } from '../core/Level';
+import type { Surface } from '../gen/Settle';
 import { BoardLayout } from '../render/Layout';
 
 /**
@@ -154,29 +155,36 @@ export function sceneFurniture(areaId: string, style: StyleId = DEFAULT_STYLE): 
   return (AREA_FURNITURE[areaId] ?? []).map((f) => ({ sprite: spriteId(f.piece, style), x: f.x, y: f.y, w: f.w, h: f.h }));
 }
 
-export interface Rect {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
+/** How far below a spot the drawn surface is: where an item's bottom rests. */
+const SURFACE_GAP = 14;
+/** The lowest ground line in the view, just above the tray. */
+const FLOOR_LIMIT = 505;
 
 /**
- * Where item centres may land in an area, in pile coordinates (x 0..1 across the pile, y down from
- * its top, in pile widths). `spotsOf` lets art move a piece's surfaces (the manifest's `spots`).
+ * Where clutter can come to rest in an area, in pile coordinates: each shelf, table top and stool
+ * top as a ground line, each seat and the rug as a band of ground, and a strip of floor in front of
+ * each piece where things knocked off it land. `spotsOf` lets the art move a piece's surfaces.
  */
-export function pileRegions(areaId: string, spotsOf: (sprite: string) => readonly Spot[] | undefined = () => undefined, style: StyleId = DEFAULT_STYLE): Rect[] {
+export function pileSurfaces(areaId: string, spotsOf: (sprite: string) => readonly Spot[] | undefined = () => undefined, style: StyleId = DEFAULT_STYLE): Surface[] {
   const L = new BoardLayout();
-  const out: Rect[] = [];
+  const px = (x: number) => Math.min(1, Math.max(0, (x - L.pileX) / L.pileW));
+  const py = (y: number) => (Math.min(FLOOR_LIMIT, y) - L.pileY) / L.pileW;
+  const out: Surface[] = [];
   for (const f of AREA_FURNITURE[areaId] ?? []) {
-    const spots = spotsOf(spriteId(f.piece, style)) ?? SHAPE_SPOTS[PIECES[f.piece]!.shape];
+    const shape = PIECES[f.piece]!.shape;
+    const spots = spotsOf(spriteId(f.piece, style)) ?? SHAPE_SPOTS[shape];
+    const band = shape === 'seat' || shape === 'rug';
+    let spill: number | undefined;
+    if (!band) {
+      // The floor just in front of the piece's feet.
+      spill = out.length;
+      const bottom = f.y + f.h;
+      out.push({ x0: px(f.x + 6), x1: px(f.x + f.w - 6), y0: py(bottom + 2), y1: py(bottom + 12) });
+    }
     for (const [a, b, c, d] of spots) {
-      out.push({
-        x0: (f.x + a * f.w - L.pileX) / L.pileW,
-        y0: (f.y + b * f.h - L.pileY) / L.pileW,
-        x1: (f.x + c * f.w - L.pileX) / L.pileW,
-        y1: (f.y + d * f.h - L.pileY) / L.pileW,
-      });
+      const ground0 = f.y + (band ? b : d) * f.h + SURFACE_GAP;
+      const ground1 = f.y + d * f.h + SURFACE_GAP;
+      out.push({ x0: px(f.x + a * f.w), x1: px(f.x + c * f.w), y0: py(ground0), y1: py(ground1), ...(spill !== undefined ? { spill } : {}) });
     }
   }
   return out;

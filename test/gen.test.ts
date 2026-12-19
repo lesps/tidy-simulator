@@ -221,10 +221,10 @@ describe('Varieties and stacks', () => {
 });
 
 describe('placing on furniture surfaces', () => {
-  it('still makes a level when the surfaces are too small for the pile, by spreading out', () => {
+  it('still makes a level when the furniture is too small for the pile, as a free heap', () => {
     const curve = new DifficultyCurve();
-    const tiny = [{ x0: 0.4, y0: 0.4, x1: 0.46, y1: 0.44 }];
-    const g = new LevelGenerator(CATALOG, KITCHEN.pool, { playouts: 10, regions: tiny }).generate('tiny', curve.profileAt(1));
+    const tiny = [{ x0: 0.4, y0: 0.4, x1: 0.42, y1: 0.4 }];
+    const g = new LevelGenerator(CATALOG, KITCHEN.pool, { playouts: 10, surfaces: tiny }).generate('tiny', curve.profileAt(1));
     expect(g.spec.items.length).toBeGreaterThan(20);
   });
 });

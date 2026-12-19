@@ -5,7 +5,7 @@ import { RUN_ROOMS } from '../data/rooms';
 import { DifficultyCurve } from '../gen/DifficultyCurve';
 import { LevelGenerator } from '../gen/LevelGenerator';
 import { Rng } from '../gen/Rng';
-import { pileRegions, roomPieces, sceneFurniture, spriteId, StyleId } from '../data/furniture';
+import { pileSurfaces, roomPieces, sceneFurniture, spriteId, StyleId } from '../data/furniture';
 import { applyRule } from '../gen/RoomRules';
 import { oldStars } from '../meta/Legacy';
 import { Meta } from '../meta/Meta';
@@ -117,7 +117,7 @@ export class App {
     this.after('Making a mess…', () => {
       const seed = `demo:${Date.now()}`;
       const area = room.areas[0]!.id;
-      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 40, regions: this.regions(area, 'a') }).generate(seed, new DifficultyCurve().profileAt(0.3));
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 40, ...this.placing(area, 'a') }).generate(seed, new DifficultyCurve().profileAt(0.3));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(seed));
       const spec = { ...ruled.spec, furniture: sceneFurniture(area, 'a') };
       const game = new GameScreen(this, new DemoMode(this, room), new PlaySession(Level.fromSpec(spec)));
@@ -233,9 +233,16 @@ export class App {
     this.show(new RunScreen(this, run));
   }
 
-  /** Where clutter can lie in an area: its furniture's surfaces, as the art draws them. */
-  private regions(areaId: string, style: StyleId) {
-    return pileRegions(areaId, (sprite) => this.assets.info(sprite)?.spots, style);
+  /** How clutter comes to rest in an area: on its furniture's surfaces as the art draws them, each item at its own height. */
+  private placing(areaId: string, style: StyleId) {
+    return {
+      surfaces: pileSurfaces(areaId, (sprite) => this.assets.info(sprite)?.spots, style),
+      halfHeight: (kind: string, r: number) => {
+        const info = this.assets.info(kind);
+        if (!info?.bbox || !info.footprintRadius) return r * 0.75;
+        return (r * (info.bbox[3] - info.bbox[1])) / 2 / info.footprintRadius;
+      },
+    };
   }
 
   /** Makes the level for the run's current stop and starts it. */
@@ -246,7 +253,7 @@ export class App {
       const room = this.roomOf(run.area) ?? RUN_ROOMS[0]!;
       const seed = run.seedFor();
       const style = this.meta.styleFor(room.id);
-      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 60, regions: this.regions(run.area, style) }).generate(seed, run.profileFor());
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 60, ...this.placing(run.area, style) }).generate(seed, run.profileFor());
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(`${seed}:${room.rule}`));
       const spec = { ...ruled.spec, furniture: sceneFurniture(run.area, style) };
       const session = new PlaySession(Level.fromSpec(run.withTools(spec)), run.held('undo'));

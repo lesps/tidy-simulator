@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0 (2026-12-19)
+
+- Realistic piles: clutter settles onto the furniture, the floor and each other, using each item's real height. Items lean where they rest off-centre, heaps fill low places first, and nothing floats. When a stop starts, the pile drops in from the bottom up and bounces as it lands.
+- Messier rooms: clutter gathers in a few spots where things get dropped, some of it is knocked off tables and shelves onto the floor in front, and the odd stray lands on its own.
+- Settled stops stay at the right difficulty: the generator buries more on harder stops and gets more tries to hit its target.
+- The house shows every room as it really is: its backdrop and furniture in the picked style, with a little clutter until the room is tidy, and its keepsakes as small charms.
+- A new home screen: the house on a hill under a morning sky, with the run button and the four extras below. The subtitles that explained the obvious are gone, here and on Your house and the furnish screen.
+
 ## 0.10.1 (2026-12-19)
 
 - The furniture is drawn: 56 pieces, each in 3 styles, replacing the stand-ins. Room backdrops are now plain wall and floor, so the furniture fills the room.

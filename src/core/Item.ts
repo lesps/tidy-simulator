@@ -18,6 +18,8 @@ export interface ItemData {
   hidden?: string;
   /** Putting it in a basket opens this container: the Attic's key. */
   opens?: string;
+  /** How far it leans as it rests on what's under it, in radians. Looks only. */
+  tilt?: number;
 }
 
 export class Item implements ItemData {
@@ -26,6 +28,7 @@ export class Item implements ItemData {
   flip?: boolean;
   hidden?: string;
   opens?: string;
+  tilt?: number;
 
   constructor(
     readonly id: number,
@@ -43,6 +46,7 @@ export class Item implements ItemData {
     if (d.flip) it.flip = true;
     if (d.hidden) it.hidden = d.hidden;
     if (d.opens) it.opens = d.opens;
+    if (d.tilt) it.tilt = d.tilt;
     return it;
   }
 
@@ -67,6 +71,7 @@ export class Item implements ItemData {
     if (this.flip) d.flip = true;
     if (this.hidden) d.hidden = this.hidden;
     if (this.opens) d.opens = this.opens;
+    if (this.tilt) d.tilt = this.tilt;
     return d;
   }
 }

@@ -1,15 +1,17 @@
-import { RUN_ROOMS } from '../data/rooms';
 import { Icons } from '../render/Icons';
-import { Point, VIEW_W } from '../render/Layout';
+import { Point, VIEW_H, VIEW_W } from '../render/Layout';
+import { Motion } from '../render/Motion';
 import type { App } from './App';
 import { Button, ButtonGroup, QUIET } from './Button';
 import { Screen } from './Screen';
-import { drawHouse } from './HouseScreen';
+import { drawHouse, houseArt } from './HouseView';
 import { Text } from './Text';
 
-/** The house picture fills the space under the buttons. */
-const HOUSE_Y = 226;
-const HOUSE_BOTTOM = 590;
+/** The house stands on its hill between the title and the buttons. */
+const HOUSE_Y = 76;
+const HOUSE_BOTTOM = 474;
+const RUN_Y = 486;
+const ICONS_Y = 552;
 
 /** A small icon button for the row of extras. */
 class IconButton extends Button {
@@ -44,50 +46,85 @@ class IconButton extends Button {
   }
 }
 
-/** Where every session starts: one big button into a run, the extras, and the house so far. */
+/** Where every session starts: the house on its hill under a morning sky, one big button into a run, and the extras. */
 export class HomeScreen implements Screen {
   private readonly buttons: ButtonGroup;
   /** Where the house picture sits; a tap on it opens the full view. */
   private readonly house = { x: 0, y: HOUSE_Y, s: 1, w: 0, h: 0 };
+  private now = 0;
 
   constructor(private readonly app: App) {
     const run = app.run;
     const runLabel = run ? `Continue run · ${run.state.results.length} of ${run.stopCount} done` : app.firstRun ? 'Start your first run' : 'Start a run';
-    const runButton = new Button(36, 100, VIEW_W - 72, 50, runLabel, () => (run ? app.openRun() : app.startRun()));
-    const w = (VIEW_W - 72 - 24) / 4;
+    const runButton = new Button(32, RUN_Y, VIEW_W - 64, 52, runLabel, () => (run ? app.openRun() : app.startRun()));
+    const w = (VIEW_W - 64 - 24) / 4;
     const extras = [
-      new IconButton(36, 162, w, 'Trinkets', 'ui_trinket_slot', app, () => app.openSetup()),
-      new IconButton(36 + (w + 8), 162, w, 'House plan', 'ui_house', app, () => app.openPlan(), app.meta.points),
-      new IconButton(36 + 2 * (w + 8), 162, w, 'Recipes', 'ui_recipe_box', app, () => app.openBox()),
-      new IconButton(36 + 3 * (w + 8), 162, w, 'Settings', 'ui_settings', app, () => app.openSettings()),
+      new IconButton(32, ICONS_Y, w, 'Trinkets', 'ui_trinket_slot', app, () => app.openSetup()),
+      new IconButton(32 + (w + 8), ICONS_Y, w, 'House plan', 'ui_house', app, () => app.openPlan(), app.meta.points),
+      new IconButton(32 + 2 * (w + 8), ICONS_Y, w, 'Recipes', 'ui_recipe_box', app, () => app.openBox()),
+      new IconButton(32 + 3 * (w + 8), ICONS_Y, w, 'Settings', 'ui_settings', app, () => app.openSettings()),
     ];
     this.buttons = new ButtonGroup([runButton, ...extras]);
-    const frame = app.assets.info('ui_house_frame');
-    if (frame) {
-      const s = (HOUSE_BOTTOM - HOUSE_Y) / frame.h;
-      Object.assign(this.house, { s, w: frame.w * s, h: frame.h * s, x: (VIEW_W - frame.w * s) / 2 });
+    const art = houseArt(app);
+    if (art) {
+      const s = Math.min((HOUSE_BOTTOM - HOUSE_Y) / art.h, (VIEW_W - 40) / art.w);
+      Object.assign(this.house, { s, w: art.w * s, h: art.h * s, x: (VIEW_W - art.w * s) / 2, y: HOUSE_BOTTOM - art.h * s });
     }
   }
 
-  update(): void {}
+  update(now: number): void {
+    this.now = now;
+  }
+
+  private drawSky(ctx: CanvasRenderingContext2D): void {
+    const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+    sky.addColorStop(0, '#9fd3ee');
+    sky.addColorStop(0.55, '#fbe3c8');
+    sky.addColorStop(1, '#f6d2a8');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    // A soft sun, and clouds that drift by slowly.
+    const sun = ctx.createRadialGradient(300, 70, 4, 300, 70, 90);
+    sun.addColorStop(0, 'rgba(255, 246, 214, 0.95)');
+    sun.addColorStop(1, 'rgba(255, 246, 214, 0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(200, 0, 160, 170);
+    const drift = Motion.reduced ? 0 : this.now * 6;
+    ctx.fillStyle = 'rgba(255, 253, 247, 0.85)';
+    for (const [x, y, k] of [
+      [40, 120, 1],
+      [250, 190, 0.8],
+      [150, 250, 0.6],
+    ] as const) {
+      const cx = ((x + drift * k) % (VIEW_W + 120)) - 60;
+      ctx.beginPath();
+      ctx.ellipse(cx, y, 34 * k, 12 * k, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - 18 * k, y + 2, 20 * k, 9 * k, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 16 * k, y - 6 * k, 22 * k, 12 * k, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // The hill the house stands on.
+    ctx.fillStyle = '#9ccc73';
+    ctx.beginPath();
+    ctx.ellipse(VIEW_W / 2, HOUSE_BOTTOM + 150, 330, 160, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#b5da8a';
+    ctx.beginPath();
+    ctx.ellipse(VIEW_W / 2, HOUSE_BOTTOM + 158, 300, 150, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+  }
 
   draw(ctx: CanvasRenderingContext2D): void {
-    const kitchen = RUN_ROOMS[0]!;
-    this.app.assets.get(this.app.backgroundsFor(kitchen)[0]!).draw(ctx, 0, 0, 1);
-    ctx.fillStyle = 'rgba(255, 250, 236, 0.9)';
-    ctx.beginPath();
-    ctx.roundRect(16, 16, VIEW_W - 32, 608, 18);
-    ctx.fill();
-    Text.draw(ctx, 'Tidy Simulator', VIEW_W / 2, 50, { size: 28 });
-    Text.draw(ctx, 'Put everything where it belongs', VIEW_W / 2, 78, { size: 12, weight: 600, color: '#76462e' });
+    this.drawSky(ctx);
+    Text.draw(ctx, 'Tidy Simulator', VIEW_W / 2, 42, { size: 30, color: '#fffdf7', outline: '#2a1d2c' });
+    if (this.house.w > 0) {
+      ctx.fillStyle = 'rgba(42, 29, 44, 0.14)';
+      ctx.beginPath();
+      ctx.ellipse(VIEW_W / 2, HOUSE_BOTTOM, this.house.w * 0.55, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawHouse(ctx, this.app, this.house.x, this.house.y, this.house.s);
+    }
     this.buttons.draw(ctx);
-    if (this.house.w > 0) drawHouse(ctx, this.app, this.house.x, this.house.y, this.house.s);
-    const r = this.app.meta.data.records;
-    const line =
-      r.runs > 0
-        ? `Runs: ${r.runsWon} of ${r.runs} finished · best heat ${Math.max(0, r.bestHeat)}`
-        : 'Each run goes through the house, with a shop between stops.';
-    Text.draw(ctx, line, VIEW_W / 2, 606, { size: 11, weight: 700, color: '#a76f47', maxW: VIEW_W - 52 });
   }
 
   pointerDown(p: Point): void {

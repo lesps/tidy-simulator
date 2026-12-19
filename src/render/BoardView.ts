@@ -11,9 +11,21 @@ const CLOSE_LEAVE = 0.3;
 /** Drawers and the chest are drawn a little larger than their art. */
 const CONTAINER_SCALE = 1.15;
 /** The level's opening: how long one item takes to drop in, and how long the whole pile takes. */
-const INTRO_DROP = 0.22;
-const INTRO_SPREAD = 0.45;
+const INTRO_DROP = 0.32;
+const INTRO_SPREAD = 0.55;
 const PUFF_LIFE = 0.35;
+
+/** How high above its resting place an item is while it drops in: a fall, then one small bounce. */
+function dropOffset(t: number): number {
+  if (t >= 1) return 0;
+  const fall = 0.7;
+  if (t < fall) {
+    const k = 1 - t / fall;
+    return k * k * 60;
+  }
+  const b = (t - fall) / (1 - fall);
+  return Math.sin(b * Math.PI) * 5;
+}
 
 /** What a press landed on. */
 export type BoardTarget =
@@ -228,7 +240,13 @@ export class BoardView {
       if (it.hidden || this.hidden.has(`p${it.id}`)) continue;
       const c = this.itemPoint(it);
       const scale = this.itemScale(it);
-      if (this.assets.get(it.kind).hitsLocal((p.x - c.x) / scale, (p.y - c.y) / scale)) return { type: 'item', id: it.id, kind: it.kind };
+      // Undo the item's lean (and its mirror) to test the tap against the art.
+      const t = -(it.tilt ?? 0);
+      const dx = p.x - c.x;
+      const dy = p.y - c.y;
+      const lx = (dx * Math.cos(t) - dy * Math.sin(t)) * (it.flip ? -1 : 1);
+      const ly = dx * Math.sin(t) + dy * Math.cos(t);
+      if (this.assets.get(it.kind).hitsLocal(lx / scale, ly / scale)) return { type: 'item', id: it.id, kind: it.kind };
     }
     // Forgiving second pass for fingers that land just off an item's pixels.
     for (let i = items.length - 1; i >= 0; i--) {
@@ -333,25 +351,24 @@ export class BoardView {
       const pressed = this.pressedId === it.id;
       const scale = this.itemScale(it) * (pressed ? 1.08 : 1);
       const r = this.layout.radiusPx(it.r);
-      // Items drop into the pile one after another when a level starts.
-      const c = { x: base.x, y: base.y - (1 - intro) * (1 - intro) * 40 - (pressed ? 3 : 0) };
+      // Items drop into the pile one after another, bottom first, and bounce a little as they land.
+      const c = { x: base.x, y: base.y - dropOffset(intro) - (pressed ? 3 : 0) };
       if (intro <= 0) return;
-      ctx.globalAlpha = intro < 1 ? Math.min(1, intro * 2) : 1;
+      ctx.globalAlpha = intro < 1 ? Math.min(1, intro * 3) : 1;
       this.drawShadow(ctx, x, base.y, r);
       const free = pile.isFree(it.id);
-      if (it.flip) {
-        ctx.save();
-        ctx.translate(2 * x, 0);
-        ctx.scale(-1, 1);
-      }
+      ctx.save();
+      ctx.translate(x, c.y);
+      if (it.tilt) ctx.rotate(it.tilt * (intro < 1 ? intro : 1));
+      if (it.flip) ctx.scale(-1, 1);
       if (peeking) {
         // See-through top layer: what covers something fades, and what's under it shows plainly.
         ctx.globalAlpha = free && pile.covering(it.id) ? 0.28 : 1;
-        sprite.draw(ctx, x, c.y, scale);
+        sprite.draw(ctx, 0, 0, scale);
         ctx.globalAlpha = 1;
-      } else if (free) sprite.draw(ctx, x, c.y, scale);
-      else sprite.drawShaded(ctx, x, c.y, scale);
-      if (it.flip) ctx.restore();
+      } else if (free) sprite.draw(ctx, 0, 0, scale);
+      else sprite.drawShaded(ctx, 0, 0, scale);
+      ctx.restore();
       if (it.dusty) {
         const dust = this.assets.get(sprite.w >= 48 ? 'ui_dust_l' : sprite.w >= 32 ? 'ui_dust_m' : 'ui_dust_s');
         dust.draw(ctx, x, c.y, (r * 2.1) / dust.w);

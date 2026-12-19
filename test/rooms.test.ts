@@ -8,7 +8,7 @@ import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { LevelGenerator } from '../src/gen/LevelGenerator';
 import { Rng } from '../src/gen/Rng';
 import { applyRule, replay } from '../src/gen/RoomRules';
-import { AREA_FURNITURE, PIECES, STYLES, pileRegions, sceneFurniture } from '../src/data/furniture';
+import { AREA_FURNITURE, PIECES, STYLES, pileSurfaces, sceneFurniture } from '../src/data/furniture';
 import { PILE_HEIGHT } from '../src/gen/LevelGenerator';
 import { ItemData } from '../src/core/Item';
 
@@ -168,27 +168,42 @@ describe('furniture', () => {
         const f = AREA_FURNITURE[area.id];
         expect(f, area.id).toBeDefined();
         expect(f!.map((x) => PIECES[x.piece]!.shape)[0]).toBe('rug');
-        for (const r of pileRegions(area.id)) {
-          expect(r.x0, area.id).toBeGreaterThanOrEqual(0);
-          expect(r.x1, area.id).toBeLessThanOrEqual(1);
-          expect(r.y0, area.id).toBeGreaterThanOrEqual(0);
-          expect(r.y1, area.id).toBeLessThanOrEqual(PILE_HEIGHT);
+        const surfaces = pileSurfaces(area.id);
+        expect(surfaces.length, area.id).toBeGreaterThanOrEqual(4);
+        for (const s of surfaces) {
+          expect(s.x0, area.id).toBeGreaterThanOrEqual(0);
+          expect(s.x1, area.id).toBeLessThanOrEqual(1);
+          expect(s.y0, area.id).toBeGreaterThan(0);
+          expect(s.y1, area.id).toBeLessThanOrEqual(PILE_HEIGHT);
+          if (s.spill !== undefined) expect(surfaces[s.spill]!.y0).toBeGreaterThan(s.y1);
         }
       }
   });
 
-  it('puts every item on a furniture surface, keeps the perfect run, and the room ends empty', () => {
+  it('clutter rests on the furniture, the floor and each other, and the room still ends empty', () => {
     const curve = new DifficultyCurve();
+    const h = (r: number) => r * 0.75;
+    let leaning = 0;
     for (const room of RUN_ROOMS) {
       const area = room.areas[1]!;
-      const regions = pileRegions(area.id);
-      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 10, regions }).generate(`furniture:${room.id}`, curve.profileAt(0.5));
+      const surfaces = pileSurfaces(area.id);
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 10, surfaces }).generate(`furniture:${room.id}`, curve.profileAt(0.5));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString('r'));
       const spec = { ...ruled.spec, furniture: sceneFurniture(area.id, 'b') };
-      for (const it of spec.items) {
-        const on = regions.some((r) => it.x >= r.x0 - 1e-9 && it.x <= r.x1 + 1e-9 && it.y >= r.y0 - 1e-9 && it.y <= r.y1 + 1e-9);
-        expect(on, `${area.id} item ${it.id} at ${it.x.toFixed(3)},${it.y.toFixed(3)}`).toBe(true);
+      const items = spec.items;
+      for (const it of items) {
+        const bottom = it.y + h(it.r);
+        const onGround = surfaces.some((s) => it.x >= s.x0 - 0.05 && it.x <= s.x1 + 0.05 && bottom >= s.y0 - 1e-6 && bottom <= s.y1 + 1e-6);
+        const onItem = items.some((o) => o.z < it.z && Math.abs(o.x - it.x) <= (o.r + it.r) * 0.62 + 1e-9 && bottom >= o.y - h(o.r) - 1e-6 && bottom <= o.y + h(o.r) + 1e-6);
+        expect(onGround || onItem, `${area.id} item ${it.id} floats`).toBe(true);
+        if (Math.abs(it.tilt ?? 0) > 0.1) leaning++;
       }
+      // Nothing is drawn over something it neither lies on nor stands in front of (a few pixels of lean allowed).
+      for (const a of items)
+        for (const b of items) {
+          if (a.z <= b.z || (a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= ((a.r + b.r) * 0.8) ** 2) continue;
+          expect(a.y + h(a.r), `${area.id}: ${a.id} over ${b.id}`).toBeGreaterThanOrEqual(b.y - h(b.r) - 0.03);
+        }
       const done = replay(spec, ruled.witness);
       expect(done, room.id).not.toBeNull();
       // Every item ends in a basket: nothing is left lying in the room.
@@ -196,14 +211,16 @@ describe('furniture', () => {
       const lv = Level.fromSpec(spec);
       expect(lv.furniture.map((f) => f.sprite)).toEqual(AREA_FURNITURE[area.id]!.map((f) => `furn_${f.piece}_b`));
       expect(Level.fromState(JSON.parse(JSON.stringify(lv.toState()))).furniture).toEqual(lv.furniture);
+      expect(Level.fromState(JSON.parse(JSON.stringify(lv.toState()))).pile.items().map((i) => i.tilt)).toEqual(lv.pile.items().map((i) => i.tilt));
       expect(lv.clone().furniture).toEqual(lv.furniture);
     }
+    expect(leaning).toBeGreaterThan(20);
   });
 
   it('a manifest entry can move a piece\'s surfaces', () => {
     const area = 'kitchen:pantry';
-    const plain = pileRegions(area);
-    const moved = pileRegions(area, (sprite) => (sprite.startsWith('furn_pantry_shelf') ? [[0.2, 0.3, 0.8, 0.4]] : undefined));
+    const plain = pileSurfaces(area);
+    const moved = pileSurfaces(area, (sprite) => (sprite.startsWith('furn_pantry_shelf') ? [[0.2, 0.3, 0.8, 0.4]] : undefined));
     expect(moved.length).toBe(plain.length - 2);
     expect(STYLES.map((x) => x.id)).toEqual(['a', 'b', 'c']);
   });

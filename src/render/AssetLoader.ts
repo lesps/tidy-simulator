@@ -10,6 +10,8 @@ export interface SpriteInfo {
   h: number;
   anchor: [number, number];
   footprintRadius?: number;
+  /** The visible pixels: [left, top, right, bottom]. */
+  bbox?: [number, number, number, number];
   name?: string;
   /** House picture frame: where each room's picture goes, and its size. */
   slots?: Record<string, [number, number]>;
