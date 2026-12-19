@@ -14,7 +14,7 @@ import { Resume, ResumePoint } from '../meta/Resume';
 import { Area, Room } from '../meta/Room';
 import { readJson, Store } from '../meta/Store';
 import { AssetLoader } from '../render/AssetLoader';
-import { Point, VIEW_H, VIEW_W } from '../render/Layout';
+import { fitView, Insets, Point, VIEW_H, VIEW_W } from '../render/Layout';
 import { Motion } from '../render/Motion';
 import { Sfx } from '../render/Sfx';
 import { Run } from '../run/Run';
@@ -275,12 +275,31 @@ export class App {
     const dpr = devicePixelRatio || 1;
     const w = innerWidth;
     const h = innerHeight;
-    this.scale = Math.min(w / VIEW_W, h / VIEW_H);
-    this.offset = { x: (w - VIEW_W * this.scale) / 2, y: (h - VIEW_H * this.scale) / 2 };
+    const v = fitView(w, h, this.safeArea());
+    this.scale = v.scale;
+    this.offset = { x: v.x, y: v.y };
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
     this.canvas.width = Math.round(w * dpr);
     this.canvas.height = Math.round(h * dpr);
+  }
+
+  private insetProbe: HTMLElement | null = null;
+
+  /** The phone's safe-area insets (notch, status bar, home bar), read from CSS env(). */
+  private safeArea(): Insets {
+    const none = { top: 0, right: 0, bottom: 0, left: 0 };
+    if (typeof getComputedStyle !== 'function') return none;
+    if (!this.insetProbe) {
+      const d = document.createElement('div');
+      d.style.cssText =
+        'position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      document.body.append(d);
+      this.insetProbe = d;
+    }
+    const cs = getComputedStyle(this.insetProbe);
+    const px = (v: string) => parseFloat(v) || 0;
+    return { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
   }
 
   private toView(e: PointerEvent): Point {

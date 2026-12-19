@@ -9,6 +9,24 @@ export interface Point {
 export const VIEW_W = 360;
 export const VIEW_H = 640;
 
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/**
+ * Where the 360x640 game sits on a screen of w x h CSS pixels: as large as fits inside the safe
+ * area (clear of the notch, the status bar and the home bar), centred in it.
+ */
+export function fitView(w: number, h: number, inset: Insets = { top: 0, right: 0, bottom: 0, left: 0 }): { scale: number; x: number; y: number } {
+  const aw = Math.max(1, w - inset.left - inset.right);
+  const ah = Math.max(1, h - inset.top - inset.bottom);
+  const scale = Math.min(aw / VIEW_W, ah / VIEW_H);
+  return { scale, x: inset.left + (aw - VIEW_W * scale) / 2, y: inset.top + (ah - VIEW_H * scale) / 2 };
+}
+
 /** Where everything sits on the board, in logical pixels. */
 export class BoardLayout {
   readonly pileX = 30;

@@ -25,4 +25,6 @@ Ad-free tidying game (TypeScript, Vite, Canvas 2D, PWA). See README.md for how i
 - Scenery clutter (`Level.decor`) is drawn only: the rules, the generator's witness and the grader never see it.
 - Animations are decoration only: they never block input or the rules, stay under about half a second, and check `Motion.reduced` (`src/render/Motion.ts`).
 - `test/ui.test.ts` drives the screens with a canvas that draws nothing; keep it passing when screens change.
+- `test/layout.test.ts` draws every screen into a canvas that records where text lands and fails when words run off the side or sit on other words (widths measured a little wider than SF Pro Rounded). Give a line that could run long `maxW` in its `Text.draw` style (it shrinks to fit, down to 70%), or wrap it with `Text.wrap`/`Text.para`.
+- The game is a fixed 360x640 view, scaled to fit inside the phone's safe area (`fitView` in `src/render/Layout.ts`, insets read from CSS `env(safe-area-inset-*)`).
 - Deploys go out from `main` through `.github/workflows/deploy.yml`; the Vite base path is `/tidy-simulator/`.

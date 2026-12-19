@@ -33,7 +33,7 @@ class IconButton extends Button {
   override draw(ctx: CanvasRenderingContext2D): void {
     super.draw(ctx);
     Icons.draw(ctx, this.app.assets, this.icon, this.x + this.w / 2, this.y + 19, 22);
-    Text.draw(ctx, this.text, this.x + this.w / 2, this.y + 41, { size: 11 });
+    Text.draw(ctx, this.text, this.x + this.w / 2, this.y + 41, { size: 11, maxW: this.w - 8 });
     if (this.badge > 0) {
       ctx.fillStyle = '#c4471f';
       ctx.beginPath();
@@ -87,7 +87,7 @@ export class HomeScreen implements Screen {
       r.runs > 0
         ? `Runs: ${r.runsWon} of ${r.runs} finished · best heat ${Math.max(0, r.bestHeat)}`
         : 'Each run goes through the house, with a shop between stops.';
-    Text.draw(ctx, line, VIEW_W / 2, 606, { size: 11, weight: 700, color: '#a76f47' });
+    Text.draw(ctx, line, VIEW_W / 2, 606, { size: 11, weight: 700, color: '#a76f47', maxW: VIEW_W - 52 });
   }
 
   pointerDown(p: Point): void {

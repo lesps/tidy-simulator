@@ -631,7 +631,12 @@ export class GameScreen implements Screen {
     ctx.translate(shake, 0);
     this.board.draw(ctx);
     ctx.restore();
-    this.fx.draw(ctx, (t, x, y, size, color) => Text.draw(ctx, t, x, y, { size, color, outline: '#2a1d2c' }));
+    this.fx.draw(ctx, (t, x, y, size, color) => {
+      // Floating words stay on screen, shrunk a little if a long name needs it.
+      const maxW = VIEW_W - 24;
+      const half = Math.min(maxW, Text.width(ctx, t, size)) / 2;
+      Text.draw(ctx, t, Math.min(VIEW_W - 12 - half, Math.max(12 + half, x)), y, { size, color, outline: '#2a1d2c', maxW });
+    });
     this.drawHud(ctx);
     this.hud.draw(ctx);
     if (this.now < this.board.peekUntil) Text.draw(ctx, 'Peeking…', VIEW_W / 2, 584, { size: 12, color: '#fffdf7', outline: '#2a1d2c' });
@@ -641,7 +646,7 @@ export class GameScreen implements Screen {
   }
 
   private drawHud(ctx: CanvasRenderingContext2D): void {
-    Text.draw(ctx, this.mode.title, 64, 24, { size: 16, color: '#fffdf7', outline: '#2a1d2c', align: 'left' });
+    Text.draw(ctx, this.mode.title, 64, 24, { size: 16, color: '#fffdf7', outline: '#2a1d2c', align: 'left', maxW: VIEW_W - 64 - 100 });
     const streak = this.scorer.currentStreak;
     if (streak >= 2 && !this.doneAt) Text.draw(ctx, `${streak} in a row`, 64, 46, { size: 11, color: '#ffe08a', outline: '#2a1d2c', align: 'left' });
     const star = this.app.assets.get('ui_star');
@@ -652,8 +657,10 @@ export class GameScreen implements Screen {
     }
     ctx.globalAlpha = 1;
     const left = this.level.queue.open().length;
-    Text.draw(ctx, left === 1 ? '1 basket to go' : `${left} baskets to go`, VIEW_W - 46, 46, {
+    Text.draw(ctx, left === 1 ? '1 basket to go' : `${left} baskets to go`, VIEW_W - 8, 46, {
       size: 11,
+      align: 'right',
+      maxW: 100,
       color: '#fffdf7',
       outline: '#2a1d2c',
     });
@@ -684,7 +691,7 @@ export class GameScreen implements Screen {
     ctx.beginPath();
     ctx.roundRect(16, y - 15, VIEW_W - 32, 30, 10);
     ctx.fill();
-    Text.draw(ctx, text, VIEW_W / 2, y, { size: 13, color: '#fffdf7', weight: 700 });
+    Text.draw(ctx, text, VIEW_W / 2, y, { size: 13, color: '#fffdf7', weight: 700, maxW: VIEW_W - 52 });
     ctx.globalAlpha = 1;
   }
 

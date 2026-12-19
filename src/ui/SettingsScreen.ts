@@ -138,7 +138,7 @@ export class SettingsScreen extends MenuScreen {
     // About.
     y = this.y.about;
     const kept = this.kept === true ? 'The browser has agreed to keep your saves.' : 'Installing the app and keeping a backup protects your saves.';
-    Text.draw(ctx, kept, VIEW_W / 2, y + 10, { size: 11, weight: 700, color: '#76462e' });
+    Text.draw(ctx, kept, VIEW_W / 2, y + 10, { size: 11, weight: 700, color: '#76462e', maxW: VIEW_W - 32 });
     Text.draw(ctx, `Tidy Simulator ${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : ''} · no ads, ever`, VIEW_W / 2, y + 32, { size: 11, weight: 700, color: '#76462e' });
   }
 }

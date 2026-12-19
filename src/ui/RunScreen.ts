@@ -141,7 +141,7 @@ export class RunScreen extends MenuScreen {
       card(ctx, X, 146, W, 82, '#fffaec');
       if (room) Icons.draw(ctx, a, iconFor('emblem', room.id), X + W - 34, 187, 40);
       Text.draw(ctx, r.isFinal ? 'Final stop' : `Stop ${s.stop + 1} of ${n}`, X + 16, 168, { size: 13, color: '#76462e', align: 'left' });
-      Text.draw(ctx, `${room?.name ?? ''} · ${area?.name ?? ''}`, X + 16, 194, { size: 19, align: 'left' });
+      Text.draw(ctx, `${room?.name ?? ''} · ${area?.name ?? ''}`, X + 16, 194, { size: 19, align: 'left', maxW: W - 76 });
       const note = r.isFinal ? (r.config.finalPayout > 1 ? `A step harder, and it pays ×${r.config.finalPayout}.` : 'A step harder than the rest.') : 'Each stop is a little harder than the last.';
       Text.draw(ctx, note, X + 16, 216, { size: 12, weight: 600, align: 'left', color: '#4a3a46' });
     }

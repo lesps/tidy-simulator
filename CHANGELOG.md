@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1 (2026-12-19)
+
+- Every screen checked at iPhone SE, iPhone and Pro Max sizes; fixed the overlaps found.
+- House plan rows wrap their descriptions clear of the Get button, and a locked row's "Needs …" note moves to its own line instead of sitting on the name.
+- The "baskets to go" count sits fully on screen, and long stop titles, button labels, tips, the home and settings footers and recipe-box notes shrink a little to fit instead of running off the edge.
+- The game now fits inside the phone's safe area (clear of the notch, status bar and home bar) whatever the screen.
+- A new layout test fails when text on any screen overlaps or runs off the side.
+
 ## 0.9.0 (2026-12-19)
 
 - A new look: every item, backdrop and piece of UI is redrawn as bright, softly shaded cartoon art with smooth edges, drawn from its HD copy.

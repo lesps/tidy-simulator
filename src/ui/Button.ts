@@ -54,7 +54,7 @@ export class Button {
     ctx.strokeStyle = '#2a1d2c';
     ctx.lineWidth = 2;
     ctx.stroke();
-    Text.draw(ctx, this.label, this.x + this.w / 2, this.y + dy + this.h / 2, { size: this.style.size, color: this.style.text });
+    Text.draw(ctx, this.label, this.x + this.w / 2, this.y + dy + this.h / 2, { size: this.style.size, color: this.style.text, maxW: this.w - 12 });
     ctx.globalAlpha = 1;
   }
 }

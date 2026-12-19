@@ -10,11 +10,14 @@ import { Text } from './Text';
 const X = 16;
 const W = VIEW_W - 32;
 const ROW = 64;
+const LINE = 15;
+const GET_W = 66;
+const INTRO = 'Earn them with 3 stars at a run stop. Each stop gives more at higher heat, and finishing a run gives one.';
 const BRANCHES: PlanNode['branch'][] = ['Rooms', 'Trinkets', 'Tools', 'Perks'];
 
 /** Spends keepsakes on new rooms, trinkets, slots, shop tools and perks. */
 export class HousePlanScreen extends MenuScreen {
-  private items: ({ y: number; node: PlanNode; check: BuyCheck } | { y: number; label: string })[] = [];
+  private items: ({ y: number; h: number; node: PlanNode; check: BuyCheck; lines: string[]; noteBelow: boolean } | { y: number; label: string })[] = [];
 
   constructor(app: App) {
     super(app, 'House plan');
@@ -36,20 +39,44 @@ export class HousePlanScreen extends MenuScreen {
     }
   }
 
+  /** Where a row's text starts: after its icon, if it has one. */
+  private textX(n: PlanNode): number {
+    return this.iconOf(n) ? X + 50 : X + 14;
+  }
+
+  private iconOf(n: PlanNode): string | null {
+    const u = n.unlock;
+    return u.type === 'room' ? iconFor('emblem', u.id) : u.type === 'trinket' ? iconFor('trinket', u.id) : u.type === 'tool' ? iconFor('tool', u.id) : u.type === 'slot' ? 'ui_trinket_slot' : null;
+  }
+
   protected layout(): void {
     const m = this.app.meta;
+    const mc = Text.measurer();
     const buttons: Button[] = [];
     const items: typeof this.items = [];
-    const buttons0 = [new Button(X + 14, 92, W - 28, 36, 'See your house', () => this.app.openHouse(), QUIET)];
-    let y = 144;
+    this.intro = Text.wrap(mc, INTRO, W - 28, 11, 700);
+    const introBottom = 52 + this.intro.length * 15;
+    const buttons0 = [new Button(X + 14, introBottom + 6, W - 28, 36, 'See your house', () => this.app.openHouse(), QUIET)];
+    let y = introBottom + 66;
+    this.introH = y - 16;
     for (const branch of BRANCHES) {
       items.push({ y, label: branch });
       y += 24;
       for (const node of m.plan.filter((n) => n.branch === branch)) {
         const check = m.check(node);
-        items.push({ y, node, check });
-        if (check === 'ok' || check === 'points') {
-          const b = new Button(W - 58, y + 16, 66, 32, 'Get', () => {
+        const buy = check === 'ok' || check === 'points';
+        const tx = this.textX(node);
+        const right = buy ? X + W - GET_W - 18 : X + W - 12;
+        const lines = Text.wrap(mc, node.blurb, right - tx, 12, 600);
+        // A note sits beside the name when there's room, or on a line of its own below.
+        const note = this.note(node, check);
+        const nameEnd = tx + Text.width(mc, node.name, 15) + (check === 'bought' ? 0 : 40);
+        const noteW = note ? Text.width(mc, note, 11, 700) + (this.dim(check) ? 18 : 0) : 0;
+        const noteBelow = !!note && nameEnd + 10 + noteW > X + W - 12;
+        const h = Math.max(ROW, 40 + (lines.length + (noteBelow ? 1 : 0)) * LINE + 8);
+        items.push({ y, h, node, check, lines, noteBelow });
+        if (buy) {
+          const b = new Button(X + W - GET_W - 8, y + h / 2 - 16, GET_W, 32, 'Get', () => {
             if (m.buy(node.id)) {
               this.app.sfx.find();
               this.refresh();
@@ -58,7 +85,7 @@ export class HousePlanScreen extends MenuScreen {
           b.enabled = check === 'ok';
           buttons.push(b);
         }
-        y += ROW + 8;
+        y += h + 8;
       }
       y += 8;
     }
@@ -67,39 +94,51 @@ export class HousePlanScreen extends MenuScreen {
     this.contentH = y;
   }
 
+  private intro: string[] = [];
+  private introH = 128;
+
+  private dim(c: BuyCheck): boolean {
+    return c === 'soon' || c === 'locked' || c === 'feat';
+  }
+
   protected drawContent(ctx: CanvasRenderingContext2D): void {
     const a = this.app.assets;
     const m = this.app.meta;
-    card(ctx, X, 8, W, 128, '#fff3d6');
+    card(ctx, X, 8, W, this.introH, '#fff3d6');
     Icons.draw(ctx, a, 'ui_keepsake', X + 26, 32, 28);
-    Text.draw(ctx, `${m.points} keepsake${m.points === 1 ? '' : 's'} to spend`, X + 48, 32, { size: 17, align: 'left' });
-    Text.draw(ctx, 'Earn them with 3 stars at a run stop. Each stop', X + 14, 56, { size: 11, weight: 700, color: '#76462e', align: 'left' });
-    Text.draw(ctx, 'gives more at higher heat, and finishing a run gives one.', X + 14, 71, { size: 11, weight: 700, color: '#76462e', align: 'left' });
+    Text.draw(ctx, `${m.points} keepsake${m.points === 1 ? '' : 's'} to spend`, X + 48, 32, { size: 17, align: 'left', maxW: W - 60 });
+    this.intro.forEach((line, i) => Text.draw(ctx, line, X + 14, 56 + i * 15, { size: 11, weight: 700, color: '#76462e', align: 'left' }));
     for (const it of this.items) {
       if ('label' in it) {
         Text.draw(ctx, it.label, X + 4, it.y + 10, { size: 14, color: '#76462e', align: 'left' });
         continue;
       }
-      const { node, check, y } = it;
+      const { node, check, y, h, lines, noteBelow } = it;
       const done = check === 'bought';
-      const dim = check === 'soon' || check === 'locked' || check === 'feat';
+      const dim = this.dim(check);
       ctx.globalAlpha = dim ? 0.6 : 1;
-      card(ctx, X, y, W, ROW, done ? '#e5f3dc' : '#fffaec');
-      const u = node.unlock;
-      const icon = u.type === 'room' ? iconFor('emblem', u.id) : u.type === 'trinket' ? iconFor('trinket', u.id) : u.type === 'tool' ? iconFor('tool', u.id) : u.type === 'slot' ? 'ui_trinket_slot' : null;
-      const tx = icon ? X + 50 : X + 14;
-      if (icon) Icons.draw(ctx, a, icon, X + 27, y + ROW / 2, 30);
+      card(ctx, X, y, W, h, done ? '#e5f3dc' : '#fffaec');
+      const icon = this.iconOf(node);
+      const tx = this.textX(node);
+      if (icon) Icons.draw(ctx, a, icon, X + 27, y + h / 2, 30);
       Text.draw(ctx, node.name, tx, y + 20, { size: 15, align: 'left' });
       if (!done) {
         const tw = Text.width(ctx, node.name, 15);
         Icons.draw(ctx, a, 'ui_keepsake', tx + 14 + tw, y + 20, 14);
         Text.draw(ctx, String(node.cost), tx + 24 + tw, y + 20, { size: 13, align: 'left', color: '#8b4fb8' });
       }
-      Text.draw(ctx, node.blurb, tx, y + 42, { size: 12, weight: 600, align: 'left', color: '#4a3a46' });
+      lines.forEach((line, i) => Text.draw(ctx, line, tx, y + 40 + i * LINE, { size: 12, weight: 600, align: 'left', color: '#4a3a46' }));
       const note = this.note(node, check);
       if (note) {
-        if (dim) Icons.draw(ctx, a, 'ui_lock', X + W - 22 - Text.width(ctx, note, 11, 700), y + 20, 14);
-        Text.draw(ctx, note, X + W - 12, y + 20, { size: 11, weight: 700, color: done ? '#3c8545' : '#76462e', align: 'right' });
+        const color = done ? '#3c8545' : '#76462e';
+        if (noteBelow) {
+          const ny = y + 40 + lines.length * LINE;
+          if (dim) Icons.draw(ctx, a, 'ui_lock', tx + 7, ny, 14);
+          Text.draw(ctx, note, tx + (dim ? 18 : 0), ny, { size: 11, weight: 700, color, align: 'left', maxW: X + W - 12 - tx - 18 });
+        } else {
+          if (dim) Icons.draw(ctx, a, 'ui_lock', X + W - 22 - Text.width(ctx, note, 11, 700), y + 20, 14);
+          Text.draw(ctx, note, X + W - 12, y + 20, { size: 11, weight: 700, color, align: 'right' });
+        }
       }
       ctx.globalAlpha = 1;
     }

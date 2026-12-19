@@ -4,13 +4,22 @@ export interface TextStyle {
   outline?: string;
   align?: CanvasTextAlign;
   weight?: number;
+  /** Widest the text may be; a longer line is drawn a little smaller so it fits. */
+  maxW?: number;
 }
+
+/** The smallest a line is shrunk to, as a share of its size, before it is left to overflow. */
+const MIN_SHRINK = 0.7;
+
+let measurer: CanvasRenderingContext2D | null = null;
 
 const FONT = 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif';
 
 export const Text = {
   draw(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, style: TextStyle = {}): void {
-    ctx.font = `${style.weight ?? 800} ${style.size ?? 16}px ${FONT}`;
+    const weight = style.weight ?? 800;
+    const size = style.maxW ? Text.fitSize(ctx, text, style.size ?? 16, style.maxW, weight) : style.size ?? 16;
+    ctx.font = `${weight} ${size}px ${FONT}`;
     ctx.textAlign = style.align ?? 'center';
     ctx.textBaseline = 'middle';
     if (style.outline) {
@@ -21,6 +30,13 @@ export const Text = {
     }
     ctx.fillStyle = style.color ?? '#2a1d2c';
     ctx.fillText(text, x, y);
+  },
+
+  /** The largest size, at most `size`, at which the text is no wider than maxW (never below MIN_SHRINK of size). */
+  fitSize(ctx: CanvasRenderingContext2D, text: string, size: number, maxW: number, weight = 800): number {
+    const w = Text.width(ctx, text, size, weight);
+    if (w <= maxW) return size;
+    return Math.max(size * MIN_SHRINK, Math.floor(((size * maxW) / w) * 10) / 10);
   },
 
   /** Breaks text into lines no wider than maxW. */
@@ -47,6 +63,12 @@ export const Text = {
       y += lh;
     }
     return y;
+  },
+
+  /** A context for measuring text before anything is drawn, as when a list lays out its rows. */
+  measurer(): CanvasRenderingContext2D {
+    measurer ??= document.createElement('canvas').getContext('2d')!;
+    return measurer;
   },
 
   width(ctx: CanvasRenderingContext2D, text: string, size: number, weight = 800): number {
