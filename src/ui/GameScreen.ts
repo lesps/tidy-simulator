@@ -102,6 +102,11 @@ export class GameScreen implements Screen {
     this.now = now;
     if (!this.lastAction) this.lastAction = now;
     this.board.update(now);
+    const tips = this.mode.tips ?? [];
+    if (this.tipsShown === 0 && tips[0] && !this.autoplay) {
+      this.tipsShown = 1;
+      if (this.scorer.result().kinds.length === 0) this.toast = { text: tips[0], until: now + 5 };
+    }
     if (this.press && !this.press.shown && now - this.press.t > LONG_PRESS) this.showName(this.press);
     this.fx.update(now);
     if (this.mode.idleHints && this.board.hintId === null && !this.doneAt && now - this.lastAction > IDLE_HINT) this.showHint(false);
@@ -367,9 +372,15 @@ export class GameScreen implements Screen {
         case 'toBasket':
           b.fly(kind, from, size, () => b.slotPoint(ev.basketId, ev.slot), L.slotIconSize, 0, `b${ev.basketId}:${ev.slot}`, land());
           break;
-        case 'toTray':
+        case 'toTray': {
           b.fly(kind, from, size, () => b.trayPoint(ev.itemId), L.trayItemSize, 0, `t${ev.itemId}`, () => sfx.park());
+          const tip = this.mode.tips?.[1];
+          if (tip && this.tipsShown === 1) {
+            this.tipsShown = 2;
+            this.toast = { text: tip, until: this.now + 4.5 };
+          }
           break;
+        }
         case 'basketClosed': {
           const at = b.slotPoint(ev.basketId, 1);
           b.closeBasket(ev.basketId, delay + 0.3);
@@ -450,6 +461,8 @@ export class GameScreen implements Screen {
 
   private readonly timers: { at: number; run: () => void }[] = [];
   private dustSeen = false;
+  /** How many of the mode's first-run tips have shown. */
+  private tipsShown = 0;
   private nextFindAt = 0;
 
   private later(delay: number, run: () => void): void {

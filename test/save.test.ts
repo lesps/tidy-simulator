@@ -7,15 +7,20 @@ import { Basket } from '../src/core/Basket';
 import { Tray } from '../src/core/Tray';
 import { PlaySession } from '../src/meta/PlaySession';
 import { MemoryStore } from '../src/meta/Store';
-import { Progression } from '../src/meta/Progression';
 import { Meta } from '../src/meta/Meta';
+import { oldStars } from '../src/meta/Legacy';
 import { applyBackup, makeBackup, parseBackup, summarize } from '../src/meta/Backup';
 import { Resume } from '../src/meta/Resume';
-import { ROOMS } from '../src/data/rooms';
-import levels from '../src/data/levels.json';
-import { LevelSpec } from '../src/gen/LevelGenerator';
+import { CATALOG } from '../src/data/catalog';
+import { KITCHEN } from '../src/data/rooms';
+import { DifficultyCurve } from '../src/gen/DifficultyCurve';
+import { LevelGenerator } from '../src/gen/LevelGenerator';
 
-const kitchen = (levels as unknown as Record<string, LevelSpec[]>).kitchen!;
+const gen = new LevelGenerator(CATALOG, KITCHEN.pool, { playouts: 10 });
+const kitchen = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((t, i) => gen.generate(`save:${i}`, new DifficultyCurve().profileAt(t)).spec);
+
+/** An old save with stars from the fixed Kitchen levels earlier versions had. */
+const oldProgress = (stars: number[]) => JSON.stringify({ version: 1, stars: { kitchen: stars }, endless: { kitchen: 4 } });
 
 /** A level where every move parks, so spills come quickly. */
 function spiller() {
@@ -94,20 +99,23 @@ describe('Second chance', () => {
 });
 
 describe('progress saves', () => {
-  it('survives a broken save without throwing, and keeps the broken text aside', () => {
+  it('turns stars from the old fixed levels into keepsakes once, and only ever adds', () => {
     const store = new MemoryStore();
-    store.save('progress', '{not json');
-    const p = new Progression(ROOMS, store);
-    expect(p.starsFor('kitchen', 0)).toBe(0);
-    expect(store.load('progress:unreadable')).toBe('{not json');
+    store.save('progress', oldProgress([3, 3, 3, 3, 2, 1]));
+    expect(oldStars(JSON.parse(store.load('progress')!))).toBe(15);
+    const m = new Meta(store);
+    expect(m.absorbStars(15)).toBe(3);
+    expect(m.points).toBe(3);
+    expect(new Meta(store).absorbStars(15)).toBe(0);
+    expect(new Meta(store).points).toBe(3);
+    expect(new Meta(store).absorbStars(18)).toBe(0);
+    expect(new Meta(store).absorbStars(19)).toBe(1);
   });
 
-  it('reads saves from v0.2 unchanged', () => {
-    const store = new MemoryStore();
-    store.save('progress', JSON.stringify({ version: 1, stars: { kitchen: [3, 2, 1] }, endless: { kitchen: 4 } }));
-    const p = new Progression(ROOMS, store);
-    expect(p.starsFor('kitchen', 1)).toBe(2);
-    expect(p.endlessCounter('kitchen')).toBe(4);
+  it('reads old stars from broken or missing saves as none', () => {
+    expect(oldStars(null)).toBe(0);
+    expect(oldStars('{not json')).toBe(0);
+    expect(oldStars({ stars: { kitchen: [9, 'x', -1, 2] } })).toBe(5);
   });
 
   it('meta drops ids this version does not know and keeps the rest', () => {
@@ -123,7 +131,7 @@ describe('progress saves', () => {
 describe('backups', () => {
   function filled() {
     const store = new MemoryStore();
-    new Progression(ROOMS, store).record('kitchen', 0, 3);
+    store.save('progress', oldProgress([3]));
     const m = new Meta(store);
     m.find(['apple', 'teapot']);
     m.awardKeepsakes('kitchen:counter', 3, 0);
@@ -136,7 +144,7 @@ describe('backups', () => {
     const parsed = parseBackup(JSON.stringify(file));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(summarize(parsed.file)).toMatchObject({ stars: 3, found: 2, keepsakes: 1, runInProgress: false });
+    expect(summarize(parsed.file)).toMatchObject({ found: 2, keepsakes: 2, runInProgress: false });
   });
 
   it('rejects files that are not backups, or are from a newer version', () => {
@@ -148,11 +156,10 @@ describe('backups', () => {
   it('merging keeps the best of both and never loses anything', () => {
     const file = makeBackup(filled(), new Date());
     const store = new MemoryStore();
-    new Progression(ROOMS, store).record('kitchen', 1, 2);
+    store.save('progress', oldProgress([1]));
     new Meta(store).find(['banana']);
     applyBackup(store, file, 'merge');
-    const p = new Progression(ROOMS, store);
-    expect([p.starsFor('kitchen', 0), p.starsFor('kitchen', 1)]).toEqual([3, 2]);
+    expect(oldStars(JSON.parse(store.load('progress')!))).toBe(3);
     expect(new Meta(store).data.found.sort()).toEqual(['apple', 'banana', 'teapot']);
     expect(new Resume(store).load()).toEqual({ screen: 'plan' });
     applyBackup(store, file, 'merge');
@@ -162,9 +169,9 @@ describe('backups', () => {
   it('replacing makes this device exactly the file', () => {
     const file = makeBackup(filled(), new Date());
     const store = new MemoryStore();
-    new Progression(ROOMS, store).record('kitchen', 1, 2);
+    store.save('progress', oldProgress([3, 3, 3]));
     applyBackup(store, file, 'replace');
-    expect(new Progression(ROOMS, store).starsFor('kitchen', 1)).toBe(0);
+    expect(oldStars(JSON.parse(store.load('progress')!))).toBe(3);
     expect(store.load('run')).toBeNull();
   });
 });
@@ -174,6 +181,9 @@ describe('resume point', () => {
     const store = new MemoryStore();
     expect(new Resume(store).load()).toEqual({ screen: 'home' });
     store.save('resume', '{"screen":"level"}');
+    expect(new Resume(store).load()).toEqual({ screen: 'home' });
+    // A place left in the old fixed levels opens at home too.
+    store.save('resume', JSON.stringify({ screen: 'level', mode: 'campaign', room: 'kitchen', index: 2, session: { level: {}, undos: 1 } }));
     expect(new Resume(store).load()).toEqual({ screen: 'home' });
   });
 });

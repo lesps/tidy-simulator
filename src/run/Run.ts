@@ -48,10 +48,13 @@ export interface RunState {
   /** The level in progress, saved after every move. */
   level: SessionState | null;
   scorer: (StopTally & { streak: number }) | null;
+  /** A first run: easier stops, and the first one teaches the basics. */
+  gentle?: boolean;
 }
 
 export interface RunSetup {
   seed: string;
+  gentle?: boolean;
   trinkets: string[];
   perk: string | null;
   areas: readonly Area[];
@@ -91,6 +94,7 @@ export class Run {
       bestStreak: 0,
       level: null,
       scorer: null,
+      ...(s.gentle ? { gentle: true } : {}),
     });
   }
 
@@ -120,6 +124,7 @@ export class Run {
       bestStreak: s.bestStreak ?? 0,
       level: s.level ?? null,
       scorer: s.scorer ?? null,
+      ...(s.gentle === true ? { gentle: true } : {}),
     };
     if (state.status === 'playing' && !state.level) state.status = 'map';
     return new Run(state);
@@ -170,7 +175,9 @@ export class Run {
     const n = this.stopCount - 1;
     const ramp = n > 1 ? Math.min(stop, n - 1) / (n - 1) : 0;
     const final = stop >= n;
-    const t = Math.min(1, 0.05 + 0.5 * ramp + this.config.hardness + (final ? 0.12 : 0));
+    const raw = Math.min(1, 0.05 + 0.5 * ramp + this.config.hardness + (final ? 0.12 : 0));
+    // A first run stays easy all the way through: the same climb, at half the height.
+    const t = this.state.gentle ? Math.max(0, raw * 0.5) : raw;
     const p = curve.profileAt(t);
     // Runs keep levels short, so a stop fits in a few spare minutes.
     return foldProfile(this.mods, { ...p, baskets: Math.round(8 + 14 * t), kinds: Math.min(p.kinds, Math.round(8 + 14 * t)) });

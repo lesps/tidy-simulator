@@ -2,6 +2,8 @@
 
 A calm, ad-free tidying game. A room is covered in a pile of odds and ends; baskets at the top each ask for three things. Drag an item that nothing is resting on into the basket you choose, or onto the tray to set it aside. When the tray is full, the oldest item in it goes back on the pile and you lose a star. The third spill ends the level.
 
+The whole game is runs: short trips through the house, a few minutes a stop, that pick up exactly where they were left.
+
 Play it at https://lesps.github.io/tidy-simulator/. On a phone, use Share > Add to Home Screen and it works offline.
 
 ## How it plays
@@ -10,10 +12,11 @@ Play it at https://lesps.github.io/tidy-simulator/. On a phone, use Share > Add 
 - **Covered items:** items that something is resting on look darker. Tapping one shakes whatever is on top of it.
 - **Stacks:** later levels pile mixed items on top of each other, so you dig from the top down.
 - **Look-alikes:** muffins, cupcakes, donuts, cookies and mugs come in varieties. Press and hold any item, basket icon or tray item to see its name.
-- **Stars and losing:** 3 stars for no spills, 2 for one, 1 for two. A third spill ends the level, with Try again, or Undo if it's still unused.
-- **Tray:** 5 slots, dropping to 4 on the hardest levels (Kitchen 11 and 12, and their turns in Endless).
-- **Help:** one free undo per level, and a hint that lights up something a basket wants. The hint also turns on by itself after 20 seconds without a move.
-- **Rooms:** 12 levels per room. Level 10 is an easier breather. Finishing level 12 opens Endless, which makes a fresh level each time. 24 stars opens the next room once there is one.
+- **Stars and losing:** 3 stars for no spills, 2 for one, 1 for two. A third spill ends the stop.
+- **Tray:** 5 slots, dropping to 4 on harder stops.
+- **Help:** Undo, Magnifier (lights up something a basket wants) and Peek come from the shop.
+- **Home:** one big button starts a run or carries on the one in progress. Below it: Trinkets (choose what to wear on the next run), the house plan, the recipe box, settings, and a picture of the house that opens the full view.
+- **First run:** gentle: the stops climb at half the usual height, the first one shows two tips, and hints light up by themselves after a pause.
 
 ## Runs
 
@@ -54,7 +57,7 @@ npm test           # rules, generator and level tests
 npm run build      # type-check and build to dist/
 ```
 
-Add `?level=3` to the address to open a level directly, and `?level=3&demo` to watch the game play it by itself (handy for checking a build).
+Add `?demo` to the address to watch a throwaway Kitchen level play itself, or `?demo=study` (any room id) to see that room's twist. Nothing is saved in a demo.
 
 Every push to `main` runs the tests, builds, and deploys to GitHub Pages (`.github/workflows/deploy.yml`).
 
@@ -64,12 +67,11 @@ Every push to `main` runs the tests, builds, and deploys to GitHub Pages (`.gith
 | --- | --- |
 | `src/core` | The rules, with no drawing: `Item`, `ItemCatalog`, `LayeredPile`, `Basket`, `BasketQueue`, `Tray`, `Level` |
 | `src/gen` | Level generation: `Rng`, `DifficultyCurve`, `LevelGenerator`, `PlayerModel`, `Grader` |
-| `src/meta` | `Room` and its `Area`s, `Progression` (campaign stars), `Meta` (house plan, trinkets, recipe box, keepsakes, records), `PlaySession` (undo, hints, Second chance), `Resume` (where the game was left), `Backup`, `Store` |
+| `src/meta` | `Room` and its `Area`s, `Meta` (house plan, trinkets, recipe box, keepsakes, records), `PlaySession` (undo, hints, Second chance), `Resume` (where the game was left), `Backup`, `Legacy` (old Kitchen stars into keepsakes), `Store` |
 | `src/run` | `Run` (a run as plain, saved state), `Modifier` (how trinkets and perks fold into the run and the level profile), `Deck`, `Shop`, `Scorer` (combos and coin tallies) |
-| `src/levels` | `LevelSource`: baked campaign levels, or a fresh endless level |
 | `src/render` | `AssetLoader` (the only code that knows where art lives), `Layout`, `BoardView`, `Fx` (sparkles, floating text), `Sfx` (sounds made with Web Audio), `Icons` (UI icons, with drawn stand-ins for missing art) |
-| `src/ui` | `App` (canvas, scaling, input, screens, picking up where it was left), `GameScreen` with a `PlayMode` (campaign, endless or a run stop), `HomeScreen`, `RunSetupScreen`, `RunScreen`, `HousePlanScreen`, `CollectionScreen`, `SettingsScreen`, `MenuScreen` (scrolling list base) |
-| `src/data` | Item catalog, rooms, trinkets, perks, tools, the house plan, and `levels.json` (baked campaign levels) |
+| `src/ui` | `App` (canvas, scaling, input, screens, picking up where it was left), `GameScreen` with a `PlayMode` (a run stop, or a demo), `HomeScreen`, `RunSetupScreen`, `RunScreen`, `HousePlanScreen`, `CollectionScreen`, `SettingsScreen`, `MenuScreen` (scrolling list base) |
+| `src/data` | Item catalog, rooms, trinkets, perks, tools, and the house plan |
 
 ### Levels are solvable by construction
 
@@ -79,9 +81,8 @@ Every push to `main` runs the tests, builds, and deploys to GitHub Pages (`.gith
 
 - **A new item:** add it to `src/data/catalog.ts`, draw its sprite, and run `npm run art -- <art folder>`. An item with no sprite shows a lettered placeholder.
 - **Art:** `npm run art -- <art folder>` copies the sprites listed in that folder's `manifest.json` into `public/art`. The art is original pixel art made by code (Python + Pillow), kept outside this repo.
-- **Difficulty:** tune `src/gen/DifficultyCurve.ts`, then run `npm run bake` to regenerate the campaign. Bump `GENERATOR_VERSION` when the generator's output changes for the same seed.
+- **Difficulty:** `src/gen/DifficultyCurve.ts` maps 0 to 1 onto the generator's knobs, and `Run.profileFor` picks the point for each stop. Bump `GENERATOR_VERSION` when the generator's output changes for the same seed.
 - **A new room for runs:** add its items to the catalog and a `Room` with its areas (one background each) to `RUN_ROOMS` in `src/data/rooms.ts`. The house plan gives it a node, priced by its place in the list. It shows as coming soon until all of its art is in the manifest, and it needs `keepsake_<area>`, `before_<room>`, `after_<room>` and a slot on `ui_house_frame` (`test/rooms.test.ts` checks all of this).
-- **A new campaign room:** add it to `ROOMS` too, and rebake.
 - **A room twist:** a `RoomRule` in `src/gen/RoomRules.ts`. It rewrites a generated level around its perfect run (only where the run allows it), then replays the run; if the run no longer clears with 3 stars the level is kept as it was. The rules themselves live in `Level` (events `dusted`, `refused`, `opened`), and `BoardView` draws them.
 - **A trinket or perk:** one `Modifier` entry in `src/data/trinkets.ts` or `perks.ts` (a `config` and/or `profile` function and a heat), plus a node in `src/data/plan.ts` if it should be unlocked. Limits in `src/run/Modifier.ts` keep stacks sane.
 - **A shop tool:** an entry in `src/data/tools.ts`; a charge also needs its button in `GameScreen`, a passive its effect in `Run.withTools` or `Run.coinsFor`.

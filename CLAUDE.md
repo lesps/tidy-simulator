@@ -6,7 +6,7 @@ Ad-free tidying game (TypeScript, Vite, Canvas 2D, PWA). See README.md for how i
 
 - `npm test` runs all tests (Vitest + fast-check). `npm run test:deep` runs the property tests 10,000 times.
 - `npm run build` type-checks (`tsc --noEmit`) and builds to `dist/`.
-- `npm run bake` regenerates `src/data/levels.json`. Run it after any change to the generator or difficulty curve, and bump `GENERATOR_VERSION` in `src/gen/LevelGenerator.ts`.
+- Bump `GENERATOR_VERSION` in `src/gen/LevelGenerator.ts` whenever the generator's output changes for the same seed.
 - `npm run art -- <folder>` copies sprites named in that folder's `manifest.json` into `public/art`.
 
 ## Rules for changes
@@ -20,8 +20,8 @@ Ad-free tidying game (TypeScript, Vite, Canvas 2D, PWA). See README.md for how i
 - Write tests first for rule or generator changes. Keep README, CHANGELOG and this file accurate to the code.
 - Runs, trinkets and the house plan only widen choice. Trinkets fold into the difficulty profile before generation; bought tools change the spec after it (`Run.withTools`), so they can only help. Keep it that way.
 - Save on every change. `GameScreen` calls `mode.save` after every move, `App` flushes the current screen on `pagehide` and `visibilitychange`, and `Resume` records which screen to reopen. A new screen that holds state must save it too.
-- Saves are versioned and cleaned on load (`Meta.clean`, `Progression.clean`, `Run.fromState`, `Resume.load`). Never let a newer build wipe or throw on older data; `readJson` keeps unreadable data under `<key>:unreadable`. Backups (`src/meta/Backup.ts`) must cover every key in `SAVE_KEYS`.
-- Room twists never touch the generator: `applyRule` in `src/gen/RoomRules.ts` rewrites a finished level around its witness and must replay it to 3 stars, or give the level back unchanged. A witness step is an item id or a drawer id (`Level.step`). New item or level fields are optional, so older saves and Kitchen levels stay byte-identical.
+- Saves are versioned and cleaned on load (`Meta.clean`, `Run.fromState`, `Resume.load`). Never let a newer build wipe or throw on older data; `readJson` keeps unreadable data under `<key>:unreadable`. Backups (`src/meta/Backup.ts`) must cover every key in `SAVE_KEYS`. The old `progress` key (stars from the fixed Kitchen levels removed in 0.7.0) is still carried and read by `Legacy.oldStars`, which `Meta.absorbStars` turns into keepsakes on every start; it only ever adds.
+- Room twists never touch the generator: `applyRule` in `src/gen/RoomRules.ts` rewrites a finished level around its witness and must replay it to 3 stars, or give the level back unchanged. A witness step is an item id or a drawer id (`Level.step`). New item or level fields are optional, so older saves read the same.
 - Animations are decoration only: they never block input or the rules, stay under about half a second, and check `Motion.reduced` (`src/render/Motion.ts`).
 - `test/ui.test.ts` drives the screens with a canvas that draws nothing; keep it passing when screens change.
 - Deploys go out from `main` through `.github/workflows/deploy.yml`; the Vite base path is `/tidy-simulator/`.

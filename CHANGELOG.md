@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 (2026-12-19)
+
+- Runs are the whole game. The fixed Kitchen levels and Endless are gone.
+- Home: one button starts or continues a run, with Trinkets, the house plan, the recipe box, settings, and the house picture below it.
+- A gentle first run: easier stops, two tips on the first stop, and hints that light up by themselves.
+- Stars from the old Kitchen levels carry over as keepsakes, one for every 6 stars. A place left in an old level opens at home; the recipe box, the house plan and a run in progress are untouched.
+- `?demo` (or `?demo=<room>`) replaces `?level=N&demo` for checking a build.
+
 ## 0.6.0 (2026-12-19)
 
 - Living room twist: category baskets. Some slots take any item of a kind ("something to read"), shown with an "any" tag that cycles through what fits.

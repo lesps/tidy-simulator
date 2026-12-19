@@ -1,5 +1,5 @@
 export interface DifficultyProfile {
-  /** 0 (first level) to 1 (hardest the campaign gets). */
+  /** 0 (gentlest) to 1 (hardest a run gets). */
   t: number;
   baskets: number;
   kinds: number;
@@ -26,13 +26,8 @@ export interface DifficultyProfile {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
+/** Maps difficulty, 0 (gentlest) to 1 (hardest), to the knobs the generator turns. Runs pick the point. */
 export class DifficultyCurve {
-  constructor(
-    readonly levelsPerRoom = 12,
-    /** How much of the 0..1 range one room's ramp covers. */
-    readonly roomSpan = 0.35,
-  ) {}
-
   profileAt(tRaw: number): DifficultyProfile {
     const t = clamp01(tRaw);
     const depthCap = Math.round(lerp(3, 7, t));
@@ -53,26 +48,5 @@ export class DifficultyCurve {
       varietyRate: lerp(0.15, 0.7, t),
       targetBand: [clamp01(target - 0.15), clamp01(target + 0.15)],
     };
-  }
-
-  /** Campaign level by global index: rooms run back to back, 12 levels each. */
-  forLevel(index: number): DifficultyProfile {
-    const room = Math.floor(index / this.levelsPerRoom);
-    const w = index % this.levelsPerRoom;
-    const start = Math.min(room * this.roomSpan * (2 / 3), 1 - this.roomSpan);
-    const span = this.roomSpan;
-    if (w === 9) {
-      // The breather: a big pile with little pressure.
-      const easy = this.profileAt(start + span * 0.15);
-      const big = this.profileAt(start + span * 0.85);
-      return { ...easy, baskets: big.baskets, kinds: big.kinds };
-    }
-    const t = w < 9 ? start + span * 0.8 * (w / 8) : start + span * (w === 10 ? 0.9 : 1);
-    return this.profileAt(t);
-  }
-
-  /** Endless levels cycle through a room's ramp. */
-  forEndless(roomIndex: number, counter: number): DifficultyProfile {
-    return this.forLevel(roomIndex * this.levelsPerRoom + (counter % this.levelsPerRoom));
   }
 }

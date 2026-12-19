@@ -2,6 +2,7 @@ import { PERKS } from '../data/perks';
 import { PLAN, planById, PlanNode } from '../data/plan';
 import { STARTER_TOOLS, TOOLS } from '../data/tools';
 import { STARTER_TRINKETS, TRINKETS } from '../data/trinkets';
+import { keepsakesForStars } from './Legacy';
 import { readJson, Store } from './Store';
 
 export const META_VERSION = 1;
@@ -28,6 +29,8 @@ export interface MetaData {
   keepsakes: string[];
   /** Keepsakes earned by finishing runs, beyond the area ones. */
   bonusKeepsakes: number;
+  /** Keepsakes carried over from the stars of the fixed Kitchen levels earlier versions had. */
+  fromStars: number;
   records: Records;
   sound: boolean;
   /** When a backup was last exported, in ms. */
@@ -48,6 +51,7 @@ export function emptyMeta(): MetaData {
     found: [],
     keepsakes: [],
     bonusKeepsakes: 0,
+    fromStars: 0,
     records: { runs: 0, runsWon: 0, bestHeat: -99, bestStreak: 0, bestCoins: 0 },
     sound: true,
     lastExport: null,
@@ -83,6 +87,7 @@ export class Meta {
       found: strings(r.found),
       keepsakes: strings(r.keepsakes),
       bonusKeepsakes: Math.max(0, num(r.bonusKeepsakes, 0)),
+      fromStars: Math.max(0, num(r.fromStars, 0)),
       records: {
         runs: num(rec.runs, 0),
         runsWon: num(rec.runsWon, 0),
@@ -105,6 +110,7 @@ export class Meta {
       found: [...new Set([...x.found, ...y.found])],
       keepsakes: [...new Set([...x.keepsakes, ...y.keepsakes])],
       bonusKeepsakes: Math.max(x.bonusKeepsakes, y.bonusKeepsakes),
+      fromStars: Math.max(x.fromStars, y.fromStars),
       records: {
         runs: Math.max(x.records.runs, y.records.runs),
         runsWon: Math.max(x.records.runsWon, y.records.runsWon),
@@ -122,7 +128,17 @@ export class Meta {
   // ---- house plan ----
 
   get earned(): number {
-    return this.data.keepsakes.length + this.data.bonusKeepsakes;
+    return this.data.keepsakes.length + this.data.bonusKeepsakes + this.data.fromStars;
+  }
+
+  /** Turns stars from the old fixed levels into keepsakes. Safe to call every start: it only ever adds. */
+  absorbStars(stars: number): number {
+    const due = keepsakesForStars(stars);
+    if (due <= this.data.fromStars) return 0;
+    const added = due - this.data.fromStars;
+    this.data.fromStars = due;
+    this.save();
+    return added;
   }
 
   get spent(): number {

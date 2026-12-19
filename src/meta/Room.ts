@@ -16,9 +16,6 @@ export class Room {
     readonly id: string,
     readonly name: string,
     readonly kinds: readonly string[],
-    readonly levelCount = 12,
-    /** Stars needed in this room to open the next one. */
-    readonly starsToPass = 24,
     areas: readonly { name: string; background: string }[] = [{ name, background: `bg_${id}` }],
     /** The room's twist on the rules, applied to each generated level. */
     readonly rule?: RoomRule,
@@ -31,10 +28,6 @@ export class Room {
   /** Kinds the generator mixes into piles; twist-only kinds are added by the twist. */
   get pool(): string[] {
     return this.kinds.filter((k) => !this.twistKinds.includes(k));
-  }
-
-  get maxStars(): number {
-    return this.levelCount * 3;
   }
 
   /** The sprites a room needs before it can be played. */

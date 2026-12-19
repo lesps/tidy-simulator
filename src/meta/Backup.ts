@@ -1,11 +1,11 @@
 import { Meta, MetaData } from './Meta';
-import { Progression, SaveData } from './Progression';
+import { keepsakesForStars, oldStars } from './Legacy';
 import { readJson, Store } from './Store';
 
 export const BACKUP_FORMAT = 'tidy-save';
 export const BACKUP_VERSION = 1;
 
-/** Every key the game saves. A backup holds them all. */
+/** Every key the game saves. A backup holds them all; `progress` is the old fixed levels' stars, kept so they always count. */
 export const SAVE_KEYS = ['progress', 'meta', 'run', 'resume'] as const;
 type SaveKey = (typeof SAVE_KEYS)[number];
 
@@ -46,7 +46,6 @@ export function parseBackup(text: string): Parsed {
 }
 
 export interface Summary {
-  stars: number;
   found: number;
   keepsakes: number;
   runInProgress: boolean;
@@ -54,21 +53,18 @@ export interface Summary {
 }
 
 export function summarize(file: BackupFile): Summary {
-  const p = Progression.clean(file.progress);
   const m = Meta.clean(file.meta);
-  const stars = Object.values(p.stars).reduce((s, l) => s + l.reduce((a, n) => a + (n ?? 0), 0), 0);
   const run = file.run as { status?: string } | null;
   return {
-    stars,
     found: m.found.length,
-    keepsakes: m.keepsakes.length + m.bonusKeepsakes,
+    keepsakes: m.keepsakes.length + m.bonusKeepsakes + Math.max(m.fromStars, keepsakesForStars(oldStars(file.progress))),
     runInProgress: !!run && run.status !== 'won' && run.status !== 'lost',
     exported: file.exported,
   };
 }
 
 /**
- * Merge keeps the best of both: higher stars, everything found or earned, and the run and
+ * Merge keeps the best of both: everything found or earned, and the run and
  * place in progress on this device if there is one. Replace makes this device exactly the file.
  */
 export function applyBackup(store: Store, file: BackupFile, mode: 'merge' | 'replace'): void {
@@ -77,7 +73,8 @@ export function applyBackup(store: Store, file: BackupFile, mode: 'merge' | 'rep
     for (const key of SAVE_KEYS) write(key, file[key]);
     return;
   }
-  write('progress', Progression.merge(Progression.clean(readJson(store, 'progress')), Progression.clean(file.progress) as SaveData));
+  const localProgress = readJson(store, 'progress');
+  if (oldStars(file.progress) > oldStars(localProgress)) write('progress', file.progress);
   const local = readJson(store, 'meta');
   write('meta', Meta.merge(Meta.clean(local), Meta.clean(file.meta) as MetaData));
   for (const key of ['run', 'resume'] as const) if (readJson(store, key) == null && file[key] != null) write(key, file[key]);

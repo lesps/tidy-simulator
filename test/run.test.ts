@@ -142,6 +142,14 @@ describe('a run', () => {
     expect(r.totals.stars).toBe(18);
   });
 
+  it('a gentle first run climbs the same way but stays easier', () => {
+    const setup = { seed: 'g', trinkets: [], perk: null, areas: [...KITCHEN.areas], pool: [] };
+    const normal = Run.start(setup);
+    const gentle = Run.start({ ...setup, gentle: true });
+    for (let stop = 0; stop < normal.stopCount; stop++) expect(gentle.profileFor(stop).targetBand[0]).toBeGreaterThanOrEqual(normal.profileFor(stop).targetBand[0]);
+    expect(Run.fromState(gentle.toState(), new Set(KITCHEN.areas.map((a) => a.id)))!.state.gentle).toBe(true);
+  });
+
   it('ramps difficulty across stops and makes the final stop hardest', () => {
     const r = start();
     const ts = [0, 1, 2, 3, 4, 5].map((s) => r.profileFor(s).t);

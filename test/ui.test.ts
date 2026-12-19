@@ -28,10 +28,6 @@ beforeAll(() => {
 
 async function boot(store?: import('../src/meta/Store').Store) {
   const { CATALOG } = await import('../src/data/catalog');
-  const { ROOMS } = await import('../src/data/rooms');
-  const levels = (await import('../src/data/levels.json')).default;
-  const { LevelSource } = await import('../src/levels/LevelSource');
-  const { Progression } = await import('../src/meta/Progression');
   const { MemoryStore } = await import('../src/meta/Store');
   const { AssetLoader } = await import('../src/render/AssetLoader');
   const { App } = await import('../src/ui/App');
@@ -40,9 +36,6 @@ async function boot(store?: import('../src/meta/Store').Store) {
     { getContext: () => ctx } as unknown as HTMLCanvasElement,
     new AssetLoader('/', CATALOG),
     CATALOG,
-    new Progression(ROOMS, s),
-    new LevelSource(levels as never, ROOMS),
-    ROOMS,
     s,
   );
   return { app, store: s };
@@ -139,17 +132,21 @@ describe('screens', () => {
     expect(app.meta.data.found.length).toBeGreaterThan(0);
   });
 
-  it('a campaign level reopens mid-level', async () => {
-    const { app, store } = await boot();
-    app.playCampaign(app.rooms[0]!, 0);
+  it('turns old Kitchen stars into keepsakes and starts a gentle first run from home', async () => {
+    const { MemoryStore } = await import('../src/meta/Store');
+    const store = new MemoryStore();
+    store.save('progress', JSON.stringify({ version: 1, stars: { kitchen: [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3] }, endless: {} }));
+    store.save('resume', JSON.stringify({ screen: 'level', mode: 'campaign', room: 'kitchen', index: 4, session: { level: {}, undos: 1 } }));
+    const { app } = await boot(store);
+    expect(app.meta.points).toBe(6);
+    (app as unknown as { pickUp(p: unknown): void }).pickUp(app.resume.load());
+    expect(screenOf(app).constructor.name).toBe('HomeScreen');
+    expect(app.firstRun).toBe(true);
+    app.startRun();
+    expect(app.run!.state.gentle).toBe(true);
+    app.playStop();
     await settle();
-    const g = screenOf(app);
-    move(g);
-    move(g);
-    frame(app, 4);
-    const before = JSON.stringify(g.session.toState());
-    const again = await boot(store);
-    (again.app as unknown as { pickUp(p: unknown): void }).pickUp(again.app.resume.load());
-    expect(JSON.stringify(screenOf(again.app).session.toState())).toBe(before);
+    frame(app, 2);
+    expect(screenOf(app).toast?.text).toMatch(/Tap an item/);
   });
 });

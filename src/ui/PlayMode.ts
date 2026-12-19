@@ -19,7 +19,7 @@ export interface Ending {
 }
 
 /**
- * How a level is played and what it's for: a campaign level, an endless one, or a stop on a run.
+ * How a level is played and what it's for: a stop on a run, or a demo.
  * The play screen asks its mode about tools, saving and what happens at the end.
  */
 export interface PlayMode {
@@ -29,7 +29,7 @@ export interface PlayMode {
   readonly bar: readonly ToolId[];
   /** Whether a hint shows by itself after a while with no move. */
   readonly idleHints: boolean;
-  /** Charges left of a tool, or null when it is free (the campaign's hint). */
+  /** Charges left of a tool, or null when it is free. */
   left(tool: ToolId): number | null;
   /** Called after a tool was used. */
   used(tool: ToolId): void;
@@ -42,50 +42,38 @@ export interface PlayMode {
   rescue(): void;
   lose(): Ending;
   back(): void;
+  /** Tips for a first-timer: the first shows as the level opens, the second the first time something goes in the tray. */
+  readonly tips?: readonly string[];
 }
 
-export class CampaignMode implements PlayMode {
-  readonly bar: readonly ToolId[] = ['undo', 'magnifier'];
-  readonly idleHints = true;
+/** `?demo` or `?demo=<room>` in the address: a throwaway level that plays itself, for checking a build by eye. Nothing is saved. */
+export class DemoMode implements PlayMode {
+  readonly bar: readonly ToolId[] = ['undo'];
+  readonly idleHints = false;
   readonly scorer = null;
 
   constructor(
     private readonly app: App,
     private readonly room: Room,
-    private readonly index: number,
   ) {}
 
   get title(): string {
-    return `${this.room.name} · ${this.index + 1}`;
+    return `Demo · ${this.room.name}`;
   }
 
   get background(): string {
-    const bgs = this.app.backgroundsFor(this.room);
-    return bgs[this.index % bgs.length]!;
+    return this.room.areas[0]?.background ?? 'bg_kitchen';
   }
 
-  left(tool: ToolId): number | null {
-    return tool === 'magnifier' ? null : tool === 'undo' ? 1 : 0;
+  left(): null {
+    return null;
   }
 
   used(): void {}
+  save(): void {}
 
-  save(session: PlaySession): void {
-    this.app.resume.save({ screen: 'level', mode: 'campaign', room: this.room.id, index: this.index, session: session.toState() });
-  }
-
-  win(t: StopTally): Ending {
-    this.app.progression.record(this.room.id, this.index, t.stars);
-    this.app.resume.save({ screen: 'home' });
-    const last = this.index + 1 >= this.room.levelCount;
-    return {
-      lines: [],
-      actions: [
-        { label: last ? 'Back to the room' : 'Next level', run: () => (last ? this.app.home() : this.app.playCampaign(this.room, this.index + 1)) },
-        { label: 'Replay', run: () => this.app.playCampaign(this.room, this.index), quiet: true },
-        { label: 'Rooms', run: () => this.app.home(), quiet: true },
-      ],
-    };
+  win(): Ending {
+    return { lines: [], actions: [{ label: 'Home', run: () => this.app.home() }] };
   }
 
   canRescue(): boolean {
@@ -95,13 +83,7 @@ export class CampaignMode implements PlayMode {
   rescue(): void {}
 
   lose(): Ending {
-    return {
-      lines: ['Try choosing baskets that free up the tray.'],
-      actions: [
-        { label: 'Try again', run: () => this.app.playCampaign(this.room, this.index) },
-        { label: 'Rooms', run: () => this.app.home(), quiet: true },
-      ],
-    };
+    return this.win();
   }
 
   back(): void {
@@ -109,49 +91,18 @@ export class CampaignMode implements PlayMode {
   }
 }
 
-export class EndlessMode extends CampaignMode {
-  constructor(
-    private readonly a: App,
-    private readonly r: Room,
-    private readonly counter: number,
-  ) {
-    super(a, r, counter);
-  }
-
-  override get title(): string {
-    return `Endless ${this.r.name} · ${this.counter + 1}`;
-  }
-
-  override save(session: PlaySession): void {
-    this.a.resume.save({ screen: 'level', mode: 'endless', room: this.r.id, counter: this.counter, session: session.toState() });
-  }
-
-  override win(): Ending {
-    this.a.progression.bumpEndless(this.r.id);
-    this.a.resume.save({ screen: 'home' });
-    return {
-      lines: [],
-      actions: [
-        { label: 'Another', run: () => this.a.playEndless(this.r, this.counter + 1) },
-        { label: 'Rooms', run: () => this.a.home(), quiet: true },
-      ],
-    };
-  }
-
-  override lose(): Ending {
-    return {
-      lines: ['Try choosing baskets that free up the tray.'],
-      actions: [
-        { label: 'Try again', run: () => this.a.playEndless(this.r, this.counter) },
-        { label: 'Rooms', run: () => this.a.home(), quiet: true },
-      ],
-    };
-  }
-}
-
 export class RunMode implements PlayMode {
   readonly bar: readonly ToolId[] = ['undo', 'magnifier', 'peek'];
-  readonly idleHints = false;
+
+  /** The first run's first stop teaches the basics and nudges with hints. */
+  get idleHints(): boolean {
+    return this.run.state.gentle === true && this.run.state.stop === 0;
+  }
+
+  get tips(): readonly string[] {
+    if (!this.idleHints) return [];
+    return ['Tap an item to put it in a basket that wants it.', 'No basket wants it yet, so it waits in the tray. Three spills end the stop.'];
+  }
 
   constructor(
     private readonly app: App,

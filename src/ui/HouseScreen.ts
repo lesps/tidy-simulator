@@ -53,7 +53,6 @@ export class HouseScreen extends MenuScreen {
 
   protected drawContent(ctx: CanvasRenderingContext2D): void {
     const a = this.app.assets;
-    const m = this.app.meta;
     const tidy = RUN_ROOMS.filter((r) => this.earned(r).every(Boolean)).length;
     Text.draw(ctx, `${tidy} of ${RUN_ROOMS.length} rooms tidied`, VIEW_W / 2, 14, { size: 16 });
     Text.draw(ctx, 'A keepsake from every part of a room tidies it up.', VIEW_W / 2, 36, { size: 11, weight: 700, color: '#76462e' });
@@ -61,25 +60,7 @@ export class HouseScreen extends MenuScreen {
       Text.draw(ctx, 'The house picture is coming soon.', VIEW_W / 2, 120, { size: 14, color: '#76462e' });
       return;
     }
-    const s = this.scale;
-    for (const room of RUN_ROOMS) {
-      const box = this.slot(room.id);
-      if (!box) continue;
-      const got = this.earned(room);
-      const id = `${got.every(Boolean) ? 'after' : 'before'}_${room.id}`;
-      const open = m.rooms.includes(room.id);
-      ctx.globalAlpha = open ? 1 : 0.45;
-      if (a.has(id)) a.get(id).draw(ctx, box.x, box.y, s);
-      ctx.globalAlpha = 1;
-      const spots = a.info(id)?.keepsakeSpots ?? [];
-      room.areas.forEach((area, i) => {
-        const spot = spots[i];
-        const icon = `keepsake_${area.id.split(':')[1]}`;
-        if (got[i] && spot && a.has(icon)) a.get(icon).draw(ctx, box.x + spot[0] * s, box.y + spot[1] * s, s);
-      });
-      if (!open) Icons.draw(ctx, a, 'ui_lock', box.x + box.w / 2, box.y + box.h / 2, 22);
-    }
-    a.get(FRAME).draw(ctx, X, TOP, s);
+    drawHouse(ctx, this.app, X, TOP, this.scale);
   }
 
   protected override drawHeader(ctx: CanvasRenderingContext2D): void {
@@ -105,4 +86,32 @@ export class HouseScreen extends MenuScreen {
     }
     return false;
   }
+}
+
+/** Each room shows "before" until every part of it has a keepsake, then "after", with its keepsakes standing in it. */
+export function drawHouse(ctx: CanvasRenderingContext2D, app: App, x0: number, y0: number, s: number): void {
+  const a = app.assets;
+  const m = app.meta;
+  const frame = a.info(FRAME);
+  if (!frame) return;
+  const [sw, sh] = frame.slotSize ?? [160, 112];
+  for (const room of RUN_ROOMS) {
+    const at = frame.slots?.[room.id];
+    if (!at) continue;
+    const box = { x: x0 + at[0] * s, y: y0 + at[1] * s, w: sw * s, h: sh * s };
+    const got = room.areas.map((ar) => m.hasKeepsake(ar.id));
+    const id = `${got.every(Boolean) ? 'after' : 'before'}_${room.id}`;
+    const open = m.rooms.includes(room.id);
+    ctx.globalAlpha = open ? 1 : 0.45;
+    if (a.has(id)) a.get(id).draw(ctx, box.x, box.y, s);
+    ctx.globalAlpha = 1;
+    const spots = a.info(id)?.keepsakeSpots ?? [];
+    room.areas.forEach((area, i) => {
+      const spot = spots[i];
+      const icon = `keepsake_${area.id.split(':')[1]}`;
+      if (got[i] && spot && a.has(icon)) a.get(icon).draw(ctx, box.x + spot[0] * s, box.y + spot[1] * s, s);
+    });
+    if (!open) Icons.draw(ctx, a, 'ui_lock', box.x + box.w / 2, box.y + box.h / 2, Math.max(12, 22 * s));
+  }
+  a.get(FRAME).draw(ctx, x0, y0, s);
 }

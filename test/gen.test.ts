@@ -9,7 +9,7 @@ import { CATALOG } from '../src/data/catalog';
 
 const RUNS = Number(process.env.PROP_RUNS ?? 60);
 const curve = new DifficultyCurve();
-const fastGen = new LevelGenerator(CATALOG, KITCHEN.kinds, { playouts: 40 });
+const fastGen = new LevelGenerator(CATALOG, KITCHEN.pool, { playouts: 40 });
 
 const seedAndLevel = fc.tuple(fc.integer({ min: 0, max: 1_000_000 }), fc.integer({ min: 0, max: 35 }));
 
@@ -32,14 +32,12 @@ describe('Rng', () => {
 });
 
 describe('DifficultyCurve', () => {
-  it('ramps within a room and gives level 10 a breather', () => {
-    const p0 = curve.forLevel(0);
-    const p8 = curve.forLevel(8);
-    const p9 = curve.forLevel(9);
-    expect(p8.baskets).toBeGreaterThan(p0.baskets);
-    expect(p8.outOfOrder).toBeGreaterThan(p0.outOfOrder);
-    expect(p9.outOfOrder).toBeLessThan(p8.outOfOrder);
-    expect(p9.baskets).toBeGreaterThanOrEqual(p8.baskets);
+  it('gets bigger and digs further ahead as it climbs', () => {
+    const lo = curve.profileAt(0.05);
+    const hi = curve.profileAt(0.8);
+    expect(hi.baskets).toBeGreaterThan(lo.baskets);
+    expect(hi.outOfOrder).toBeGreaterThan(lo.outOfOrder);
+    expect(hi.targetBand[0]).toBeLessThan(lo.targetBand[0]);
   });
 });
 
@@ -47,7 +45,7 @@ describe('LevelGenerator properties', () => {
   it('every level is solved by its own witness with 3 stars, inside the tray budget', () => {
     fc.assert(
       fc.property(seedAndLevel, ([seed, n]) => {
-        const profile = curve.forLevel(n);
+        const profile = curve.profileAt(n / 35);
         const { spec, witness } = fastGen.generate(`t:${seed}`, profile);
         const lv = Level.fromSpec(spec);
         let peak = 0;
@@ -65,7 +63,7 @@ describe('LevelGenerator properties', () => {
   it('every pile item fills exactly one basket slot', () => {
     fc.assert(
       fc.property(seedAndLevel, ([seed, n]) => {
-        const { spec } = fastGen.generate(`t:${seed}`, curve.forLevel(n));
+        const { spec } = fastGen.generate(`t:${seed}`, curve.profileAt(n / 35));
         const wanted = spec.baskets.flat().sort();
         const have = spec.items.map((i) => i.kind).sort();
         return JSON.stringify(wanted) === JSON.stringify(have) && spec.items.length === spec.baskets.length * 3;
@@ -77,7 +75,7 @@ describe('LevelGenerator properties', () => {
   it('no item starts deeper than the depth cap', () => {
     fc.assert(
       fc.property(seedAndLevel, ([seed, n]) => {
-        const profile = curve.forLevel(n);
+        const profile = curve.profileAt(n / 35);
         const { spec } = fastGen.generate(`t:${seed}`, profile);
         const lv = Level.fromSpec(spec);
         return spec.items.every((i) => lv.pile.depthOf(i.id) <= profile.depthCap);
@@ -89,8 +87,8 @@ describe('LevelGenerator properties', () => {
   it('same seed and version give identical JSON', () => {
     fc.assert(
       fc.property(seedAndLevel, ([seed, n]) => {
-        const a = fastGen.generate(`t:${seed}`, curve.forLevel(n));
-        const b = fastGen.generate(`t:${seed}`, curve.forLevel(n));
+        const a = fastGen.generate(`t:${seed}`, curve.profileAt(n / 35));
+        const b = fastGen.generate(`t:${seed}`, curve.profileAt(n / 35));
         return JSON.stringify(a) === JSON.stringify(b);
       }),
       { numRuns: Math.min(RUNS, 40) },
@@ -101,7 +99,7 @@ describe('LevelGenerator properties', () => {
     const covered = (n: number) => {
       let total = 0;
       for (let s = 0; s < 10; s++) {
-        const { spec } = fastGen.generate(`c:${s}`, curve.forLevel(n));
+        const { spec } = fastGen.generate(`c:${s}`, curve.profileAt(n / 35));
         const lv = Level.fromSpec(spec);
         total += spec.items.filter((i) => !lv.pile.isFree(i.id)).length / spec.items.length;
       }
@@ -118,7 +116,7 @@ describe('Grading', () => {
     for (const n of [0, 5, 11]) {
       let accepted = 0;
       for (let s = 0; s < 12; s++) {
-        const profile = curve.forLevel(n);
+        const profile = curve.profileAt(n / 35);
         const g = gen.generate(`g:${n}:${s}`, profile);
         if (g.inBand) {
           accepted++;
@@ -132,7 +130,7 @@ describe('Grading', () => {
   it('harder levels grade lower for the simulated player', () => {
     const rate = (n: number) => {
       let sum = 0;
-      for (let s = 0; s < 8; s++) sum += gen.generate(`h:${n}:${s}`, curve.forLevel(n)).grade.threeStarRate;
+      for (let s = 0; s < 8; s++) sum += gen.generate(`h:${n}:${s}`, curve.profileAt(n / 35)).grade.threeStarRate;
       return sum / 8;
     };
     expect(rate(11)).toBeLessThan(rate(0));
@@ -143,7 +141,7 @@ describe('Varieties and stacks', () => {
   it('stacks are columns of mixed items, each sitting on the one below', () => {
     fc.assert(
       fc.property(seedAndLevel, ([seed, n]) => {
-        const { spec } = fastGen.generate(`s:${seed}`, curve.forLevel(n));
+        const { spec } = fastGen.generate(`s:${seed}`, curve.profileAt(n / 35));
         const byId = new Map(spec.items.map((i) => [i.id, i]));
         const lv = Level.fromSpec(spec);
         return spec.stacks.every((ids) => {
@@ -161,7 +159,7 @@ describe('Varieties and stacks', () => {
       let withStacks = 0;
       let height = 0;
       for (let s = 0; s < 20; s++) {
-        const { spec } = fastGen.generate(`st:${n}:${s}`, curve.forLevel(n));
+        const { spec } = fastGen.generate(`st:${n}:${s}`, curve.profileAt(n / 35));
         if (spec.stacks.length > 0) withStacks++;
         height += Math.max(0, ...spec.stacks.map((st) => st.length));
       }
@@ -175,7 +173,7 @@ describe('Varieties and stacks', () => {
   it('stacks never exceed the depth cap', () => {
     fc.assert(
       fc.property(seedAndLevel, ([seed, n]) => {
-        const profile = curve.forLevel(n);
+        const profile = curve.profileAt(n / 35);
         const { spec } = fastGen.generate(`sd:${seed}`, profile);
         return spec.stacks.every((st) => st.length <= profile.depthCap + 1);
       }),
@@ -187,7 +185,7 @@ describe('Varieties and stacks', () => {
     const share = (n: number) => {
       let sum = 0;
       for (let s = 0; s < 15; s++) {
-        const kinds = new Set(fastGen.generate(`v:${s}`, curve.forLevel(n)).spec.baskets.flat());
+        const kinds = new Set(fastGen.generate(`v:${s}`, curve.profileAt(n / 35)).spec.baskets.flat());
         const inFamily = [...kinds].filter((k) => CATALOG.siblings(k, [...kinds]).length > 0).length;
         sum += inFamily / kinds.size;
       }
@@ -201,7 +199,7 @@ describe('Varieties and stacks', () => {
       let hits = 0;
       let total = 0;
       for (let s = 0; s < 20; s++) {
-        const { spec } = fastGen.generate(`sh:${n}:${s}`, curve.forLevel(n));
+        const { spec } = fastGen.generate(`sh:${n}:${s}`, curve.profileAt(n / 35));
         spec.baskets.forEach((b, i) => {
           if (i === 0) return;
           const recent = new Set(spec.baskets.slice(Math.max(0, i - spec.window + 1), i).flat());
@@ -215,9 +213,9 @@ describe('Varieties and stacks', () => {
     expect(shared(11)).toBeGreaterThan(0.5);
   });
 
-  it('the Kitchen ramps to a tighter tray and a harder target', () => {
-    expect(curve.forLevel(0).trayCapacity).toBe(5);
-    expect(curve.forLevel(11).trayCapacity).toBe(4);
-    expect(curve.forLevel(11).targetBand[1]).toBeLessThanOrEqual(0.65);
+  it('the curve ramps to a tighter tray and a harder target', () => {
+    expect(curve.profileAt(0).trayCapacity).toBe(5);
+    expect(curve.profileAt(0.4).trayCapacity).toBe(4);
+    expect(curve.profileAt(0.4).targetBand[1]).toBeLessThanOrEqual(0.65);
   });
 });

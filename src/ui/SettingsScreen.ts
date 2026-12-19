@@ -119,7 +119,7 @@ export class SettingsScreen extends MenuScreen {
       card(ctx, X, y, W, 238, '#fff3d6');
       const when = s.exported ? new Date(s.exported).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'an unknown date';
       Text.draw(ctx, `Backup from ${when}`, X + 14, y + 20, { size: 15, align: 'left' });
-      const lines = [`${s.stars} stars · ${s.found} items found · ${s.keepsakes} keepsakes`, s.runInProgress ? 'Has a run in progress' : 'No run in progress'];
+      const lines = [`${s.found} items found · ${s.keepsakes} keepsakes`, s.runInProgress ? 'Has a run in progress' : 'No run in progress'];
       lines.forEach((l, i) => Text.draw(ctx, l, X + 14, y + 46 + i * 20, { size: 12, weight: 700, align: 'left', color: '#4a3a46' }));
       Text.draw(ctx, 'Merge keeps the best of both.', X + 14, y + 88, { size: 11, weight: 700, align: 'left', color: '#76462e' });
     }

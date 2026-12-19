@@ -2,13 +2,13 @@ import { ItemCatalog } from '../core/ItemCatalog';
 import { Level } from '../core/Level';
 import { CATALOG } from '../data/catalog';
 import { RUN_ROOMS } from '../data/rooms';
+import { DifficultyCurve } from '../gen/DifficultyCurve';
 import { LevelGenerator } from '../gen/LevelGenerator';
 import { Rng } from '../gen/Rng';
 import { applyRule } from '../gen/RoomRules';
-import { LevelSource } from '../levels/LevelSource';
+import { oldStars } from '../meta/Legacy';
 import { Meta } from '../meta/Meta';
 import { PlaySession } from '../meta/PlaySession';
-import { Progression } from '../meta/Progression';
 import { Resume, ResumePoint } from '../meta/Resume';
 import { Area, Room } from '../meta/Room';
 import { readJson, Store } from '../meta/Store';
@@ -22,7 +22,7 @@ import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
 import { HousePlanScreen } from './HousePlanScreen';
 import { HouseScreen } from './HouseScreen';
-import { CampaignMode, EndlessMode, RunMode } from './PlayMode';
+import { DemoMode, RunMode } from './PlayMode';
 import { RunEndScreen, RunScreen } from './RunScreen';
 import { RunSetupScreen } from './RunSetupScreen';
 import { Screen } from './Screen';
@@ -52,14 +52,13 @@ export class App {
     private readonly canvas: HTMLCanvasElement,
     readonly assets: AssetLoader,
     readonly catalog: ItemCatalog,
-    readonly progression: Progression,
-    readonly levels: LevelSource,
-    readonly rooms: readonly Room[],
     readonly store: Store,
   ) {
     this.ctx = canvas.getContext('2d')!;
     for (const r of RUN_ROOMS) for (const a of r.areas) this.areas.set(a.id, a);
     this.meta = new Meta(store, (id) => this.roomReady(id));
+    // Stars from the fixed levels earlier versions had become keepsakes.
+    this.meta.absorbStars(oldStars(readJson(store, 'progress')));
     this.sfx.enabled = this.meta.data.sound;
     this.resume = new Resume(store);
     this.run = Run.fromState(readJson(store, RUN_KEY), new Set(this.areas.keys()));
@@ -108,13 +107,19 @@ export class App {
     requestAnimationFrame(frame);
   }
 
-  /** ?level=N opens a Kitchen level directly; adding &demo makes it play itself. */
+  /** `?demo` plays a throwaway Kitchen level by itself; `?demo=study` shows that room's twist. Nothing is saved. */
   private openFromAddress(): boolean {
     const q = new URLSearchParams(location.search);
-    const n = Number(q.get('level'));
-    const room = this.rooms[0]!;
-    if (!q.has('level') || !Number.isInteger(n) || n < 1 || n > room.levelCount) return false;
-    this.playCampaign(room, n - 1, q.has('demo'));
+    if (!q.has('demo')) return false;
+    const room = RUN_ROOMS.find((r) => r.id === q.get('demo')) ?? RUN_ROOMS[0]!;
+    this.after('Making a mess…', () => {
+      const seed = `demo:${Date.now()}`;
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 40 }).generate(seed, new DifficultyCurve().profileAt(0.3));
+      const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(seed));
+      const game = new GameScreen(this, new DemoMode(this, room), new PlaySession(Level.fromSpec(ruled.spec)));
+      game.autoplay = true;
+      return game;
+    });
     return true;
   }
 
@@ -122,14 +127,6 @@ export class App {
   private pickUp(p: ResumePoint): void {
     try {
       switch (p.screen) {
-        case 'level': {
-          const room = this.rooms.find((r) => r.id === p.room);
-          if (!room) break;
-          const session = PlaySession.fromState(p.session);
-          const mode = p.mode === 'campaign' ? new CampaignMode(this, room, p.index) : new EndlessMode(this, room, p.counter);
-          this.show(new GameScreen(this, mode, session));
-          return;
-        }
         case 'run':
           if (this.run) return this.openRun();
           break;
@@ -173,29 +170,14 @@ export class App {
     }, 30);
   }
 
-  home(room: Room = this.rooms[0]!): void {
+  home(): void {
     this.resume.save({ screen: 'home' });
-    this.show(new HomeScreen(this, room));
+    this.show(new HomeScreen(this));
   }
 
-  playCampaign(room: Room, index: number, autoplay = false): void {
-    this.after('Making a mess…', () => {
-      const session = new PlaySession(Level.fromSpec(this.levels.get({ mode: 'campaign', room, index })));
-      return this.startGame(new GameScreen(this, new CampaignMode(this, room, index), session), autoplay);
-    });
-  }
-
-  playEndless(room: Room, counter: number): void {
-    this.after('Making a mess…', () => {
-      const session = new PlaySession(Level.fromSpec(this.levels.get({ mode: 'endless', room, counter })));
-      return this.startGame(new GameScreen(this, new EndlessMode(this, room, counter), session));
-    });
-  }
-
-  private startGame(game: GameScreen, autoplay = false): GameScreen {
-    game.autoplay = autoplay;
-    game.persist();
-    return game;
+  /** Her very first run is a gentle one. */
+  get firstRun(): boolean {
+    return this.meta.data.records.runs === 0 && !this.run;
   }
 
   backgroundsFor(room: Room): string[] {
@@ -219,7 +201,8 @@ export class App {
     const meta = this.meta;
     const areas = meta.rooms.flatMap((id) => RUN_ROOMS.find((r) => r.id === id)?.areas ?? []);
     const seed = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
-    this.run = Run.start({ seed, trinkets: meta.data.equipped, perk: meta.data.perk, areas, pool: meta.tools });
+    const gentle = this.firstRun;
+    this.run = Run.start({ seed, trinkets: meta.data.equipped, perk: meta.data.perk, areas, pool: meta.tools, gentle });
     this.saveRun();
     this.openRun();
   }
