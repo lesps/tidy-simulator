@@ -182,6 +182,11 @@ export class GameScreen implements Screen {
     if (t?.type === 'item') this.tapItem(t.id);
     else if (t?.type === 'tray') this.tapTray(t.id);
     else if (t?.type === 'container') this.openContainer(t.id);
+    else if (t?.type === 'decor') {
+      this.board.nudgeDecor(t.index);
+      if (!this.decorSeen) this.say("That one isn't part of this tidy-up. Look for what the baskets want.");
+      this.decorSeen = true;
+    }
   }
 
   /** A tap on a drawer opens it; the chest waits for its key. */
@@ -200,6 +205,7 @@ export class GameScreen implements Screen {
     const t = press.target;
     if (!t) return;
     const at = t.type === 'item' ? press.at : t.at;
+    if (t.type === 'decor') return;
     const name =
       t.type === 'container'
         ? t.id === 'chest'
@@ -461,6 +467,7 @@ export class GameScreen implements Screen {
 
   private readonly timers: { at: number; run: () => void }[] = [];
   private dustSeen = false;
+  private decorSeen = false;
   /** How many of the mode's first-run tips have shown. */
   private tipsShown = 0;
   private nextFindAt = 0;

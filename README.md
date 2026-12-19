@@ -11,6 +11,7 @@ Play it at https://lesps.github.io/tidy-simulator/. On a phone, use Share > Add 
 - **Choosing:** drag an item onto any basket that wants it, or onto the tray. A quick tap still works: it goes straight in when only one basket wants the item, and when two do, the item lights up with those baskets and your next tap picks one. Tray items can be dragged or tapped into a basket the same way.
 - **Covered items:** items that something is resting on look darker. Tapping one shakes whatever is on top of it.
 - **Stacks:** later levels pile mixed items on top of each other, so you dig from the top down.
+- **Clutter:** every stop is a big, deep heap, and under it lies scenery: things from the same room that no basket wants this time. Scenery can't be picked up (a tap gives it a nudge); it never changes what the level asks for (`src/gen/Clutter.ts`).
 - **Look-alikes:** muffins, cupcakes, donuts, cookies and mugs come in varieties. Press and hold any item, basket icon or tray item to see its name.
 - **Stars and losing:** 3 stars for no spills, 2 for one, 1 for two. A third spill ends the stop.
 - **Tray:** 5 slots, dropping to 4 on harder stops.

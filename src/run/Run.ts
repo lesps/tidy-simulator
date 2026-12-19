@@ -180,7 +180,8 @@ export class Run {
     const t = this.state.gentle ? Math.max(0, raw * 0.5) : raw;
     const p = curve.profileAt(t);
     // Runs keep levels short, so a stop fits in a few spare minutes.
-    return foldProfile(this.mods, { ...p, baskets: Math.round(8 + 14 * t), kinds: Math.min(p.kinds, Math.round(8 + 14 * t)) });
+    // A big, deep heap: more baskets and a denser pile than the curve's own, still sized for a short stop.
+    return foldProfile(this.mods, { ...p, baskets: Math.round(10 + 16 * t), kinds: Math.min(p.kinds, Math.round(8 + 14 * t)), density: p.density * 1.25 });
   }
 
   seedFor(stop = this.state.stop): string {

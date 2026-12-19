@@ -5,6 +5,7 @@ import { RUN_ROOMS } from '../data/rooms';
 import { DifficultyCurve } from '../gen/DifficultyCurve';
 import { LevelGenerator } from '../gen/LevelGenerator';
 import { Rng } from '../gen/Rng';
+import { addClutter } from '../gen/Clutter';
 import { applyRule } from '../gen/RoomRules';
 import { oldStars } from '../meta/Legacy';
 import { Meta } from '../meta/Meta';
@@ -116,7 +117,8 @@ export class App {
       const seed = `demo:${Date.now()}`;
       const made = new LevelGenerator(CATALOG, room.pool, { playouts: 40 }).generate(seed, new DifficultyCurve().profileAt(0.3));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(seed));
-      const game = new GameScreen(this, new DemoMode(this, room), new PlaySession(Level.fromSpec(ruled.spec)));
+      const spec = addClutter(ruled.spec, room.kinds, CATALOG, Rng.fromString(`${seed}:clutter`));
+      const game = new GameScreen(this, new DemoMode(this, room), new PlaySession(Level.fromSpec(spec)));
       game.autoplay = true;
       return game;
     });
@@ -238,7 +240,8 @@ export class App {
       const seed = run.seedFor();
       const made = new LevelGenerator(CATALOG, room.pool, { playouts: 60 }).generate(seed, run.profileFor());
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(`${seed}:${room.rule}`));
-      const session = new PlaySession(Level.fromSpec(run.withTools(ruled.spec)), run.held('undo'));
+      const cluttered = addClutter(ruled.spec, room.kinds, CATALOG, Rng.fromString(`${seed}:clutter`));
+      const session = new PlaySession(Level.fromSpec(run.withTools(cluttered)), run.held('undo'));
       run.beginStop(session.toState());
       this.saveRun();
       this.resume.save({ screen: 'run' });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 (2026-12-19)
+
+- More clutter: stops have more baskets and a denser, deeper heap.
+- Scenery clutter: unused items from the same room lie under the pile so the room looks lived in. They take no part in the rules; a tap only nudges them.
+
 ## 0.7.0 (2026-12-19)
 
 - Runs are the whole game. The fixed Kitchen levels and Endless are gone.

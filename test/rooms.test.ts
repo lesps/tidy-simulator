@@ -8,6 +8,7 @@ import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { LevelGenerator } from '../src/gen/LevelGenerator';
 import { Rng } from '../src/gen/Rng';
 import { applyRule, replay } from '../src/gen/RoomRules';
+import { addClutter } from '../src/gen/Clutter';
 import { ItemData } from '../src/core/Item';
 
 const manifest = JSON.parse(readFileSync('public/art/manifest.json', 'utf8')) as {
@@ -156,5 +157,25 @@ describe('twist rules', () => {
     lv.tap(0);
     lv.tap(2);
     expect(lv.isComplete).toBe(true);
+  });
+});
+
+describe('scenery clutter', () => {
+  it('uses only kinds no basket wants, survives a save, and leaves the perfect run alone', () => {
+    const curve = new DifficultyCurve();
+    for (const room of RUN_ROOMS) {
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 10 }).generate(`clutter:${room.id}`, curve.profileAt(0.3));
+      const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString('r'));
+      const spec = addClutter(ruled.spec, room.kinds, CATALOG, Rng.fromString('c'));
+      const wanted = new Set(spec.baskets.flat());
+      expect(spec.decor!.length, room.id).toBeGreaterThan(5);
+      for (const d of spec.decor!) {
+        expect(wanted.has(d.kind)).toBe(false);
+        expect(spec.items.some((it) => it.kind === d.kind)).toBe(false);
+      }
+      expect(replay(spec, ruled.witness), room.id).not.toBeNull();
+      const lv = Level.fromSpec(spec);
+      expect(Level.fromState(JSON.parse(JSON.stringify(lv.toState()))).decor).toEqual(lv.decor);
+    }
   });
 });

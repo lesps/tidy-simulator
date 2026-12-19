@@ -20,6 +20,15 @@ export type TapEvent =
   /** A drawer or chest opened and its items are now in the pile. */
   | { type: 'opened'; container: string; itemIds: number[] };
 
+/** Scenery clutter: drawn under the pile, never tapped, never wanted. */
+export interface DecorData {
+  kind: string;
+  x: number;
+  y: number;
+  r: number;
+  flip?: boolean;
+}
+
 /** One step of a perfect run: tap an item, or open a drawer by its id. */
 export type Step = number | string;
 
@@ -49,6 +58,7 @@ export interface LevelLayout {
   containers?: ContainerData[];
   /** Kind -> category, for slots written `cat:<category>` (Living room). */
   categories?: Record<string, string>;
+  decor?: DecorData[];
 }
 
 /** A level part-way through, as plain data, so it can be saved and picked up again later. */
@@ -64,6 +74,7 @@ export interface LevelState {
   boxes?: number[];
   containers?: ContainerData[];
   categories?: Record<string, string>;
+  decor?: DecorData[];
   /** What went into each basket slot, when a level has category slots. */
   got?: (string | null)[][];
 }
@@ -76,6 +87,8 @@ export class Level {
   private readonly parked = new Map<number, Item>();
   /** Drawers and the chest, by id. */
   readonly containers = new Map<string, ContainerData>();
+  /** Scenery clutter; the rules never look at it. */
+  decor: DecorData[] = [];
 
   constructor(
     readonly pile: LayeredPile,
@@ -93,7 +106,12 @@ export class Level {
       new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w, undefined, boxes.has(i), spec.categories)), spec.window),
       new Tray(spec.trayCapacity),
       spec.containers,
-    );
+    ).withDecor(spec.decor);
+  }
+
+  private withDecor(decor: DecorData[] | undefined): Level {
+    this.decor = (decor ?? []).map((d) => ({ ...d }));
+    return this;
   }
 
   private boxIds(): number[] {
@@ -105,8 +123,9 @@ export class Level {
   }
 
   /** Adds the room-rule fields to a layout or state only when the level has them. */
-  private extras(): { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string> } {
-    const out: { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string> } = {};
+  private extras(): { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; decor?: DecorData[] } {
+    const out: { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; decor?: DecorData[] } = {};
+    if (this.decor.length) out.decor = this.decor.map((d) => ({ ...d }));
     const boxes = this.boxIds();
     if (boxes.length) out.boxes = boxes;
     if (this.containers.size) out.containers = this.containerList();
@@ -153,7 +172,7 @@ export class Level {
       new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled, boxes.has(i), s.categories, s.got?.[i])), s.window),
       new Tray(s.trayCapacity, s.tray.map((e) => ({ ...e }))),
       s.containers,
-    );
+    ).withDecor(s.decor);
     for (const it of parked) level.parked.set(it.id, it);
     level.overflowCount = s.overflows;
     level.wasRescued = s.rescued;
@@ -338,7 +357,7 @@ export class Level {
   }
 
   clone(): Level {
-    const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone(), this.containerList());
+    const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone(), this.containerList()).withDecor(this.decor);
     copy.overflowCount = this.overflowCount;
     copy.wasRescued = this.wasRescued;
     for (const [id, it] of this.parked) copy.parked.set(id, it.clone());
