@@ -393,7 +393,9 @@ function topSurfaces(areaId: string, style: StyleId, topsOf: (sprite: string) =>
   return out;
 }
 
-/** Seen from above, a stop has about half again as many baskets, so the smaller clutter carpets the room. */
+/** Seen from above, a stop keeps the same number of baskets as before, so stops stay as short. Raise this for a denser carpet. */
+export const TOP_BASKETS = 1.35;
+
 export function forView<P extends { baskets: number }>(profile: P, view: View): P {
-  return view === 'top' ? { ...profile, baskets: Math.round(profile.baskets * 1.6) } : profile;
+  return view === 'top' ? { ...profile, baskets: Math.round(profile.baskets * TOP_BASKETS) } : profile;
 }

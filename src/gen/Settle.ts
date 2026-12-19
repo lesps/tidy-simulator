@@ -117,7 +117,7 @@ export class Settler {
       // Each surface's fair share of what's placed so far; the ones furthest behind come first.
       const placed = z + 1;
       const due = this.surfaces.map((_, i) => (placed * weights[i]!) / total - this.counts[i]!);
-      const bury = rng.chance(Math.min(0.95, 0.1 + k.coverage * 1.3));
+      const bury = rng.chance(Math.min(0.95, 0.18 + k.coverage * 1.4));
       let best: { b: Body; depth: number; score: number; stack?: number[] } | null = null;
       for (const c of this.candidates(base, due, open, bury, rng)) {
         const r = base * this.scaleAt(c.surface, c.ground);
@@ -131,7 +131,7 @@ export class Settler {
         const rise = b.ground - (b.item.y + b.h);
         const room = this.roomAround(b);
         // Hiding only counts where that part of the room is still short of its share of the mess.
-        const hides = bury && under > 0 && c.due > -0.2 ? 1.2 + k.coverage - (under > 2 ? 0.8 : 0) : 0;
+        const hides = bury && under > 0 && c.due > -0.6 ? 1.2 + k.coverage - (under > 2 ? 0.8 : 0) : 0;
         const score = c.stack ? 9 : c.due * 1.4 + room * 0.8 - rise * 4 + hides + rng.next() * 0.05;
         const fits = depth <= k.depthCap;
         const bestFits = best !== null && best.depth <= k.depthCap;
@@ -180,7 +180,8 @@ export class Settler {
     if (open.length > 0 && rng.chance(0.6)) {
       const stack = rng.pick(open);
       const top = byId.get(stack[stack.length - 1]!)!;
-      out.push({ x: top.item.x + rng.range(-0.008, 0.008), ground: top.ground, surface: top.surface, stack, due: dueOf(top.surface) });
+      const loose = (this.surfaces[top.surface]!.scatter ?? 0) > 0 ? top.item.r * 0.35 : 0.008;
+      out.push({ x: top.item.x + rng.range(-loose, loose), ground: top.ground, surface: top.surface, stack, due: dueOf(top.surface) });
     }
     const ranked = this.surfaces.map((_, i) => i).sort((a, b) => due[b]! - due[a]!);
     for (const si of ranked.slice(0, 3)) for (let i = 0; i < 5; i++) out.push(this.anywhere(si, base, dueOf(si), rng));
@@ -233,6 +234,7 @@ export class Settler {
    */
   private settle(id: number, kind: string, z: number, r: number, x: number, ground: number, surface: number, rng: Rng, stackCap: number): Body | null {
     const same = (b: Body) => b.surface === surface && Math.abs(b.ground - ground) < 0.03;
+    const overhead = (this.surfaces[surface]!.scatter ?? 0) > 0;
     const upright = this.halfHeight(kind, r);
     let lift = 0;
     let support: Body | null = null;
@@ -242,8 +244,9 @@ export class Settler {
       const reach = (b.item.r + r) * (stackCap > 0 ? 0.62 : 0.75);
       const dx = Math.abs(b.item.x - x);
       if (dx >= reach) continue;
+      // Seen from above, something lying on another rises only a little on screen.
       const top = b.ground - (b.item.y - b.h);
-      const l = top * 0.85 * (1 - (dx / reach) ** 2);
+      const l = top * (overhead ? 0.4 : 0.85) * (1 - (dx / reach) ** 2);
       if (l > lift) {
         lift = l;
         support = b;

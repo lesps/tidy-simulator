@@ -1,5 +1,8 @@
 import { Level } from '../core/Level';
 import type { Item } from '../core/Item';
+
+/** Half a fingertip, in view pixels: about 22 points on an iPhone, so every item can be tapped as if 44 points across. */
+const FINGER = 20;
 import { TIPPED_HALF } from '../gen/Settle';
 import { Basket, CATEGORY } from '../core/Basket';
 import { AssetLoader } from './AssetLoader';
@@ -236,10 +239,29 @@ export class BoardView {
   // ---- hit testing ----
 
   targetAt(p: Point): BoardTarget | null {
-    const items = this.level.pile.items();
+    const items = this.level.pile.items().filter((it) => !it.hidden && !this.hidden.has(`p${it.id}`));
+    const pile = this.level.pile;
+    const item = (it: Item): BoardTarget => ({ type: 'item', id: it.id, kind: it.kind });
+    // A finger's reach from an item's middle: at least about 44 points across, however small the item.
+    const reach = (it: Item) => Math.max(this.layout.radiusPx(it.r) * 0.6, FINGER);
+    // Nearest uncovered item whose reach the tap is in: what a finger landing in a crowd most likely meant.
+    const nearestFree = (): Item | null => {
+      let best: Item | null = null;
+      let bestD = Infinity;
+      for (const it of items) {
+        if (!pile.isFree(it.id)) continue;
+        const c = this.itemPoint(it);
+        const d = Math.hypot(p.x - c.x, p.y - c.y) / reach(it);
+        if (d < 1 && d < bestD) {
+          best = it;
+          bestD = d;
+        }
+      }
+      return best;
+    };
+    // First the art itself: the topmost picture under the finger.
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]!;
-      if (it.hidden || this.hidden.has(`p${it.id}`)) continue;
       const c = this.itemPoint(it);
       const scale = this.itemScale(it);
       // Undo the item's lean (and its mirror) to test the tap against the art.
@@ -248,14 +270,18 @@ export class BoardView {
       const dy = p.y - c.y;
       const lx = (dx * Math.cos(t) - dy * Math.sin(t)) * (it.flip ? -1 : 1);
       const ly = dx * Math.sin(t) + dy * Math.cos(t);
-      if (this.assets.get(it.kind).hitsLocal(lx / scale, ly / scale)) return { type: 'item', id: it.id, kind: it.kind };
+      if (!this.assets.get(it.kind).hitsLocal(lx / scale, ly / scale)) continue;
+      // A covered thing's edge peeking out next to something that can be picked up: the finger meant that one.
+      if (!pile.isFree(it.id)) return item(nearestFree() ?? it);
+      return item(it);
     }
-    // Forgiving second pass for fingers that land just off an item's pixels.
+    // Then, off the pixels, the nearest uncovered item in reach, or the topmost of whatever is under the finger.
+    const near = nearestFree();
+    if (near) return item(near);
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]!;
-      if (it.hidden || this.hidden.has(`p${it.id}`)) continue;
       const c = this.itemPoint(it);
-      if (Math.hypot(p.x - c.x, p.y - c.y) < this.layout.radiusPx(it.r) * 0.6) return { type: 'item', id: it.id, kind: it.kind };
+      if (Math.hypot(p.x - c.x, p.y - c.y) < this.layout.radiusPx(it.r) * 0.6) return item(it);
     }
     for (const c of this.level.containers.values()) {
       if (c.open) continue;

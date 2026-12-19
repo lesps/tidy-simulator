@@ -356,5 +356,37 @@ describe('screens', () => {
     expect(g.level.furniture.every((f: { top?: boolean }) => f.top)).toBe(true);
     expect(g.level.pile.items().every((it: { surface?: number }) => it.surface !== undefined)).toBe(true);
   });
+
+  it('a tap counts for an item within a comfortable finger reach, and goes to the uncovered item nearby', async () => {
+    const { app } = await boot();
+    app.startRun();
+    app.playStop();
+    await settle();
+    const g = screenOf(app);
+    frame(app, 30);
+    const board = g.board;
+    const pile = g.level.pile;
+    const free = pile.freeItems();
+    // A finger about 44 points across: a tap up to 20 view pixels from an uncovered item's middle picks it,
+    // when no other item's picture is there.
+    const lone = free.find((it: { id: number; x: number; y: number }) => {
+      const c = board.itemPoint(it);
+      return pile.items().every((o: { id: number }) => o.id === it.id || Math.hypot(board.itemPoint(o).x - (c.x + 20), board.itemPoint(o).y - c.y) > 60);
+    });
+    if (lone) {
+      const c = board.itemPoint(lone);
+      expect(board.targetAt({ x: c.x + 19, y: c.y })?.id).toBe(lone.id);
+    }
+    // Where a covered item and an uncovered one are both in reach, the uncovered one wins.
+    for (const it of free) {
+      const c = board.itemPoint(it);
+      const under = pile.items().find((o: { id: number }) => !pile.isFree(o.id) && Math.hypot(board.itemPoint(o).x - c.x, board.itemPoint(o).y - c.y) < 18);
+      if (!under) continue;
+      const u = board.itemPoint(under);
+      const mid = { x: (c.x + u.x) / 2, y: (c.y + u.y) / 2 };
+      const got = board.targetAt(mid);
+      expect(got && pile.isFree(got.id), `tap between ${it.id} and ${under.id}`).toBe(true);
+    }
+  });
 });
 

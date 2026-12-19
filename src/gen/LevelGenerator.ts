@@ -15,7 +15,7 @@ export const GENERATOR_VERSION = 6;
 /** Items in a furnished room are drawn this much smaller than in an open heap, so the furniture reads. */
 const ROOM_SCALE = 0.85;
 /** Seen from above, items are drawn smaller still, so a low carpet of them covers the room. */
-export const TOP_SCALE = 0.72;
+export const TOP_SCALE = 0.76;
 
 /** The pile area is 1 wide and this tall, in item-radius units. */
 export const PILE_HEIGHT = 1.2;
@@ -81,7 +81,7 @@ export class LevelGenerator {
     const knobs: Knobs = { ...profile };
     let best: GeneratedLevel | null = null;
     let tries = 0;
-    for (let attempt = 0; attempt < (this.settler && !this.freeHeap ? 14 : 8) || (!best && attempt < 30); attempt++) {
+    for (let attempt = 0; attempt < (this.settler && !this.freeHeap ? 20 : 8) || (!best && attempt < 30); attempt++) {
       tries++;
       const built = this.build(seed, knobs, rng.fork(`attempt${attempt}`));
       if (!built) continue;
