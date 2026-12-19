@@ -48,6 +48,11 @@ export class GameScreen implements Screen {
   private now = 0;
   private lastAction = 0;
   private doneAt: number | null = null;
+  /** When the empty room started to show, after the last basket closed. */
+  private revealAt: number | null = null;
+  private get revealFor(): number {
+    return Motion.reduced ? 0.6 : 1.3;
+  }
   private lost = false;
   /** Watch mode (?demo in the address): the game taps for itself, to check a build by eye. */
   autoplay = false;
@@ -111,7 +116,11 @@ export class GameScreen implements Screen {
     this.fx.update(now);
     if (this.mode.idleHints && this.board.hintId === null && !this.doneAt && now - this.lastAction > IDLE_HINT) this.showHint(false);
     if (this.autoplay && !this.doneAt && now > this.nextAuto) this.autoTap();
-    if (this.doneAt !== null && !this.overlay && now > this.doneAt && !this.board.busy) this.openOverlay();
+    if (this.doneAt !== null && !this.overlay && now > this.doneAt && !this.board.busy) {
+      // A tidied room shows itself, empty and furnished, before the card.
+      if (!this.lost && !this.autoplay && this.revealAt === null) this.reveal();
+      if (this.lost || this.autoplay || now > this.revealAt! + this.revealFor) this.openOverlay();
+    }
     for (const [tool, b] of this.toolButtons) {
       const left = tool === 'undo' ? this.session.undos : this.mode.left(tool);
       b.label = left === null ? TOOL_LABEL[tool] : `${TOOL_LABEL[tool]} (${left})`;
@@ -182,11 +191,6 @@ export class GameScreen implements Screen {
     if (t?.type === 'item') this.tapItem(t.id);
     else if (t?.type === 'tray') this.tapTray(t.id);
     else if (t?.type === 'container') this.openContainer(t.id);
-    else if (t?.type === 'decor') {
-      this.board.nudgeDecor(t.index);
-      if (!this.decorSeen) this.say("That one isn't part of this tidy-up. Look for what the baskets want.");
-      this.decorSeen = true;
-    }
   }
 
   /** A tap on a drawer opens it; the chest waits for its key. */
@@ -205,7 +209,6 @@ export class GameScreen implements Screen {
     const t = press.target;
     if (!t) return;
     const at = t.type === 'item' ? press.at : t.at;
-    if (t.type === 'decor') return;
     const name =
       t.type === 'container'
         ? t.id === 'chest'
@@ -467,7 +470,6 @@ export class GameScreen implements Screen {
 
   private readonly timers: { at: number; run: () => void }[] = [];
   private dustSeen = false;
-  private decorSeen = false;
   /** How many of the mode's first-run tips have shown. */
   private tipsShown = 0;
   private nextFindAt = 0;
@@ -528,6 +530,7 @@ export class GameScreen implements Screen {
     this.overlay = null;
     this.ending = null;
     this.doneAt = null;
+    this.revealAt = null;
     this.lost = false;
     this.persist();
   }
@@ -576,6 +579,27 @@ export class GameScreen implements Screen {
     this.app.sfx.win();
     if (this.autoplay) return;
     this.ending = this.mode.win({ ...this.scorer.result(), stars });
+  }
+
+  private reveal(): void {
+    this.revealAt = this.now;
+    if (Motion.reduced) return;
+    // A sparkle on every surface that held clutter.
+    for (const f of this.level.furniture) this.fx.sparkle({ x: f.x + f.w / 2, y: f.y + Math.min(f.h / 2, 24) }, 8);
+  }
+
+  /** A soft shine sweeping across the tidy room. */
+  private drawReveal(ctx: CanvasRenderingContext2D): void {
+    if (this.revealAt === null || this.overlay || Motion.reduced) return;
+    const k = (this.now - this.revealAt) / this.revealFor;
+    if (k < 0 || k > 1) return;
+    const x = -80 + k * (VIEW_W + 160);
+    const g = ctx.createLinearGradient(x - 60, 0, x + 60, 0);
+    g.addColorStop(0, 'rgba(255, 253, 247, 0)');
+    g.addColorStop(0.5, 'rgba(255, 253, 247, 0.35)');
+    g.addColorStop(1, 'rgba(255, 253, 247, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, this.board.layout.pileY - 10, VIEW_W, this.board.layout.pileH + 20);
   }
 
   private openOverlay(): void {
@@ -642,6 +666,7 @@ export class GameScreen implements Screen {
     if (this.now < this.board.peekUntil) Text.draw(ctx, 'Peeking…', VIEW_W / 2, 584, { size: 12, color: '#fffdf7', outline: '#2a1d2c' });
     if (this.label && this.now < this.label.until) this.drawLabel(ctx, this.label.text, this.label.at);
     if (this.toast && this.now < this.toast.until) this.drawToast(ctx, this.toast.text);
+    this.drawReveal(ctx);
     if (this.overlay) this.drawOverlay(ctx);
   }
 

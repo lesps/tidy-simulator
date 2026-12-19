@@ -13,7 +13,7 @@ const ROW = 64;
 const LINE = 15;
 const GET_W = 66;
 const INTRO = 'Earn them with 3 stars at a run stop. Each stop gives more at higher heat, and finishing a run gives one.';
-const BRANCHES: PlanNode['branch'][] = ['Rooms', 'Trinkets', 'Tools', 'Perks'];
+const BRANCHES: PlanNode['branch'][] = ['Rooms', 'Furniture', 'Trinkets', 'Tools', 'Perks'];
 
 /** Spends keepsakes on new rooms, trinkets, slots, shop tools and perks. */
 export class HousePlanScreen extends MenuScreen {
@@ -46,7 +46,7 @@ export class HousePlanScreen extends MenuScreen {
 
   private iconOf(n: PlanNode): string | null {
     const u = n.unlock;
-    return u.type === 'room' ? iconFor('emblem', u.id) : u.type === 'trinket' ? iconFor('trinket', u.id) : u.type === 'tool' ? iconFor('tool', u.id) : u.type === 'slot' ? 'ui_trinket_slot' : null;
+    return u.type === 'room' ? iconFor('emblem', u.id) : u.type === 'style' ? iconFor('emblem', u.room) : u.type === 'trinket' ? iconFor('trinket', u.id) : u.type === 'tool' ? iconFor('tool', u.id) : u.type === 'slot' ? 'ui_trinket_slot' : null;
   }
 
   protected layout(): void {

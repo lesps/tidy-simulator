@@ -11,7 +11,7 @@ Play it at https://lesps.github.io/tidy-simulator/. On a phone, use Share > Add 
 - **Choosing:** drag an item onto any basket that wants it, or onto the tray. A quick tap still works: it goes straight in when only one basket wants the item, and when two do, the item lights up with those baskets and your next tap picks one. Tray items can be dragged or tapped into a basket the same way.
 - **Covered items:** items that something is resting on look darker. Tapping one shakes whatever is on top of it.
 - **Stacks:** later levels pile mixed items on top of each other, so you dig from the top down.
-- **Clutter:** every stop is a big, deep heap, and under it lies scenery: things from the same room that no basket wants this time. Scenery can't be picked up (a tap gives it a nudge); it never changes what the level asks for (`src/gen/Clutter.ts`).
+- **Furniture and a spotless finish:** each area is furnished (a big piece, a small piece and a rug, `src/data/furniture.ts`), and the clutter lies in piles on their surfaces: on the shelves, the table top, the sofa, the rug. Everything on screen goes in a basket, so every stop ends with the room empty; it shows for a moment, with a shine across it, before the stop's card. Until a piece's art is in, a plain stand-in of the right shape is drawn.
 - **Look-alikes:** muffins, cupcakes, donuts, cookies and mugs come in varieties. Press and hold any item, basket icon or tray item to see its name.
 - **Stars and losing:** 3 stars for no spills, 2 for one, 1 for two. A third spill ends the stop.
 - **Tray:** 5 slots, dropping to 4 on harder stops.
@@ -27,7 +27,7 @@ A run is a trip through the house: a handful of short stops dealt from the rooms
 - **Shop:** three offers between stops, weighted by rarity. Charges (Undo, Magnifier, Peek, Second chance) are used up; passives (Bigger tray, Wider counter, Neat freak, Sweet tooth) last the run. Tools only ever add options: board changes are applied after the level is made.
 - **Trinkets** are tradeoffs worn before a run, as many as you have slots. Each has heat (+ harder, - easier). Total heat sets the coin multiplier (+25% per heat) and lowers the 3-star target.
 - **Losing a stop** ends the run, unless Second wind gives a spare life. Second chance (a rare tool) empties the tray back onto the pile once, for no stars.
-- **Keepsakes:** 3 stars at a stop earns that area's keepsake for each heat tier up to the run's heat (0, 2, 4, 6, 8), and finishing a run earns one. They buy nodes on the **house plan**: rooms for the deck, trinkets, trinket slots, shop tools and perks. Nothing on the plan makes levels easier.
+- **Keepsakes:** 3 stars at a stop earns that area's keepsake for each heat tier up to the run's heat (0, 2, 4, 6, 8), and finishing a run earns one. They buy nodes on the **house plan**: rooms for the deck, furniture styles, trinkets, trinket slots, shop tools and perks. Nothing on the plan makes levels easier.
 - **Rooms:** the Kitchen, then the Living room, Bedroom, Study, Bathroom, Craft room, Attic and Garage, bought on the house plan (3 to 6 keepsakes, rising). Each room has three areas with their own backdrop. Each room after the Kitchen adds a twist:
   - **Living room, category baskets:** some slots take any item of a kind, such as "something to read", marked "any" and cycling through what fits.
   - **Bedroom, pairs:** some baskets want a pair, both halves of one sock, shoe or earring.
@@ -38,7 +38,7 @@ A run is a trip through the house: a handful of short stops dealt from the rooms
   - **Garage, boxes:** some baskets are boxes, packed straight from the pile, never from the tray.
 - **Feel:** items drop into the pile when a level starts, tumble a little as they fly, and pop into their basket slot; baskets dip as they fill and sparkle as they close; a spill shakes the board; a finished level gets confetti and its stars pop in one at a time. Every effect is short, nothing waits on one, a tap on the end card shows it all at once, and the phone's reduce-motion setting turns the movement off. On Android a light buzz goes with landings, closes and spills while sound is on.
 - **Trinkets:** four to start (Long lease, Quick tidy, Small tray, Cozy blanket); the other five are on the house plan, and the run setup lists them as locked.
-- **Your house:** the house plan's **See your house** shows each room messy until every area has a keepsake, then tidy, with the keepsakes earned standing in it.
+- **Your house:** the house plan's **See your house** shows each room messy until every area has a keepsake, then tidy, with the keepsakes earned standing in it. Tapping a room you have opens its furniture: Classic to start, Cottage and Retro bought on the house plan (2 and 3 keepsakes, after the room itself). Looks only; a style shows as coming soon until its art is in.
 - **Recipe box:** every item you put away is collected, room by room.
 
 ## Saves and backups

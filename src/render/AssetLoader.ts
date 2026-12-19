@@ -16,6 +16,10 @@ export interface SpriteInfo {
   slotSize?: [number, number];
   /** Room pictures: where the room's three keepsakes stand, in picture pixels. */
   keepsakeSpots?: [number, number][];
+  /** Furniture: where item centres may land, as fractions of the box, when the art moves a surface. */
+  spots?: [number, number, number, number][];
+  /** Furniture: the style's name, when the art names it. */
+  styleName?: string;
 }
 
 export interface ArtManifest {

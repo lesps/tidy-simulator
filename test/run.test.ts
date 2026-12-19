@@ -322,3 +322,40 @@ describe('the house plan', () => {
     }
   });
 });
+
+describe('furniture styles', () => {
+  it('every room has two styles to buy, after the room itself', () => {
+    for (const room of RUN_ROOMS)
+      for (const style of ['b', 'c']) {
+        const node = PLAN.find((n) => n.id === `style_${room.id}_${style}`);
+        expect(node, `${room.id} ${style}`).toBeDefined();
+        expect(node!.branch).toBe('Furniture');
+        expect(node!.requires).toEqual(room.id === 'kitchen' ? [] : [`room_${room.id}`]);
+      }
+  });
+
+  it('a bought style can be picked; a save keeps the pick and drops nonsense', () => {
+    const m = new Meta(new MemoryStore());
+    expect(m.styleFor('kitchen')).toBe('a');
+    expect(m.chooseStyle('kitchen', 'b')).toBe(false);
+    m.data.bonusKeepsakes = 10;
+    expect(m.buy('style_kitchen_b')).toBe(true);
+    expect(m.stylesFor('kitchen')).toEqual(['a', 'b']);
+    expect(m.chooseStyle('kitchen', 'b')).toBe(true);
+    expect(m.styleFor('kitchen')).toBe('b');
+    expect(Meta.clean(JSON.parse(JSON.stringify(m.data))).furniture).toEqual({ kitchen: 'b' });
+    expect(Meta.clean({ ...m.data, furniture: { kitchen: 'zz', nowhere: 'b', study: 7 } }).furniture).toEqual({});
+    const other = Meta.clean({ ...m.data, furniture: {}, bought: [] });
+    expect(Meta.merge(other, m.data).furniture).toEqual({ kitchen: 'b' });
+    expect(m.chooseStyle('kitchen', 'a')).toBe(true);
+    expect(m.styleFor('kitchen')).toBe('a');
+  });
+
+  it('a style shows as coming soon until its art is in', () => {
+    const m = new Meta(new MemoryStore(), () => true, (room, style) => !(room === 'kitchen' && style === 'c'));
+    m.data.bonusKeepsakes = 10;
+    expect(m.check(PLAN.find((n) => n.id === 'style_kitchen_c')!)).toBe('soon');
+    expect(m.check(PLAN.find((n) => n.id === 'style_kitchen_b')!)).toBe('ok');
+  });
+});
+

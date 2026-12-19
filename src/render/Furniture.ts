@@ -1,0 +1,72 @@
+import type { FurnitureData } from '../core/Level';
+import { PIECES, SHAPE_SPOTS, Shape } from '../data/furniture';
+import type { AssetLoader } from './AssetLoader';
+
+/** Placeholder colours per style, until a piece's art is in: Classic, Cottage, Retro. */
+const WOOD: Record<string, [string, string]> = {
+  a: ['#c98f5c', '#a86d3f'],
+  b: ['#e9d6b8', '#c4a983'],
+  c: ['#e0864f', '#b85f2e'],
+};
+const RUG: Record<string, string> = { a: '#c7836b', b: '#a9c3a0', c: '#e6b84f' };
+const OUTLINE = 'rgba(42, 29, 44, 0.55)';
+
+/** Splits `furn_<piece>_<style>` back into its parts. */
+export function parseSprite(sprite: string): { piece: string; style: string } {
+  const m = /^furn_(.+)_([a-z])$/.exec(sprite);
+  return m ? { piece: m[1]!, style: m[2]! } : { piece: '', style: 'a' };
+}
+
+/** Draws one piece into its box: the art when it's in, otherwise a simple stand-in of the right shape. */
+export function drawFurniture(ctx: CanvasRenderingContext2D, assets: AssetLoader, f: FurnitureData): void {
+  if (assets.has(f.sprite)) {
+    const s = assets.get(f.sprite);
+    const k = f.w / s.w;
+    s.draw(ctx, f.x + s.anchor[0] * k, f.y + s.anchor[1] * k, k);
+    return;
+  }
+  const { piece, style } = parseSprite(f.sprite);
+  const shape: Shape = PIECES[piece]?.shape ?? 'small';
+  const [light, dark] = WOOD[style] ?? WOOD.a!;
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = OUTLINE;
+  const box = (x: number, y: number, w: number, h: number, fill: string, r = 6) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fill();
+    ctx.stroke();
+  };
+  // Each surface sits a little below its spot, where items rest on it.
+  const boards = SHAPE_SPOTS[shape].map(([, , , b]) => f.y + b * f.h + 12);
+  switch (shape) {
+    case 'rug':
+      box(f.x, f.y, f.w, f.h, RUG[style] ?? RUG.a!, 18);
+      ctx.strokeStyle = 'rgba(255, 253, 247, 0.6)';
+      ctx.beginPath();
+      ctx.roundRect(f.x + 8, f.y + 8, f.w - 16, f.h - 16, 12);
+      ctx.stroke();
+      break;
+    case 'shelf':
+      box(f.x, f.y, f.w, f.h, dark);
+      ctx.fillStyle = 'rgba(42, 29, 44, 0.18)';
+      ctx.fillRect(f.x + 8, f.y + 8, f.w - 16, f.h - 16);
+      for (const y of boards) box(f.x + 4, Math.min(y, f.y + f.h - 12), f.w - 8, 8, light, 2);
+      break;
+    case 'seat': {
+      const seat = boards[0]!;
+      box(f.x + 6, f.y, f.w - 12, seat - f.y + 6, dark, 14);
+      box(f.x, seat - 4, f.w, f.y + f.h - seat - 10, light, 12);
+      box(f.x + 10, f.y + f.h - 16, 14, 16, dark, 3);
+      box(f.x + f.w - 24, f.y + f.h - 16, 14, 16, dark, 3);
+      break;
+    }
+    default: {
+      const top = Math.min(boards[0]!, f.y + 30);
+      box(f.x + 10, top + 8, f.w - 20, f.y + f.h - top - 8, dark, 4);
+      box(f.x, top - 4, f.w, 12, light, 4);
+    }
+  }
+  ctx.restore();
+}

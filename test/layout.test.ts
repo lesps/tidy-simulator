@@ -247,6 +247,9 @@ describe('text fits on an iPhone screen', () => {
     look('settings');
     app.openHouse();
     look('house');
+    const { KITCHEN } = await import('../src/data/rooms');
+    app.openFurnish(KITCHEN);
+    look('furnish');
     // Plenty of keepsakes, a room and a slot bought, trinkets worn: every row state shows.
     app.meta.data.bonusKeepsakes = 40;
     app.meta.buy('slot_2');
@@ -260,6 +263,9 @@ describe('text fits on an iPhone screen', () => {
     look('run setup, trinkets worn');
     app.openPlan();
     look('house plan, some bought');
+    app.meta.data.bought.push('style_kitchen_b', 'style_kitchen_c');
+    app.openFurnish(KITCHEN);
+    look('furnish, styles bought');
     app.openRun();
     look('run map');
     expect(report).toEqual({});

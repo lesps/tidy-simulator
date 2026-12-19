@@ -71,6 +71,55 @@ function pressLabel(group: { buttons: { label: string; enabled: boolean; onClick
 }
 
 describe('screens', () => {
+  it('a stop is furnished for its area, and nothing on the board is scenery', async () => {
+    const { app } = await boot();
+    app.startRun();
+    app.playStop();
+    await settle();
+    const g = screenOf(app);
+    const area = app.run!.area;
+    const { AREA_FURNITURE } = await import('../src/data/furniture');
+    expect(g.level.furniture.map((f: { sprite: string }) => f.sprite)).toEqual(AREA_FURNITURE[area]!.map((f) => `furn_${f.piece}_a`));
+    expect('decor' in g.level).toBe(false);
+    frame(app, 2);
+  });
+
+  it('a tidied stop shows the empty room for a moment before its card', async () => {
+    const { app } = await boot();
+    app.startRun();
+    app.playStop();
+    await settle();
+    const g = screenOf(app);
+    for (let i = 0; i < 400 && !g.doneAt; i++) {
+      move(g);
+      frame(app, 6);
+    }
+    if (g.lost) return;
+    expect(g.level.pile.size).toBe(0);
+    for (let i = 0; i < 60 && g.revealAt === null; i++) frame(app);
+    expect(g.revealAt).not.toBeNull();
+    expect(g.overlay).toBeNull();
+    frame(app, 20);
+    expect(g.overlay).not.toBeNull();
+  });
+
+  it('a room furnished in another style plays in it; the furnish screen picks it', async () => {
+    const { app } = await boot();
+    const { KITCHEN } = await import('../src/data/rooms');
+    app.meta.data.bought.push('style_kitchen_b');
+    app.openHouse();
+    frame(app);
+    app.openFurnish(KITCHEN);
+    frame(app);
+    expect(pressLabel(screenOf(app).rows, /^Use$/)).toBe(true);
+    expect(app.meta.styleFor('kitchen')).toBe('b');
+    frame(app);
+    app.startRun();
+    app.playStop();
+    await settle();
+    expect(screenOf(app).level.furniture.every((f: { sprite: string }) => f.sprite.endsWith('_b'))).toBe(true);
+  });
+
   it('home, plan, recipe box and settings draw without errors', async () => {
     const { app } = await boot();
     for (const open of ['home', 'openPlan', 'openHouse', 'openBox', 'openSettings', 'openSetup'] as const) {

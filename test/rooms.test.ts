@@ -8,7 +8,8 @@ import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { LevelGenerator } from '../src/gen/LevelGenerator';
 import { Rng } from '../src/gen/Rng';
 import { applyRule, replay } from '../src/gen/RoomRules';
-import { addClutter } from '../src/gen/Clutter';
+import { AREA_FURNITURE, PIECES, STYLES, pileRegions, sceneFurniture } from '../src/data/furniture';
+import { PILE_HEIGHT } from '../src/gen/LevelGenerator';
 import { ItemData } from '../src/core/Item';
 
 const manifest = JSON.parse(readFileSync('public/art/manifest.json', 'utf8')) as {
@@ -160,22 +161,50 @@ describe('twist rules', () => {
   });
 });
 
-describe('scenery clutter', () => {
-  it('uses only kinds no basket wants, survives a save, and leaves the perfect run alone', () => {
+describe('furniture', () => {
+  it('every area has a rug, a big piece and a small piece, with surfaces inside the pile', () => {
+    for (const room of RUN_ROOMS)
+      for (const area of room.areas) {
+        const f = AREA_FURNITURE[area.id];
+        expect(f, area.id).toBeDefined();
+        expect(f!.map((x) => PIECES[x.piece]!.shape)[0]).toBe('rug');
+        for (const r of pileRegions(area.id)) {
+          expect(r.x0, area.id).toBeGreaterThanOrEqual(0);
+          expect(r.x1, area.id).toBeLessThanOrEqual(1);
+          expect(r.y0, area.id).toBeGreaterThanOrEqual(0);
+          expect(r.y1, area.id).toBeLessThanOrEqual(PILE_HEIGHT);
+        }
+      }
+  });
+
+  it('puts every item on a furniture surface, keeps the perfect run, and the room ends empty', () => {
     const curve = new DifficultyCurve();
     for (const room of RUN_ROOMS) {
-      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 10 }).generate(`clutter:${room.id}`, curve.profileAt(0.3));
+      const area = room.areas[1]!;
+      const regions = pileRegions(area.id);
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 10, regions }).generate(`furniture:${room.id}`, curve.profileAt(0.5));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString('r'));
-      const spec = addClutter(ruled.spec, room.kinds, CATALOG, Rng.fromString('c'));
-      const wanted = new Set(spec.baskets.flat());
-      expect(spec.decor!.length, room.id).toBeGreaterThan(5);
-      for (const d of spec.decor!) {
-        expect(wanted.has(d.kind)).toBe(false);
-        expect(spec.items.some((it) => it.kind === d.kind)).toBe(false);
+      const spec = { ...ruled.spec, furniture: sceneFurniture(area.id, 'b') };
+      for (const it of spec.items) {
+        const on = regions.some((r) => it.x >= r.x0 - 1e-9 && it.x <= r.x1 + 1e-9 && it.y >= r.y0 - 1e-9 && it.y <= r.y1 + 1e-9);
+        expect(on, `${area.id} item ${it.id} at ${it.x.toFixed(3)},${it.y.toFixed(3)}`).toBe(true);
       }
-      expect(replay(spec, ruled.witness), room.id).not.toBeNull();
+      const done = replay(spec, ruled.witness);
+      expect(done, room.id).not.toBeNull();
+      // Every item ends in a basket: nothing is left lying in the room.
+      expect(done!.size, room.id).toBe(spec.items.length);
       const lv = Level.fromSpec(spec);
-      expect(Level.fromState(JSON.parse(JSON.stringify(lv.toState()))).decor).toEqual(lv.decor);
+      expect(lv.furniture.map((f) => f.sprite)).toEqual(AREA_FURNITURE[area.id]!.map((f) => `furn_${f.piece}_b`));
+      expect(Level.fromState(JSON.parse(JSON.stringify(lv.toState()))).furniture).toEqual(lv.furniture);
+      expect(lv.clone().furniture).toEqual(lv.furniture);
     }
+  });
+
+  it('a manifest entry can move a piece\'s surfaces', () => {
+    const area = 'kitchen:pantry';
+    const plain = pileRegions(area);
+    const moved = pileRegions(area, (sprite) => (sprite.startsWith('furn_pantry_shelf') ? [[0.2, 0.3, 0.8, 0.4]] : undefined));
+    expect(moved.length).toBe(plain.length - 2);
+    expect(STYLES.map((x) => x.id)).toEqual(['a', 'b', 'c']);
   });
 });

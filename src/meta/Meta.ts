@@ -1,3 +1,5 @@
+import { DEFAULT_STYLE, STYLES, StyleId } from '../data/furniture';
+import { RUN_ROOMS } from '../data/rooms';
 import { PERKS } from '../data/perks';
 import { PLAN, planById, PlanNode } from '../data/plan';
 import { STARTER_TOOLS, TOOLS } from '../data/tools';
@@ -33,6 +35,8 @@ export interface MetaData {
   fromStars: number;
   records: Records;
   sound: boolean;
+  /** Room id -> the furniture style picked for it; rooms not listed use Classic. */
+  furniture: Record<string, string>;
   /** When a backup was last exported, in ms. */
   lastExport: number | null;
 }
@@ -55,7 +59,17 @@ export function emptyMeta(): MetaData {
     records: { runs: 0, runsWon: 0, bestHeat: -99, bestStreak: 0, bestCoins: 0 },
     sound: true,
     lastExport: null,
+    furniture: {},
   };
+}
+
+/** Keeps only known rooms and known styles. */
+function cleanStyles(x: unknown): Record<string, string> {
+  if (!x || typeof x !== 'object') return {};
+  const rooms = new Set(RUN_ROOMS.map((r) => r.id));
+  const out: Record<string, string> = {};
+  for (const [room, style] of Object.entries(x as Record<string, unknown>)) if (rooms.has(room) && STYLES.some((s) => s.id === style)) out[room] = style as string;
+  return out;
 }
 
 const strings = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === 'string'))] : []);
@@ -68,6 +82,8 @@ export class Meta {
     private readonly store: Store,
     /** Whether a room's art is all here, so it can be offered. */
     private readonly roomReady: (roomId: string) => boolean = () => true,
+    /** Whether a furniture style's art is all here for a room. */
+    private readonly styleReady: (roomId: string, style: string) => boolean = () => true,
   ) {
     this.data = Meta.clean(readJson(store, KEY));
     this.fitEquipped();
@@ -97,6 +113,7 @@ export class Meta {
       },
       sound: r.sound !== false,
       lastExport: typeof r.lastExport === 'number' ? r.lastExport : null,
+      furniture: cleanStyles(r.furniture),
     };
   }
 
@@ -110,6 +127,7 @@ export class Meta {
       found: [...new Set([...x.found, ...y.found])],
       keepsakes: [...new Set([...x.keepsakes, ...y.keepsakes])],
       bonusKeepsakes: Math.max(x.bonusKeepsakes, y.bonusKeepsakes),
+      furniture: { ...y.furniture, ...x.furniture },
       fromStars: Math.max(x.fromStars, y.fromStars),
       records: {
         runs: Math.max(x.records.runs, y.records.runs),
@@ -157,6 +175,7 @@ export class Meta {
   check(node: PlanNode): BuyCheck {
     if (this.isBought(node.id)) return 'bought';
     if (node.unlock.type === 'room' && !this.roomReady(node.unlock.id)) return 'soon';
+    if (node.unlock.type === 'style' && !this.styleReady(node.unlock.room, node.unlock.style)) return 'soon';
     if (!node.requires.every((r) => this.isBought(r))) return 'locked';
     if (node.feat && this.data.records[node.feat.stat] < node.feat.min) return 'feat';
     if (this.points < node.cost) return 'points';
@@ -200,6 +219,33 @@ export class Meta {
   /** Rooms in the run deck: the Kitchen always, others once bought and drawn. */
   get rooms(): string[] {
     return ['kitchen', ...this.unlocked('room').filter((id) => this.roomReady(id))];
+  }
+
+  // ---- furniture ----
+
+  /** Styles a room can use: Classic, plus any bought. */
+  stylesFor(roomId: string): StyleId[] {
+    const bought = new Set(
+      this.data.bought.flatMap((id) => {
+        const u = planById(id)?.unlock;
+        return u?.type === 'style' && u.room === roomId ? [u.style] : [];
+      }),
+    );
+    return STYLES.filter((s) => s.id === DEFAULT_STYLE || bought.has(s.id)).map((s) => s.id);
+  }
+
+  /** The style a room is furnished in now. */
+  styleFor(roomId: string): StyleId {
+    const pick = this.data.furniture[roomId] as StyleId | undefined;
+    return pick && this.stylesFor(roomId).includes(pick) ? pick : DEFAULT_STYLE;
+  }
+
+  chooseStyle(roomId: string, style: string): boolean {
+    if (!this.stylesFor(roomId).includes(style as StyleId)) return false;
+    if (style === DEFAULT_STYLE) delete this.data.furniture[roomId];
+    else this.data.furniture[roomId] = style;
+    this.save();
+    return true;
   }
 
   // ---- trinkets and perk for the next run ----

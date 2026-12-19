@@ -5,7 +5,7 @@ import { RUN_ROOMS } from '../data/rooms';
 import { DifficultyCurve } from '../gen/DifficultyCurve';
 import { LevelGenerator } from '../gen/LevelGenerator';
 import { Rng } from '../gen/Rng';
-import { addClutter } from '../gen/Clutter';
+import { pileRegions, roomPieces, sceneFurniture, spriteId, StyleId } from '../data/furniture';
 import { applyRule } from '../gen/RoomRules';
 import { oldStars } from '../meta/Legacy';
 import { Meta } from '../meta/Meta';
@@ -22,6 +22,7 @@ import { CollectionScreen } from './CollectionScreen';
 import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
 import { HousePlanScreen } from './HousePlanScreen';
+import { FurnishScreen } from './FurnishScreen';
 import { HouseScreen } from './HouseScreen';
 import { DemoMode, RunMode } from './PlayMode';
 import { RunEndScreen, RunScreen } from './RunScreen';
@@ -57,7 +58,7 @@ export class App {
   ) {
     this.ctx = canvas.getContext('2d')!;
     for (const r of RUN_ROOMS) for (const a of r.areas) this.areas.set(a.id, a);
-    this.meta = new Meta(store, (id) => this.roomReady(id));
+    this.meta = new Meta(store, (id) => this.roomReady(id), (room, style) => roomPieces(room).every((p) => this.assets.has(spriteId(p, style as StyleId))));
     // Stars from the fixed levels earlier versions had become keepsakes.
     this.meta.absorbStars(oldStars(readJson(store, 'progress')));
     this.sfx.enabled = this.meta.data.sound;
@@ -115,9 +116,10 @@ export class App {
     const room = RUN_ROOMS.find((r) => r.id === q.get('demo')) ?? RUN_ROOMS[0]!;
     this.after('Making a mess…', () => {
       const seed = `demo:${Date.now()}`;
-      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 40 }).generate(seed, new DifficultyCurve().profileAt(0.3));
+      const area = room.areas[0]!.id;
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 40, regions: this.regions(area, 'a') }).generate(seed, new DifficultyCurve().profileAt(0.3));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(seed));
-      const spec = addClutter(ruled.spec, room.kinds, CATALOG, Rng.fromString(`${seed}:clutter`));
+      const spec = { ...ruled.spec, furniture: sceneFurniture(area, 'a') };
       const game = new GameScreen(this, new DemoMode(this, room), new PlaySession(Level.fromSpec(spec)));
       game.autoplay = true;
       return game;
@@ -231,6 +233,11 @@ export class App {
     this.show(new RunScreen(this, run));
   }
 
+  /** Where clutter can lie in an area: its furniture's surfaces, as the art draws them. */
+  private regions(areaId: string, style: StyleId) {
+    return pileRegions(areaId, (sprite) => this.assets.info(sprite)?.spots, style);
+  }
+
   /** Makes the level for the run's current stop and starts it. */
   playStop(): void {
     const run = this.run;
@@ -238,10 +245,11 @@ export class App {
     this.after('Making a mess…', () => {
       const room = this.roomOf(run.area) ?? RUN_ROOMS[0]!;
       const seed = run.seedFor();
-      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 60 }).generate(seed, run.profileFor());
+      const style = this.meta.styleFor(room.id);
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 60, regions: this.regions(run.area, style) }).generate(seed, run.profileFor());
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(`${seed}:${room.rule}`));
-      const cluttered = addClutter(ruled.spec, room.kinds, CATALOG, Rng.fromString(`${seed}:clutter`));
-      const session = new PlaySession(Level.fromSpec(run.withTools(cluttered)), run.held('undo'));
+      const spec = { ...ruled.spec, furniture: sceneFurniture(run.area, style) };
+      const session = new PlaySession(Level.fromSpec(run.withTools(spec)), run.held('undo'));
       run.beginStop(session.toState());
       this.saveRun();
       this.resume.save({ screen: 'run' });
@@ -259,6 +267,11 @@ export class App {
   openHouse(): void {
     this.resume.save({ screen: 'house' });
     this.show(new HouseScreen(this));
+  }
+
+  openFurnish(room: Room): void {
+    this.resume.save({ screen: 'house' });
+    this.show(new FurnishScreen(this, room));
   }
 
   openBox(): void {

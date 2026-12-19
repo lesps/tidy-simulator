@@ -55,7 +55,7 @@ export class HouseScreen extends MenuScreen {
     const a = this.app.assets;
     const tidy = RUN_ROOMS.filter((r) => this.earned(r).every(Boolean)).length;
     Text.draw(ctx, `${tidy} of ${RUN_ROOMS.length} rooms tidied`, VIEW_W / 2, 14, { size: 16 });
-    Text.draw(ctx, 'A keepsake from every part of a room tidies it up.', VIEW_W / 2, 36, { size: 11, weight: 700, color: '#76462e' });
+    Text.draw(ctx, 'A keepsake from every part tidies a room. Tap a room to furnish it.', VIEW_W / 2, 36, { size: 11, weight: 700, color: '#76462e', maxW: W });
     if (!a.has(FRAME)) {
       Text.draw(ctx, 'The house picture is coming soon.', VIEW_W / 2, 120, { size: 14, color: '#76462e' });
       return;
@@ -73,15 +73,13 @@ export class HouseScreen extends MenuScreen {
     Text.draw(ctx, t.text, VIEW_W / 2, 607, { size: 14, color: '#fffdf7' });
   }
 
-  /** A tap on a room says how far along it is. */
+  /** A tap on a room you have opens its furniture; one you don't says where to get it. */
   protected override tap(p: Point): boolean {
     for (const room of RUN_ROOMS) {
       const box = this.slot(room.id);
       if (!box || p.x < box.x || p.x > box.x + box.w || p.y < box.y || p.y > box.y + box.h) continue;
-      const got = this.earned(room).filter(Boolean).length;
-      const open = this.app.meta.rooms.includes(room.id);
-      const text = !open ? `${room.name}: get it on the house plan` : `${room.name}: ${got} of ${room.areas.length} keepsakes`;
-      this.toast = { text, until: this.now + 2 };
+      if (this.app.meta.rooms.includes(room.id)) this.app.openFurnish(room);
+      else this.toast = { text: `${room.name}: get it on the house plan`, until: this.now + 2 };
       return true;
     }
     return false;

@@ -4,6 +4,7 @@ import { AssetLoader } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
 import { BoardLayout, Point } from './Layout';
 import { easeBack, Motion } from './Motion';
+import { drawFurniture } from './Furniture';
 
 const CLOSE_HOLD = 0.45;
 const CLOSE_LEAVE = 0.3;
@@ -19,8 +20,7 @@ export type BoardTarget =
   | { type: 'item'; id: number; kind: string }
   | { type: 'tray'; id: number; kind: string; at: Point }
   | { type: 'slot'; kind: string; at: Point }
-  | { type: 'container'; id: string; at: Point }
-  | { type: 'decor'; index: number; at: Point };
+  | { type: 'container'; id: string; at: Point };
 
 /** An item following the player's finger. */
 export interface Drag {
@@ -194,13 +194,6 @@ export class BoardView {
     }));
   }
 
-  /** A scenery item nudged by a tap. */
-  decorWiggle: { index: number; at: number } | null = null;
-
-  nudgeDecor(index: number): void {
-    this.decorWiggle = { index, at: this.now };
-  }
-
   /** A dust puff where a dusty item was wiped. */
   puff(at: Point): void {
     this.puffs.push({ id: 'ui_dust_puff', at, born: this.now });
@@ -248,13 +241,6 @@ export class BoardView {
       if (c.open) continue;
       const at = this.itemPoint(c);
       if (Math.abs(p.x - at.x) < 34 * CONTAINER_SCALE && Math.abs(p.y - at.y) < 26 * CONTAINER_SCALE) return { type: 'container', id: c.id, at };
-    }
-    // Scenery last, so a press that misses every real thing can still say so.
-    const decor = this.level.decor;
-    for (let i = decor.length - 1; i >= 0; i--) {
-      const d = decor[i]!;
-      const at = this.itemPoint(d);
-      if (Math.hypot(p.x - at.x, p.y - at.y) < this.layout.radiusPx(d.r) * 0.7) return { type: 'decor', index: i, at };
     }
     for (const b of this.rowBaskets()) {
       if (b.isFull) continue;
@@ -325,21 +311,8 @@ export class BoardView {
   private drawPile(ctx: CanvasRenderingContext2D): void {
     const pile = this.level.pile;
     const peeking = this.now < this.peekUntil;
-    // Scenery clutter first, under everything: it fills the room out but takes no part.
-    this.level.decor.forEach((d, i) => {
-      const at = this.itemPoint(d);
-      const sprite = this.assets.get(d.kind);
-      const intro = this.calm || this.introAt === null ? 1 : Math.min(1, (this.now - this.introAt) / 0.25);
-      const wig = this.decorWiggle && this.decorWiggle.index === i ? Math.sin((this.now - this.decorWiggle.at) * 40) * 2 * Math.max(0, 1 - (this.now - this.decorWiggle.at) / 0.3) : 0;
-      ctx.globalAlpha = intro;
-      ctx.save();
-      ctx.translate(at.x + wig, at.y);
-      if (d.flip) ctx.scale(-1, 1);
-      ctx.rotate(((i * 37) % 21 - 10) / 60);
-      sprite.draw(ctx, 0, 0, this.layout.radiusPx(d.r) / sprite.footprint);
-      ctx.restore();
-      ctx.globalAlpha = 1;
-    });
+    // Furniture first, under everything: the room the clutter was left in.
+    for (const f of this.level.furniture) drawFurniture(ctx, this.assets, f);
     // Drawers and the chest sit under the pile, where the things in them lie.
     for (const c of this.level.containers.values()) {
       const at = this.itemPoint(c);

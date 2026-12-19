@@ -1,3 +1,4 @@
+import { STYLES } from './furniture';
 import { FUTURE_ROOMS, RUN_ROOMS } from './rooms';
 
 /** What buying a house plan node opens up. */
@@ -6,7 +7,8 @@ export type Unlock =
   | { type: 'tool'; id: string }
   | { type: 'trinket'; id: string }
   | { type: 'slot' }
-  | { type: 'perk'; id: string };
+  | { type: 'perk'; id: string }
+  | { type: 'style'; room: string; style: string };
 
 /** A record a feat node needs before it can be bought. */
 export interface Feat {
@@ -19,7 +21,7 @@ export interface PlanNode {
   id: string;
   name: string;
   blurb: string;
-  branch: 'Rooms' | 'Trinkets' | 'Tools' | 'Perks';
+  branch: 'Rooms' | 'Furniture' | 'Trinkets' | 'Tools' | 'Perks';
   cost: number;
   requires: string[];
   feat?: Feat;
@@ -28,12 +30,23 @@ export interface PlanNode {
 
 /**
  * The house plan: keepsakes buy nodes, and nodes only widen choice (more rooms in the deck,
- * more trinkets and slots, more tools in the shop, a perk to pick). None makes runs easier on
- * its own. A new node is one entry here.
+ * more trinkets and slots, more tools in the shop, a perk to pick) or change how a room looks
+ * (furniture styles). None makes runs easier on its own. A new node is one entry here.
  */
 export const PLAN: readonly PlanNode[] = [
   ...RUN_ROOMS.slice(1).map((r, i): PlanNode => ({ id: `room_${r.id}`, name: r.name, blurb: `Adds the ${r.name.toLowerCase()} to the deck.`, branch: 'Rooms', cost: 3 + Math.floor(i / 2), requires: [], unlock: { type: 'room', id: r.id } })),
   ...FUTURE_ROOMS.map((r): PlanNode => ({ id: `room_${r.id}`, name: r.name, blurb: `Adds the ${r.name.toLowerCase()} to the deck.`, branch: 'Rooms', cost: 3, requires: [], unlock: { type: 'room', id: r.id } })),
+  ...RUN_ROOMS.flatMap((r) =>
+    STYLES.slice(1).map((st, i): PlanNode => ({
+      id: `style_${r.id}_${st.id}`,
+      name: `${st.name} ${r.name.toLowerCase()}`,
+      blurb: `${st.name} furniture for the ${r.name.toLowerCase()}. Looks only.`,
+      branch: 'Furniture',
+      cost: 2 + i,
+      requires: r.id === 'kitchen' ? [] : [`room_${r.id}`],
+      unlock: { type: 'style', room: r.id, style: st.id },
+    })),
+  ),
   { id: 'slot_2', name: 'Second trinket slot', blurb: 'Wear two trinkets at once.', branch: 'Trinkets', cost: 2, requires: [], unlock: { type: 'slot' } },
   { id: 'slot_3', name: 'Third trinket slot', blurb: 'Wear three trinkets at once.', branch: 'Trinkets', cost: 4, requires: ['slot_2'], unlock: { type: 'slot' } },
   { id: 'slot_4', name: 'Fourth trinket slot', blurb: 'Wear four trinkets at once.', branch: 'Trinkets', cost: 6, requires: ['slot_3'], unlock: { type: 'slot' } },

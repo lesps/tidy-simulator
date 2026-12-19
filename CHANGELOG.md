@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 (2026-12-19)
+
+- Every stop ends spotless: the scenery clutter is gone, and everything on screen goes in a basket. When the last basket closes, the empty room shows for a moment with a shine across it before the stop's card.
+- Furniture: every area has a big piece, a small piece and a rug, and the clutter lies in piles on their surfaces (shelves, table tops, seats, the rug). Stand-ins are drawn until the art is in.
+- Furniture styles: Cottage and Retro for each room on the house plan (a new Furniture section), picked by tapping a room on Your house. Looks only.
+- Stop length is unchanged: the scenery was never part of the count, so baskets per stop stay as they were.
+
 ## 0.9.1 (2026-12-19)
 
 - Every screen checked at iPhone SE, iPhone and Pro Max sizes; fixed the overlaps found.
