@@ -36,3 +36,7 @@ A room joins runs once every background and item it lists is in the manifest (`R
 
 `furn_<piece>_<style>` (style `a` Classic, `b` Cottage, `c` Retro), in the manifest's `ui` section, drawn into each piece's box from `src/data/furniture.ts` (the anchor is honoured). Optional `spots` (fractions of the box) move where items sit; optional `styleName` renames a style. The full piece list with sizes is `furniture-list.md` in the art folder. A missing piece draws a plain stand-in; a style is offered on the house plan only once every piece of that room has it.
 
+## House
+
+`ui_house_shell` (360x520, 8 transparent openings of `slotSize` at `slots`) is the house the home screen and Your house draw, with each room's backdrop and furniture drawn into its opening. The older `ui_house_frame` is used only if the shell is missing.
+

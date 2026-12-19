@@ -5,6 +5,7 @@
 - Realistic piles: clutter settles onto the furniture, the floor and each other, using each item's real height. Items lean where they rest off-centre, heaps fill low places first, and nothing floats. When a stop starts, the pile drops in from the bottom up and bounces as it lands.
 - Messier rooms: clutter gathers in a few spots where things get dropped, some of it is knocked off tables and shelves onto the floor in front, and the odd stray lands on its own.
 - Settled stops stay at the right difficulty: the generator buries more on harder stops and gets more tries to hit its target.
+- A new house: a cutaway dollhouse (attic and craft room under the roof, three rooms on each floor below) drawn by the art set.
 - The house shows every room as it really is: its backdrop and furniture in the picked style, with a little clutter until the room is tidy, and its keepsakes as small charms.
 - A new home screen: the house on a hill under a morning sky, with the run button and the four extras below. The subtitles that explained the obvious are gone, here and on Your house and the furnish screen.
 

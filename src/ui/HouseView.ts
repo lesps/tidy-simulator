@@ -42,6 +42,12 @@ export function roomBox(app: App, roomId: string, x0: number, y0: number, s: num
 function hash(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  // Mix the bits, so strings that differ only at the end still land far apart.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
 }
 
@@ -71,11 +77,11 @@ function drawRoom(ctx: CanvasRenderingContext2D, app: App, room: Room, box: Box)
     const L = new BoardLayout();
     const surfaces = pileSurfaces(area.id);
     const kinds = room.pool.filter((kind) => a.has(kind));
-    for (let i = 0; i < 7 && kinds.length && surfaces.length; i++) {
+    for (let i = 0; i < 10 && kinds.length && surfaces.length; i++) {
       const s = surfaces[Math.floor(hash(`${room.id}:s${i}`) * surfaces.length)]!;
       const kind = kinds[Math.floor(hash(`${room.id}:k${i}`) * kinds.length)]!;
       const sprite = a.get(kind);
-      const size = 34;
+      const size = 64;
       const scale = size / (sprite.footprint * 2);
       const gx = s.x0 + hash(`${room.id}:x${i}`) * (s.x1 - s.x0);
       const gy = s.y0 + hash(`${room.id}:y${i}`) * (s.y1 - s.y0);
