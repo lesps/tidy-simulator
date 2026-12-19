@@ -19,7 +19,8 @@ export class SettingsScreen extends MenuScreen {
   private loaded: BackupFile | null = null;
   private armed = false;
   private kept: boolean | null = null;
-  private y = { backup: 0, preview: 0, install: 0, about: 0 };
+  private giveUpArmed = false;
+  private y = { run: 0, backup: 0, preview: 0, install: 0, about: 0 };
 
   constructor(app: App) {
     super(app, 'Settings');
@@ -38,6 +39,19 @@ export class SettingsScreen extends MenuScreen {
       this.refresh();
     }, m.data.sound ? GREEN : QUIET));
     let y = 92;
+    if (app.run) {
+      // A run can be ended from here whatever state it's in, mid-stop included.
+      this.y.run = y;
+      b.push(new Button(X + 14, y + 44, W - 28, 36, this.giveUpArmed ? 'Tap again to give up' : 'Give up this run', () => {
+        if (!this.giveUpArmed) {
+          this.giveUpArmed = true;
+          this.refresh();
+          return;
+        }
+        app.giveUpRun();
+      }, this.giveUpArmed ? RED : QUIET));
+      y += 104;
+    }
     this.y.backup = y;
     b.push(new Button(X + 14, y + 62, (W - 40) / 2, 38, 'Save a backup', () => void this.exportBackup(), GREEN));
     b.push(new Button(X + 26 + (W - 40) / 2, y + 62, (W - 40) / 2, 38, 'Load a backup', () => void this.importBackup(), QUIET));
@@ -105,6 +119,13 @@ export class SettingsScreen extends MenuScreen {
     const m = this.app.meta;
     card(ctx, X, 8, W, 62);
     Text.draw(ctx, 'Sound', X + 14, 39, { size: 16, align: 'left' });
+    const run = this.app.run;
+    if (run) {
+      const y = this.y.run;
+      card(ctx, X, y, W, 92);
+      Text.draw(ctx, 'Run in progress', X + 14, y + 20, { size: 16, align: 'left' });
+      Text.draw(ctx, `Stop ${Math.min(run.state.stop + 1, run.stopCount)} of ${run.stopCount}`, X + W - 14, y + 20, { size: 12, weight: 700, color: '#76462e', align: 'right' });
+    }
     // Backups.
     let y = this.y.backup;
     card(ctx, X, y, W, 170);

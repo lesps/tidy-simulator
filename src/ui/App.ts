@@ -63,7 +63,10 @@ export class App {
     this.meta.absorbStars(oldStars(readJson(store, 'progress')));
     this.sfx.enabled = this.meta.data.sound;
     this.resume = new Resume(store);
-    this.run = Run.fromState(readJson(store, RUN_KEY), new Set(this.areas.keys()));
+    const saved = readJson(store, RUN_KEY);
+    this.run = Run.fromState(saved, new Set(this.areas.keys()));
+    // A run saved in a format this version can't read or bring up to date is gone for good: clear it.
+    if (saved !== null && !this.run) store.remove(RUN_KEY);
   }
 
   /** A room joins runs only once all of its art is in. */
@@ -207,6 +210,14 @@ export class App {
     const seed = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
     const gentle = this.firstRun;
     this.run = Run.start({ seed, trinkets: meta.data.equipped, perk: meta.data.perk, areas, pool: meta.tools, gentle });
+    this.saveRun();
+    this.openRun();
+  }
+
+  /** Ends the run in progress as not won and shows how it went. */
+  giveUpRun(): void {
+    if (!this.run) return;
+    this.run.giveUp();
     this.saveRun();
     this.openRun();
   }

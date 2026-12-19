@@ -16,6 +16,8 @@ const OFFER_H = 76;
 export class RunScreen extends MenuScreen {
   private offerY = 0;
   private toolsY = 0;
+  /** Giving up takes a second tap, so a stray one never ends a run. */
+  private armed = false;
 
   constructor(
     app: App,
@@ -65,6 +67,17 @@ export class RunScreen extends MenuScreen {
     this.toolsY = y;
     const held = Object.keys(s.tools).length;
     y += 30 + Math.max(1, held) * 30;
+    buttons.push(
+      new Button(X + 40, y + 12, W - 80, 36, this.armed ? 'Tap again to give up' : 'Give up this run', () => {
+        if (!this.armed) {
+          this.armed = true;
+          this.refresh();
+          return;
+        }
+        this.app.giveUpRun();
+      }, this.armed ? { fill: '#b8462b', text: '#fffdf7', size: 15 } : QUIET),
+    );
+    y += 60;
     this.rows.buttons = buttons;
     this.contentH = y;
     const next = s.status === 'shop' ? `On to stop ${s.stop + 2}` : `Start stop ${s.stop + 1}`;

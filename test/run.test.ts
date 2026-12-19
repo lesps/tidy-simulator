@@ -12,7 +12,7 @@ import { Rng } from '../src/gen/Rng';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { deal } from '../src/run/Deck';
 import { coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS } from '../src/run/Modifier';
-import { Run } from '../src/run/Run';
+import { migrateRun, Run, RUN_VERSION } from '../src/run/Run';
 import { Scorer } from '../src/run/Scorer';
 import { makeOffers, rerollCost } from '../src/run/Shop';
 import { Meta } from '../src/meta/Meta';
@@ -211,6 +211,30 @@ describe('a run', () => {
     expect(Run.fromState({ version: 99 }, AREAS)).toBeNull();
     expect(Run.fromState('junk', AREAS)).toBeNull();
     expect(Run.fromState({ ...r.toState(), areas: ['attic:gone'] }, AREAS)).toBeNull();
+  });
+
+  it('moves an older save up to the current format through each migration in turn', () => {
+    const r = start();
+    const old = { ...r.toState(), version: RUN_VERSION - 1, coins: undefined, purse: 7 };
+    const steps = { [RUN_VERSION - 1]: (s: Record<string, unknown>) => ({ ...s, coins: s.purse, purse: undefined }) };
+    const moved = migrateRun(old, steps) as Record<string, unknown>;
+    expect(moved.version).toBe(RUN_VERSION);
+    expect(moved.coins).toBe(7);
+    expect(migrateRun({ ...r.toState(), version: RUN_VERSION - 1 }, {})).toBeNull();
+    expect(migrateRun({ ...r.toState(), version: RUN_VERSION + 1 }, steps)).toBeNull();
+  });
+
+  it('giving up ends the run as not won, from the map, the shop or mid-stop', () => {
+    for (const where of ['map', 'shop', 'playing'] as const) {
+      const r = start();
+      if (where !== 'map') r.beginStop({ level: {}, undos: 0 } as never);
+      if (where === 'shop') r.finishStop(tally({ stars: 3 }));
+      expect(r.state.status).toBe(where);
+      r.giveUp();
+      expect(r.state.status).toBe('lost');
+      expect(r.state.level).toBeNull();
+      expect(r.isOver).toBe(true);
+    }
   });
 });
 

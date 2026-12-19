@@ -268,6 +268,8 @@ describe('text fits on an iPhone screen', () => {
     look('furnish, styles bought');
     app.openRun();
     look('run map');
+    app.openSettings();
+    look('settings, run going');
     expect(report).toEqual({});
   });
 

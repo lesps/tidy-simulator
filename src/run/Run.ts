@@ -11,7 +11,33 @@ import { coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS, Modifier, RunC
 import { StopTally } from './Scorer';
 import { makeOffers, Offer, rerollCost } from './Shop';
 
+/**
+ * The saved-run format. Bump it only when an older save can't be read as is, and add a step to
+ * RUN_MIGRATIONS that turns the old shape into the new one. A save with no path up to this
+ * version (or from a newer one) is erased on load; keepsakes and unlocks live elsewhere and stay.
+ */
 export const RUN_VERSION = 1;
+
+type Migration = (s: Record<string, unknown>) => Record<string, unknown>;
+
+/** Step N turns a version-N save into a version N+1 save. Every save since runs began is version 1, so there are none yet. */
+export const RUN_MIGRATIONS: Readonly<Record<number, Migration>> = {};
+
+/** Brings a saved run up to RUN_VERSION one step at a time, or null when it can't get there. */
+export function migrateRun(raw: unknown, steps: Readonly<Record<number, Migration>> = RUN_MIGRATIONS): unknown {
+  if (!raw || typeof raw !== 'object') return null;
+  let s = raw as Record<string, unknown>;
+  let v = s.version;
+  if (typeof v !== 'number' || v > RUN_VERSION) return null;
+  while (v < RUN_VERSION) {
+    const step = steps[v];
+    if (!step) return null;
+    s = step(s);
+    v++;
+    s = { ...s, version: v };
+  }
+  return s;
+}
 
 /**
  * map: looking at the next stop. playing: in a level. shop: between stops.
@@ -100,8 +126,8 @@ export class Run {
 
   /** Rebuilds a saved run, or null when the data isn't a run this version can read. */
   static fromState(raw: unknown, knownAreas: ReadonlySet<string>): Run | null {
-    if (!raw || typeof raw !== 'object') return null;
-    const s = raw as Partial<RunState>;
+    const s = migrateRun(raw) as Partial<RunState> | null;
+    if (!s) return null;
     if (s.version !== RUN_VERSION || typeof s.seed !== 'string' || !Array.isArray(s.areas) || typeof s.stop !== 'number') return null;
     if (!s.areas.every((a) => knownAreas.has(a))) return null;
     const statuses: RunStatus[] = ['map', 'playing', 'shop', 'won', 'lost'];
@@ -229,6 +255,14 @@ export class Run {
     this.state.results.push({ area: this.area, stars: t.stars, coins, lost: false });
     this.afterStop();
     return coins;
+  }
+
+  /** Ends the run where it stands, as not won. What was found and earned on the way is kept. */
+  giveUp(): void {
+    if (this.isOver) return;
+    this.state.level = null;
+    this.state.scorer = null;
+    this.state.status = 'lost';
   }
 
   /** A lost level spends a life if there is one; otherwise the run ends. */

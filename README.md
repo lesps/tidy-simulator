@@ -26,6 +26,7 @@ A run is a trip through the house: a handful of short stops dealt from the rooms
 - **Coins** come from each stop: 3, plus a coin per star and per combo (closing 3 baskets in a row without parking anything). Heat multiplies them.
 - **Shop:** three offers between stops, weighted by rarity. Charges (Undo, Magnifier, Peek, Second chance) are used up; passives (Bigger tray, Wider counter, Neat freak, Sweet tooth) last the run. Tools only ever add options: board changes are applied after the level is made.
 - **Trinkets** are tradeoffs worn before a run, as many as you have slots. Each has heat (+ harder, - easier). Total heat sets the coin multiplier (+25% per heat) and lowers the 3-star target.
+- **Giving up:** the run screen, and Settings while a run is going, have Give up this run (a second tap confirms). The run ends as not won; finds and keepsakes stay.
 - **Losing a stop** ends the run, unless Second wind gives a spare life. Second chance (a rare tool) empties the tray back onto the pile once, for no stars.
 - **Keepsakes:** 3 stars at a stop earns that area's keepsake for each heat tier up to the run's heat (0, 2, 4, 6, 8), and finishing a run earns one. They buy nodes on the **house plan**: rooms for the deck, furniture styles, trinkets, trinket slots, shop tools and perks. Nothing on the plan makes levels easier.
 - **Rooms:** the Kitchen, then the Living room, Bedroom, Study, Bathroom, Craft room, Attic and Garage, bought on the house plan (3 to 6 keepsakes, rising). Each room has three areas with their own backdrop. Each room after the Kitchen adds a twist:
@@ -45,7 +46,8 @@ A run is a trip through the house: a handful of short stops dealt from the rooms
 
 Everything saves as you go: after every move (mid-level included), after every shop purchase, and when the app is hidden. Opening it again lands exactly where it was left, on the same pile.
 
-- Saves live in localStorage under `tidy:progress`, `tidy:meta`, `tidy:run` and `tidy:resume`. Each has a version and is cleaned on load: ids a version doesn't know are dropped, and data that can't be read is kept aside under `<key>:unreadable` rather than lost.
+- Saves live in localStorage under `tidy:progress`, `tidy:meta`, `tidy:run` and `tidy:resume`. Each has a version and is cleaned on load: ids a version doesn't know are dropped, and data that can't be read is kept aside under `<key>:unreadable` rather than lost. The run save is the exception: a run in a format this version can't read or migrate (`RUN_MIGRATIONS` in `src/run/Run.ts`) is erased, since it's only the trip in progress.
+- The installed app checks for a new version whenever it comes back on screen. A new version reloads the page, and the game picks up where it was.
 - **Settings > Save a backup** shares or downloads a `tidy-YYYY-MM-DD.json` file (same approach as the Banana app). **Load a backup** shows what's in it, then **Merge** (keeps the best of both) or **Replace everything** (asks for a second tap).
 - At start the game asks the browser to keep its storage (`navigator.storage.persist()`).
 

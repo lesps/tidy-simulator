@@ -198,4 +198,90 @@ describe('screens', () => {
     frame(app, 2);
     expect(screenOf(app).toast?.text).toMatch(/Tap an item/);
   });
+
+  for (const version of ['0.3.0', '0.10.1']) {
+    it(`a run left mid-stop in version ${version} picks up and plays on`, async () => {
+      const { readFileSync } = await import('node:fs');
+      const { MemoryStore } = await import('../src/meta/Store');
+      const saved = JSON.parse(readFileSync(new URL(`./fixtures/run-${version}.json`, import.meta.url), 'utf8'));
+      const store = new MemoryStore();
+      store.save('run', JSON.stringify(saved.run));
+      store.save('resume', JSON.stringify(saved.resume));
+      const { app } = await boot(store);
+      expect(app.run).not.toBeNull();
+      (app as unknown as { pickUp(p: unknown): void }).pickUp(app.resume.load());
+      const g = screenOf(app);
+      expect(g.constructor.name).toBe('GameScreen');
+      for (let m = 0; m < 400 && !g.overlay; m++) {
+        move(g);
+        frame(app, 4);
+      }
+      frame(app, 20);
+      expect(g.overlay).toBeTruthy();
+      // Won or lost, the stop settles into the run the same way.
+      const run = app.run!;
+      g.ending.actions[0].run();
+      await settle();
+      expect(run.state.results.length).toBe(1);
+    });
+  }
+
+  it('a saved run the game can no longer read is erased, and keepsakes and unlocks stay', async () => {
+    const { MemoryStore } = await import('../src/meta/Store');
+    const first = await boot();
+    first.app.meta.awardKeepsakes('kitchen:counter', 3, 0);
+    first.app.meta.buy('slot_2');
+    const meta = first.store.load('meta');
+    const store = new MemoryStore();
+    store.save('meta', meta!);
+    store.save('run', JSON.stringify({ version: 0, seed: 'x', areas: ['kitchen:counter'], stop: 0, status: 'map' }));
+    store.save('resume', JSON.stringify({ screen: 'run' }));
+    const { app } = await boot(store);
+    expect(app.run).toBeNull();
+    expect(store.load('run')).toBeNull();
+    expect(store.load('meta')).toBe(meta);
+    expect(app.meta.points).toBe(first.app.meta.points);
+    (app as unknown as { pickUp(p: unknown): void }).pickUp(app.resume.load());
+    expect(screenOf(app).constructor.name).toBe('HomeScreen');
+  });
+
+  it('gives up a run from the run screen with a second tap, keeping what was found', async () => {
+    const { app, store } = await boot();
+    app.meta.awardKeepsakes('kitchen:counter', 3, 0);
+    const points = app.meta.points;
+    app.startRun();
+    const s = screenOf(app);
+    expect(s.constructor.name).toBe('RunScreen');
+    frame(app);
+    const found = app.meta.data.found.length;
+    expect(pressLabel(s.rows, /^Give up this run$/)).toBe(true);
+    expect(app.run).not.toBeNull();
+    expect(pressLabel(s.rows, /Tap again to give up/)).toBe(true);
+    expect(app.run).toBeNull();
+    expect(store.load('run')).toBeNull();
+    expect(screenOf(app).constructor.name).toBe('RunEndScreen');
+    frame(app, 2);
+    expect(app.meta.data.records.runs).toBe(1);
+    expect(app.meta.data.records.runsWon).toBe(0);
+    expect(app.meta.data.found.length).toBe(found);
+    expect(app.meta.points).toBe(points);
+  });
+
+  it('gives up a run left mid-stop from Settings', async () => {
+    const { app, store } = await boot();
+    app.openSettings();
+    frame(app);
+    expect(screenOf(app).rows.buttons.some((b: { label: string }) => /give up/i.test(b.label))).toBe(false);
+    app.startRun();
+    app.playStop();
+    await settle();
+    app.openSettings();
+    const s = screenOf(app);
+    frame(app);
+    expect(pressLabel(s.rows, /^Give up this run$/)).toBe(true);
+    expect(pressLabel(s.rows, /Tap again to give up/)).toBe(true);
+    expect(app.run).toBeNull();
+    expect(store.load('run')).toBeNull();
+    expect(app.meta.data.records.runs).toBe(1);
+  });
 });

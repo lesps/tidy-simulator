@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1 (2026-12-19)
+
+- Give up a run: a "Give up this run" button on the run screen and, while a run is going, in Settings (works mid-stop too). It asks for a second tap, ends the run as not won, and keeps every find and keepsake.
+- The installed app looks for a new version each time it comes back to the screen, and hourly while open, not only on a cold start. A phone that kept the app in the background was still showing the old title screen after an update.
+- Run saves have a migration path: `RUN_VERSION` plus `RUN_MIGRATIONS` bring an older save up step by step. A run save that can't be read or brought up to date is erased on load; keepsakes, unlocks and the house plan are separate and stay. Every run saved since runs began (0.3.0) is still the same format and keeps playing, checked against saves made by 0.3.0 and 0.10.1.
+
 ## 0.11.0 (2026-12-19)
 
 - Realistic piles: clutter settles onto the furniture, the floor and each other, using each item's real height. Items lean where they rest off-centre, heaps fill low places first, and nothing floats. When a stop starts, the pile drops in from the bottom up and bounces as it lands.

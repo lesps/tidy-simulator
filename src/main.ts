@@ -16,5 +16,18 @@ async function main(): Promise<void> {
 }
 
 watchInstall();
-registerSW({ immediate: true });
+// Look for a new version each time the game comes back to the screen, not only on a cold start:
+// an installed app on a phone can sit in the background for days and never reload by itself.
+// When one is found it takes over and the page reloads, and the game picks up exactly where it was.
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, reg) {
+    if (!reg) return;
+    const check = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) void reg.update().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', check);
+    setInterval(check, 60 * 60 * 1000);
+  },
+});
 void main();
