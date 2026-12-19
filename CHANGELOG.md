@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 (2026-12-19)
+
+- A new look: every item, backdrop and piece of UI is redrawn as bright, softly shaded cartoon art with smooth edges, drawn from its HD copy.
+- 144 new items, 18 per room, so piles and the scenery under them have more variety. They include Bedroom ankle socks and flip-flops that come in pairs, and Bathroom oils and mouthwash that are fragile.
+- Lighter offline install: only the HD art is precached (about 10 MB). The game never loads the native-size copies when HD is there.
+
 ## 0.8.0 (2026-12-19)
 
 - More clutter: stops have more baskets and a denser, deeper heap.

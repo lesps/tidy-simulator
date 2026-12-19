@@ -81,7 +81,7 @@ Every push to `main` runs the tests, builds, and deploys to GitHub Pages (`.gith
 ### Changing things
 
 - **A new item:** add it to `src/data/catalog.ts`, draw its sprite, and run `npm run art -- <art folder>`. An item with no sprite shows a lettered placeholder.
-- **Art:** `npm run art -- <art folder>` copies the sprites listed in that folder's `manifest.json` into `public/art`. The art is original pixel art made by code (Python + Pillow), kept outside this repo.
+- **Art:** `npm run art -- <art folder>` copies the sprites listed in that folder's `manifest.json` into `public/art`. The art is original cartoon art drawn by code (Python + Pillow) and rendered smooth at HD size, kept outside this repo.
 - **Difficulty:** `src/gen/DifficultyCurve.ts` maps 0 to 1 onto the generator's knobs, and `Run.profileFor` picks the point for each stop. Bump `GENERATOR_VERSION` when the generator's output changes for the same seed.
 - **A new room for runs:** add its items to the catalog and a `Room` with its areas (one background each) to `RUN_ROOMS` in `src/data/rooms.ts`. The house plan gives it a node, priced by its place in the list. It shows as coming soon until all of its art is in the manifest, and it needs `keepsake_<area>`, `before_<room>`, `after_<room>` and a slot on `ui_house_frame` (`test/rooms.test.ts` checks all of this).
 - **A room twist:** a `RoomRule` in `src/gen/RoomRules.ts`. It rewrites a generated level around its perfect run (only where the run allows it), then replays the run; if the run no longer clears with 3 stars the level is kept as it was. The rules themselves live in `Level` (events `dusted`, `refused`, `opened`), and `BoardView` draws them.
