@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 (2026-12-19)
+
+- The room in 2.5D: clutter reads as objects in a room seen from a little above. Every surface has depth (table and stool tops, each shelf board, seats, the rug, the floor in front of each piece), things further back are drawn smaller, everything is drawn back to front, and each item has a soft shadow where it rests (fainter when it rests on another item). Items are a little smaller overall so the furniture shows.
+- Clutter spreads evenly: each surface takes a share of the mess by its size (the rug no longer takes most of it), and things are spaced across each surface and front to back instead of gathering in a few clumps. Harder stops hide things by putting more on and just in front of others; stops stay at the same difficulty (55 of 72 sample stops land in their target band, against 54 before).
+- Updates load by themselves: a new version takes over in the background and the game reloads into it straight away on any screen but a stop, after a stop, or when the app is put away. Every move is saved, so it lands exactly where it was. (GitHub Pages sets its own cache headers; the update check fetches the service worker past the browser cache, so that is not what held old versions back.)
+- Ready for deeper furniture tops: a furniture sprite's `tops` in the manifest gives its real top faces. The redraw brief is with the art.
+
 ## 0.11.1 (2026-12-19)
 
 - Give up a run: a "Give up this run" button on the run screen and, while a run is going, in Settings (works mid-stop too). It asks for a second tap, ends the run as not won, and keeps every find and keepsake.

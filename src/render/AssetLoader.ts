@@ -20,6 +20,8 @@ export interface SpriteInfo {
   keepsakeSpots?: [number, number][];
   /** Furniture: where item centres may land, as fractions of the box, when the art moves a surface. */
   spots?: [number, number, number, number][];
+  /** Furniture: each top face as [left, back edge, right, front edge], fractions of the box. */
+  tops?: [number, number, number, number][];
   /** Furniture: the style's name, when the art names it. */
   styleName?: string;
 }

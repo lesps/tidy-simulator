@@ -173,7 +173,69 @@ describe('furniture', () => {
           expect(s.y0, area.id).toBeGreaterThan(0);
           expect(s.y1, area.id).toBeLessThanOrEqual(PILE_HEIGHT);
           if (s.spill !== undefined) expect(surfaces[s.spill]!.y0).toBeGreaterThan(s.y1);
+          // Every surface is a top face seen from above: it has depth, back edge to front edge.
+          expect(s.y1, area.id).toBeGreaterThan(s.y0);
+          expect(f!.some((x) => x.piece === s.piece), area.id).toBe(true);
+          expect(s.scale, area.id).toBeGreaterThan(0.5);
+          expect(s.scale, area.id).toBeLessThanOrEqual(1);
         }
+        // Further into the room is drawn smaller: the big piece at the back is smaller than the rug in front.
+        const scaleOf = (shape: string) => Math.max(...surfaces.filter((s) => PIECES[s.piece!]!.shape === shape).map((s) => s.scale!));
+        const big = PIECES[f![1]!.piece]!.shape;
+        expect(scaleOf(big), area.id).toBeLessThan(scaleOf('rug'));
+      }
+  });
+
+  it('a manifest entry can give a piece deeper tops', () => {
+    const area = 'kitchen:counter';
+    // The counter's own top, not the strip of floor in front of it.
+    const top = (s: { piece?: string; spill?: number }) => s.piece === 'kitchen_counter' && s.spill !== undefined;
+    const plain = pileSurfaces(area).filter(top);
+    const deep = pileSurfaces(area, undefined, 'a', (sprite) => (sprite.startsWith('furn_kitchen_counter') ? [[0.06, 0.15, 0.94, 0.45]] : undefined)).filter(top);
+    expect(deep.length).toBe(1);
+    expect(deep[0]!.y1 - deep[0]!.y0).toBeGreaterThan((plain[0]!.y1 - plain[0]!.y0) * 2);
+  });
+
+  it('clutter spreads over all the furniture and the floor rather than bunching in one place', () => {
+    const curve = new DifficultyCurve();
+    for (const room of RUN_ROOMS)
+      for (const area of room.areas) {
+        const surfaces = pileSurfaces(area.id);
+        const made = new LevelGenerator(CATALOG, room.pool, { playouts: 6, surfaces }).generate(`spread:${area.id}`, curve.profileAt(0.6));
+        const items = made.spec.items;
+        const byPiece = new Map<string, number>();
+        for (const it of items) {
+          const s = surfaces[it.surface!];
+          expect(s, `${area.id} item ${it.id} has a surface`).toBeDefined();
+          byPiece.set(s!.piece!, (byPiece.get(s!.piece!) ?? 0) + 1);
+        }
+        const [rug, big, small] = AREA_FURNITURE[area.id]!.map((f) => byPiece.get(f.piece) ?? 0);
+        // Each piece gets a fair share: the rug holds no more than half, the big piece a good part, the small one some.
+        expect(rug!, area.id).toBeLessThanOrEqual(items.length * 0.5);
+        expect(big!, area.id).toBeGreaterThanOrEqual(items.length * 0.2);
+        expect(small!, area.id).toBeGreaterThanOrEqual(1);
+        // Along each surface things are spaced out: no stretch of a fifth of its width holds most of
+        // what stands on the surface itself (what rests on those is their pile, or stack).
+        const standing = (it: ItemData) => Math.abs(it.y + it.r * 0.75 - it.ground!) < 1e-6;
+        for (let si = 0; si < surfaces.length; si++) {
+          const on = items.filter((it) => it.surface === si && standing(it));
+          if (on.length < 6) continue;
+          const s = surfaces[si]!;
+          // A deep surface (the rug) is judged front to back as well as across.
+          const rows = s.y1 - s.y0 > 0.15 ? 3 : 1;
+          const cell = (it: ItemData) => Math.min(4, Math.floor(((it.x - s.x0) / (s.x1 - s.x0 + 1e-9)) * 5)) * rows + Math.min(rows - 1, Math.floor(((it.ground! - s.y0) / (s.y1 - s.y0 + 1e-9)) * rows));
+          const counts = new Map<number, number>();
+          for (const it of on) counts.set(cell(it), (counts.get(cell(it)) ?? 0) + 1);
+          const most = Math.max(...counts.values());
+          expect(most, `${area.id} surface ${si}`).toBeLessThanOrEqual(Math.max(3, Math.ceil(on.length * (rows > 1 ? 0.3 : 0.5))));
+        }
+        // Things further back are drawn smaller.
+        const ratio = (piece: string) => {
+          const rs = items.filter((it) => surfaces[it.surface!]!.piece === piece).map((it) => it.r / CATALOG.radiusOf(it.kind));
+          return rs.reduce((a, b) => a + b, 0) / Math.max(1, rs.length);
+        };
+        const f = AREA_FURNITURE[area.id]!;
+        if (rug! > 0 && big! > 0) expect(ratio(f[1]!.piece), area.id).toBeLessThan(ratio(f[0]!.piece));
       }
   });
 
@@ -195,11 +257,14 @@ describe('furniture', () => {
         expect(onGround || onItem, `${area.id} item ${it.id} floats`).toBe(true);
         if (Math.abs(it.tilt ?? 0) > 0.1) leaning++;
       }
-      // Nothing is drawn over something it neither lies on nor stands in front of (a few pixels of lean allowed).
+      // Drawn back to front: wherever two items' pictures touch, the one drawn later lies on the other
+      // or stands in front of it, never behind it.
       for (const a of items)
         for (const b of items) {
-          if (a.z <= b.z || (a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= ((a.r + b.r) * 0.8) ** 2) continue;
-          expect(a.y + h(a.r), `${area.id}: ${a.id} over ${b.id}`).toBeGreaterThanOrEqual(b.y - h(b.r) - 0.03);
+          if (a.z <= b.z || (a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= ((a.r + b.r) * 0.95) ** 2) continue;
+          const lies = a.y + h(a.r) <= b.y + 1e-6 && a.y + h(a.r) >= b.y - h(b.r) - 0.03;
+          const front = (a.ground ?? a.y + h(a.r)) >= (b.ground ?? b.y + h(b.r)) - 1e-6;
+          expect(lies || front, `${area.id}: ${a.id} drawn over ${b.id}`).toBe(true);
         }
       const done = replay(spec, ruled.witness);
       expect(done, room.id).not.toBeNull();

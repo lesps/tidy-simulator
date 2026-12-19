@@ -160,31 +160,74 @@ const SURFACE_GAP = 14;
 /** The lowest ground line in the view, just above the tray. */
 const FLOOR_LIMIT = 505;
 
+/** Where a piece's top face is, as fractions of its box: [left, back edge, right, front edge]. */
+export type Top = readonly [number, number, number, number];
+
 /**
- * Where clutter can come to rest in an area, in pile coordinates: each shelf, table top and stool
- * top as a ground line, each seat and the rug as a band of ground, and a strip of floor in front of
- * each piece where things knocked off it land. `spotsOf` lets the art move a piece's surfaces.
+ * How deep each kind of surface's top face is, in view pixels, when the art gives no `tops`:
+ * furniture drawn nearly side-on still shows a sliver of its top.
  */
-export function pileSurfaces(areaId: string, spotsOf: (sprite: string) => readonly Spot[] | undefined = () => undefined, style: StyleId = DEFAULT_STYLE): Surface[] {
+const SHALLOW: Record<Shape, number> = { top: 16, shelf: 8, seat: 0, small: 10, rug: 0 };
+
+/** How much of the clutter each kind of surface takes, per unit of width. */
+const SHARE: Record<Shape, number> = { top: 1.3, shelf: 0.75, seat: 1.3, small: 1.1, rug: 0.85 };
+const SPILL_SHARE = 0.35;
+
+/** The camera looks down into the room: things at the back (higher up the view) are drawn smaller. */
+const BACK_SCALE = 0.8;
+const BACK_Y = 300;
+
+function depthScale(footY: number): number {
+  const t = Math.min(1, Math.max(0, (footY - BACK_Y) / (FLOOR_LIMIT - BACK_Y)));
+  return BACK_SCALE + (1 - BACK_SCALE) * t;
+}
+
+/**
+ * Where clutter can come to rest in an area, in pile coordinates. Each surface is a top face seen
+ * from above, a band from its back edge (y0) to its front edge (y1): a table or stool top, each shelf
+ * board, a seat, the rug, and a strip of floor in front of each piece. `scale` is how big things
+ * look there (smaller further back), `weight` how much of the clutter it takes. `spotsOf` lets the
+ * art move a piece's surfaces; `topsOf` gives its real top faces once they're drawn.
+ */
+export function pileSurfaces(
+  areaId: string,
+  spotsOf: (sprite: string) => readonly Spot[] | undefined = () => undefined,
+  style: StyleId = DEFAULT_STYLE,
+  topsOf: (sprite: string) => readonly Top[] | undefined = () => undefined,
+): Surface[] {
   const L = new BoardLayout();
   const px = (x: number) => Math.min(1, Math.max(0, (x - L.pileX) / L.pileW));
   const py = (y: number) => (Math.min(FLOOR_LIMIT, y) - L.pileY) / L.pileW;
   const out: Surface[] = [];
   for (const f of AREA_FURNITURE[areaId] ?? []) {
     const shape = PIECES[f.piece]!.shape;
-    const spots = spotsOf(spriteId(f.piece, style)) ?? SHAPE_SPOTS[shape];
+    const sprite = spriteId(f.piece, style);
     const band = shape === 'seat' || shape === 'rug';
+    const foot = f.y + f.h;
     let spill: number | undefined;
     if (!band) {
       // The floor just in front of the piece's feet.
       spill = out.length;
-      const bottom = f.y + f.h;
-      out.push({ x0: px(f.x + 6), x1: px(f.x + f.w - 6), y0: py(bottom + 2), y1: py(bottom + 12) });
+      const x0 = px(f.x + 6);
+      const x1 = px(f.x + f.w - 6);
+      out.push({ x0, x1, y0: py(foot + 2), y1: py(foot + 12), piece: f.piece, scale: depthScale(foot + 12), scaleBack: depthScale(foot + 2), weight: (x1 - x0) * SPILL_SHARE });
     }
-    for (const [a, b, c, d] of spots) {
-      const ground0 = f.y + (band ? b : d) * f.h + SURFACE_GAP;
-      const ground1 = f.y + d * f.h + SURFACE_GAP;
-      out.push({ x0: px(f.x + a * f.w), x1: px(f.x + c * f.w), y0: py(ground0), y1: py(ground1), ...(spill !== undefined ? { spill } : {}) });
+    const faces: [number, number, number, number][] = [];
+    const tops = topsOf(sprite);
+    if (tops) for (const [a, back, c, front] of tops) faces.push([f.x + a * f.w, f.y + back * f.h, f.x + c * f.w, f.y + front * f.h]);
+    else
+      for (const [a, b, c, d] of spotsOf(sprite) ?? SHAPE_SPOTS[shape]) {
+        const front = f.y + d * f.h + SURFACE_GAP;
+        const back = band ? f.y + b * f.h + SURFACE_GAP : front - SHALLOW[shape];
+        faces.push([f.x + a * f.w, back, f.x + c * f.w, front]);
+      }
+    for (const [x0v, back, x1v, front] of faces) {
+      const x0 = px(x0v);
+      const x1 = px(x1v);
+      // A surface's things are as far into the room as the piece's feet, or the rug's own rows.
+      const scale = depthScale(band ? front : foot);
+      const scaleBack = band ? depthScale(back) : scale * 0.95;
+      out.push({ x0, x1, y0: py(back), y1: py(front), piece: f.piece, scale, scaleBack, weight: (x1 - x0) * SHARE[shape], ...(spill !== undefined ? { spill } : {}) });
     }
   }
   return out;

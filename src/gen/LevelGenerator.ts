@@ -11,7 +11,9 @@ import { Rng } from './Rng';
 import { Settler, Surface } from './Settle';
 
 /** Bump whenever generator output changes for the same seed. */
-export const GENERATOR_VERSION = 3;
+export const GENERATOR_VERSION = 4;
+/** Items in a furnished room are drawn this much smaller than in an open heap, so the furniture reads. */
+const ROOM_SCALE = 0.85;
 
 /** The pile area is 1 wide and this tall, in item-radius units. */
 export const PILE_HEIGHT = 1.2;
@@ -228,9 +230,12 @@ export class LevelGenerator {
     };
   }
 
-  /** On furniture, items keep close to their drawn size: a little smaller when there are a great many. */
+  /**
+   * On furniture, items keep close to their drawn size, a little smaller when there are a great many,
+   * and a touch smaller than drawn so the room around them shows. Surfaces scale them again for depth.
+   */
   private settleScale(kinds: string[], k: Knobs): number {
-    return Math.min(1.15, Math.max(0.75, this.radiusScale(kinds, k)));
+    return ROOM_SCALE * Math.min(1.15, Math.max(0.75, this.radiusScale(kinds, k)));
   }
 
   /** Shrinks or grows items so the pile has roughly the number of layers the difficulty asks for. */

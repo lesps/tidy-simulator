@@ -284,4 +284,45 @@ describe('screens', () => {
     expect(store.load('run')).toBeNull();
     expect(app.meta.data.records.runs).toBe(1);
   });
+
+  it('a new version waits while a stop is on screen, and loads once she is between stops', async () => {
+    const { Updates } = await import('../src/ui/Updates');
+    const { app } = await boot();
+    app.startRun();
+    app.playStop();
+    await settle();
+    expect(screenOf(app).constructor.name).toBe('GameScreen');
+    const u = new Updates();
+    app.watchUpdates(u);
+    let loads = 0;
+    u.ready(() => loads++);
+    frame(app, 3);
+    expect(loads).toBe(0);
+    app.home();
+    expect(loads).toBe(1);
+  });
+
+  it('a new version loads at once off a stop, and mid-stop when the app is put away', async () => {
+    const { Updates } = await import('../src/ui/Updates');
+    const { app, store } = await boot();
+    app.home();
+    const u = new Updates();
+    app.watchUpdates(u);
+    let loads = 0;
+    u.ready(() => loads++);
+    expect(loads).toBe(1);
+    app.startRun();
+    app.playStop();
+    await settle();
+    const g = screenOf(app);
+    move(g);
+    frame(app, 4);
+    u.ready(() => loads++);
+    expect(loads).toBe(1);
+    app.putAway();
+    expect(loads).toBe(2);
+    // Saved before it reloads: the pile comes back exactly as it was.
+    expect(JSON.parse(store.load('run')!).level).toEqual(JSON.parse(JSON.stringify(g.session.toState())));
+  });
 });
+

@@ -34,7 +34,7 @@ A room joins runs once every background and item it lists is in the manifest (`R
 
 ## Furniture
 
-`furn_<piece>_<style>` (style `a` Classic, `b` Cottage, `c` Retro), in the manifest's `ui` section, drawn into each piece's box from `src/data/furniture.ts` (the anchor is honoured). Optional `spots` (fractions of the box) move where items sit; optional `styleName` renames a style. The full piece list with sizes is `furniture-list.md` in the art folder. A missing piece draws a plain stand-in; a style is offered on the house plan only once every piece of that room has it.
+`furn_<piece>_<style>` (style `a` Classic, `b` Cottage, `c` Retro), in the manifest's `ui` section, drawn into each piece's box from `src/data/furniture.ts` (the anchor is honoured). Optional `tops` give each surface's top face as `[left, back edge, right, front edge]` (fractions of the box) for the 2.5D room, and replace `spots` for that sprite; without them the game uses a shallow band under each spot (the redraw brief is `furniture-tops.md` in the art folder). Optional `spots` (fractions of the box) move where items sit; optional `styleName` renames a style. The full piece list with sizes is `furniture-list.md` in the art folder. A missing piece draws a plain stand-in; a style is offered on the house plan only once every piece of that room has it.
 
 ## House
 

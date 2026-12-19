@@ -11,6 +11,7 @@ import { oldStars } from '../meta/Legacy';
 import { Meta } from '../meta/Meta';
 import { PlaySession } from '../meta/PlaySession';
 import { Resume, ResumePoint } from '../meta/Resume';
+import { Updates, updates } from './Updates';
 import { Area, Room } from '../meta/Room';
 import { readJson, Store } from '../meta/Store';
 import { AssetLoader } from '../render/AssetLoader';
@@ -102,8 +103,9 @@ export class App {
     const flush = () => this.screen?.persist?.();
     addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flush();
+      if (document.visibilityState === 'hidden') this.putAway();
     });
+    this.watchUpdates(updates);
     if (!this.openFromAddress()) this.pickUp(this.resume.load());
     const frame = (ms: number) => {
       requestAnimationFrame(frame);
@@ -158,6 +160,28 @@ export class App {
     this.screen = screen;
     this.loading = null;
     this.shownAt = null;
+    this.calmMoment();
+  }
+
+  private updates: Updates | null = null;
+
+  /** Reloads into a new version of the game at the first calm moment. */
+  watchUpdates(u: Updates): void {
+    this.updates = u;
+    u.listen(() => this.calmMoment());
+  }
+
+  /** The app went into the background: save everything, and take a waiting update now. */
+  putAway(): void {
+    this.screen?.persist?.();
+    this.updates?.applyNow();
+  }
+
+  /** A waiting update loads unless a stop is on screen; then it waits for the stop to end or the app to be put away. */
+  private calmMoment(): void {
+    if (!this.updates?.waiting || this.screen instanceof GameScreen) return;
+    this.screen?.persist?.();
+    this.updates.applyNow();
   }
 
   /** When the current screen first drew: screens fade in over a moment. */
@@ -247,7 +271,7 @@ export class App {
   /** How clutter comes to rest in an area: on its furniture's surfaces as the art draws them, each item at its own height. */
   private placing(areaId: string, style: StyleId) {
     return {
-      surfaces: pileSurfaces(areaId, (sprite) => this.assets.info(sprite)?.spots, style),
+      surfaces: pileSurfaces(areaId, (sprite) => this.assets.info(sprite)?.spots, style, (sprite) => this.assets.info(sprite)?.tops),
       halfHeight: (kind: string, r: number) => {
         const info = this.assets.info(kind);
         if (!info?.bbox || !info.footprintRadius) return r * 0.75;

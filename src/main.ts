@@ -4,6 +4,7 @@ import { LocalStore } from './meta/Store';
 import { AssetLoader } from './render/AssetLoader';
 import { App } from './ui/App';
 import { watchInstall } from './ui/files';
+import { updates } from './ui/Updates';
 
 async function main(): Promise<void> {
   const assets = new AssetLoader(`${import.meta.env.BASE_URL}art/`, CATALOG);
@@ -18,9 +19,12 @@ async function main(): Promise<void> {
 watchInstall();
 // Look for a new version each time the game comes back to the screen, not only on a cold start:
 // an installed app on a phone can sit in the background for days and never reload by itself.
-// When one is found it takes over and the page reloads, and the game picks up exactly where it was.
+// When one is found it takes over in the background, and the page reloads into it at a calm moment
+// (between stops, or when the app is put away); the game picks up exactly where it was.
 registerSW({
   immediate: true,
+  // The new version has already taken over; the page reloads into it at a calm moment, not mid-stop.
+  onNeedReload: () => updates.ready(() => location.reload()),
   onRegisteredSW(_url, reg) {
     if (!reg) return;
     const check = () => {

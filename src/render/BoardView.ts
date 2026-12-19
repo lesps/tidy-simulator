@@ -1,4 +1,5 @@
 import { Level } from '../core/Level';
+import type { Item } from '../core/Item';
 import { Basket, CATEGORY } from '../core/Basket';
 import { AssetLoader } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
@@ -355,7 +356,7 @@ export class BoardView {
       const c = { x: base.x, y: base.y - dropOffset(intro) - (pressed ? 3 : 0) };
       if (intro <= 0) return;
       ctx.globalAlpha = intro < 1 ? Math.min(1, intro * 3) : 1;
-      this.drawShadow(ctx, x, base.y, r);
+      this.drawContact(ctx, it, x, base.y, r);
       const free = pile.isFree(it.id);
       ctx.save();
       ctx.translate(x, c.y);
@@ -377,6 +378,24 @@ export class BoardView {
       if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, r);
       ctx.globalAlpha = 1;
     });
+  }
+
+  /**
+   * The shadow where an item meets what it rests on: dark and close on its surface, soft and small
+   * on top of another item. This and drawing back to front are what make the room read in depth.
+   */
+  private drawContact(ctx: CanvasRenderingContext2D, it: Item, x: number, y: number, r: number): void {
+    if (it.ground === undefined) return this.drawShadow(ctx, x, y, r);
+    const info = this.assets.info(it.kind);
+    const half = info?.bbox && info.footprintRadius ? (r * (info.bbox[3] - info.bbox[1])) / 2 / info.footprintRadius : r * 0.75;
+    const bottom = y + half;
+    const ground = this.itemPoint({ x: it.x, y: it.ground }).y;
+    const standing = Math.abs(bottom - ground) < 5;
+    const at = standing ? ground : bottom;
+    ctx.fillStyle = standing ? 'rgba(42, 29, 44, 0.22)' : 'rgba(42, 29, 44, 0.12)';
+    ctx.beginPath();
+    ctx.ellipse(x + 1.5, at - 1, r * (standing ? 0.82 : 0.6), r * (standing ? 0.2 : 0.14), 0, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   private drawShadow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {

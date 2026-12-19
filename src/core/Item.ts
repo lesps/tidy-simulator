@@ -20,6 +20,10 @@ export interface ItemData {
   opens?: string;
   /** How far it leans as it rests on what's under it, in radians. Looks only. */
   tilt?: number;
+  /** Where the surface under it (or under the stack it sits on) meets the floor of the view, in pile y: its shadow and depth. Looks only. */
+  ground?: number;
+  /** Which of the area's surfaces it rests on, by index. Looks only. */
+  surface?: number;
 }
 
 export class Item implements ItemData {
@@ -29,6 +33,8 @@ export class Item implements ItemData {
   hidden?: string;
   opens?: string;
   tilt?: number;
+  ground?: number;
+  surface?: number;
 
   constructor(
     readonly id: number,
@@ -47,6 +53,8 @@ export class Item implements ItemData {
     if (d.hidden) it.hidden = d.hidden;
     if (d.opens) it.opens = d.opens;
     if (d.tilt) it.tilt = d.tilt;
+    if (d.ground !== undefined) it.ground = d.ground;
+    if (d.surface !== undefined) it.surface = d.surface;
     return it;
   }
 
@@ -72,6 +80,8 @@ export class Item implements ItemData {
     if (this.hidden) d.hidden = this.hidden;
     if (this.opens) d.opens = this.opens;
     if (this.tilt) d.tilt = this.tilt;
+    if (this.ground !== undefined) d.ground = this.ground;
+    if (this.surface !== undefined) d.surface = this.surface;
     return d;
   }
 }
