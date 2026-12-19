@@ -1,4 +1,6 @@
+import { roomPieces, spriteId, StyleId } from '../data/furniture';
 import { planById, PlanNode } from '../data/plan';
+import { RUN_ROOMS } from '../data/rooms';
 import { BuyCheck } from '../meta/Meta';
 import { iconFor, Icons } from '../render/Icons';
 import { VIEW_W } from '../render/Layout';
@@ -44,6 +46,25 @@ export class HousePlanScreen extends MenuScreen {
     return this.iconOf(n) ? X + 50 : X + 14;
   }
 
+  /** A furniture style goes by the name its art gives it ("Retro diner kitchen"). */
+  private styleLabel(n: PlanNode): string | null {
+    const u = n.unlock;
+    if (u.type !== 'style') return null;
+    const piece = roomPieces(u.room)[0];
+    return (piece && this.app.assets.info(spriteId(piece, u.style as StyleId))?.styleName) ?? null;
+  }
+
+  private name(n: PlanNode): string {
+    const label = this.styleLabel(n);
+    const room = n.unlock.type === 'style' ? RUN_ROOMS.find((r) => r.id === (n.unlock as { room: string }).room) : undefined;
+    return label && room ? `${label} ${room.name.toLowerCase()}` : n.name;
+  }
+
+  private blurb(n: PlanNode): string {
+    const label = this.styleLabel(n);
+    return label ? `${label} furniture for this room. Looks only.` : n.blurb;
+  }
+
   private iconOf(n: PlanNode): string | null {
     const u = n.unlock;
     return u.type === 'room' ? iconFor('emblem', u.id) : u.type === 'style' ? iconFor('emblem', u.room) : u.type === 'trinket' ? iconFor('trinket', u.id) : u.type === 'tool' ? iconFor('tool', u.id) : u.type === 'slot' ? 'ui_trinket_slot' : null;
@@ -67,10 +88,10 @@ export class HousePlanScreen extends MenuScreen {
         const buy = check === 'ok' || check === 'points';
         const tx = this.textX(node);
         const right = buy ? X + W - GET_W - 18 : X + W - 12;
-        const lines = Text.wrap(mc, node.blurb, right - tx, 12, 600);
+        const lines = Text.wrap(mc, this.blurb(node), right - tx, 12, 600);
         // A note sits beside the name when there's room, or on a line of its own below.
         const note = this.note(node, check);
-        const nameEnd = tx + Text.width(mc, node.name, 15) + (check === 'bought' ? 0 : 40);
+        const nameEnd = tx + Text.width(mc, this.name(node), 15) + (check === 'bought' ? 0 : 40);
         const noteW = note ? Text.width(mc, note, 11, 700) + (this.dim(check) ? 18 : 0) : 0;
         const noteBelow = !!note && nameEnd + 10 + noteW > X + W - 12;
         const h = Math.max(ROW, 40 + (lines.length + (noteBelow ? 1 : 0)) * LINE + 8);
@@ -121,9 +142,9 @@ export class HousePlanScreen extends MenuScreen {
       const icon = this.iconOf(node);
       const tx = this.textX(node);
       if (icon) Icons.draw(ctx, a, icon, X + 27, y + h / 2, 30);
-      Text.draw(ctx, node.name, tx, y + 20, { size: 15, align: 'left' });
+      Text.draw(ctx, this.name(node), tx, y + 20, { size: 15, align: 'left' });
       if (!done) {
-        const tw = Text.width(ctx, node.name, 15);
+        const tw = Text.width(ctx, this.name(node), 15);
         Icons.draw(ctx, a, 'ui_keepsake', tx + 14 + tw, y + 20, 14);
         Text.draw(ctx, String(node.cost), tx + 24 + tw, y + 20, { size: 13, align: 'left', color: '#8b4fb8' });
       }

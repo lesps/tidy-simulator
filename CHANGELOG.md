@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1 (2026-12-19)
+
+- The furniture is drawn: 56 pieces, each in 3 styles, replacing the stand-ins. Room backdrops are now plain wall and floor, so the furniture fills the room.
+- Each room's styles go by their own names on the house plan and the furnish screen (for example Kitchen: Classic, Cottage, Retro diner).
+- The sink vanity and the easel use their own surfaces from the art (the counter ends either side of the basin, the canvas ledge).
+
 ## 0.10.0 (2026-12-19)
 
 - Every stop ends spotless: the scenery clutter is gone, and everything on screen goes in a basket. When the last basket closes, the empty room shows for a moment with a shine across it before the stop's card.

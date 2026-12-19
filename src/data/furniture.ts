@@ -27,7 +27,7 @@ export const SHAPE_SPOTS: Record<Shape, readonly Spot[]> = {
   // A stool, side table or crate: a few things on top.
   small: [[0.2, 0.02, 0.8, 0.22]],
   // A rug on the floor in front: the most room for a heap.
-  rug: [[0.06, 0.12, 0.94, 0.86]],
+  rug: [[0.04, 0.06, 0.96, 0.9]],
 };
 
 export interface Piece {
@@ -59,11 +59,11 @@ const SIZE: Record<Shape, [number, number]> = {
   shelf: [190, 210],
   seat: [230, 140],
   small: [78, 92],
-  rug: [290, 128],
+  rug: [290, 112],
 };
 
 const BIG_Y = 172;
-const RUG: [number, number] = [35, 380];
+const RUG: [number, number] = [35, 390];
 
 /** Big piece at the back (left, middle or right), a small piece beside it, the room's rug in front. */
 function scene(big: Piece, small: Piece, rug: Piece, side: 'left' | 'middle' | 'right', h?: number): Placed[] {
