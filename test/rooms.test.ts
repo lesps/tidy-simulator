@@ -75,11 +75,11 @@ describe('room twists', () => {
         const { spec, witness } = twisted(room, `${room.id}:${i}`, i / 6);
         expect(replay(spec, witness), `${room.id}:${i}`).not.toBeNull();
         const s = JSON.stringify(spec);
-        const shows = { pairs: s.includes('"flip"') || room.twistKinds.some((k) => spec.baskets.flat().includes(k)), drawers: s.includes('drawer:'), fragile: s.includes('"fragile"'), dust: s.includes('"dusty"'), chest: s.includes('"chest"'), boxes: (spec.boxes ?? []).length > 0 }[room.rule!];
+        const shows = { categories: s.includes('cat:'), pairs: s.includes('"flip"') || room.twistKinds.some((k) => spec.baskets.flat().includes(k)), drawers: s.includes('drawer:'), fragile: s.includes('"fragile"'), dust: s.includes('"dusty"'), chest: s.includes('"chest"'), boxes: (spec.boxes ?? []).length > 0 }[room.rule!];
         if (shows) seen[room.rule!] = (seen[room.rule!] ?? 0) + 1;
       }
     }
-    for (const rule of ['pairs', 'drawers', 'fragile', 'dust', 'chest', 'boxes']) expect(seen[rule] ?? 0, rule).toBeGreaterThanOrEqual(4);
+    for (const rule of ['categories', 'pairs', 'drawers', 'fragile', 'dust', 'chest', 'boxes']) expect(seen[rule] ?? 0, rule).toBeGreaterThanOrEqual(4);
   });
 
   it('saves and loads a twisted level exactly, mid-way through', () => {
@@ -97,6 +97,22 @@ describe('room twists', () => {
 
 describe('twist rules', () => {
   const item = (id: number, kind: string, x: number, z: number, extra: Partial<ItemData> = {}): ItemData => ({ id, kind, x, y: 0.5, z, r: 0.08, ...extra });
+
+  it('a category slot takes any kind of that category, and only those', () => {
+    const lv = Level.fromSpec({
+      trayCapacity: 5,
+      window: 1,
+      categories: { red_book: 'read', blue_book: 'read' },
+      items: [item(0, 'blue_book', 0.2, 0), item(1, 'red_book', 0.5, 0), item(2, 'fern', 0.8, 0)],
+      baskets: [['cat:read', 'cat:read', 'fern']],
+    });
+    expect(lv.destinations(0)).toEqual([0]);
+    lv.tap(0);
+    lv.tap(1);
+    lv.tap(2);
+    expect(lv.isComplete).toBe(true);
+    expect(lv.queue.baskets[0]!.got).toEqual(['blue_book', 'red_book', 'fern']);
+  });
 
   it('dust comes off on the first tap; the second puts it away', () => {
     const lv = Level.fromSpec({ trayCapacity: 5, window: 1, items: [item(0, 'a', 0.2, 0, { dusty: true })], baskets: [['a']] });

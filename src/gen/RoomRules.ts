@@ -1,11 +1,12 @@
+import { CATEGORY } from '../core/Basket';
 import { ContainerData, Level, Step } from '../core/Level';
 import { ItemData } from '../core/Item';
 import { ItemCatalog } from '../core/ItemCatalog';
 import { LevelSpec } from './LevelGenerator';
 import { Rng } from './Rng';
 
-/** Each room's twist on the core rules. The Kitchen and Living room have none yet. */
-export type RoomRule = 'pairs' | 'drawers' | 'fragile' | 'dust' | 'chest' | 'boxes';
+/** Each room's twist on the core rules. The Kitchen has none. */
+export type RoomRule = 'categories' | 'pairs' | 'drawers' | 'fragile' | 'dust' | 'chest' | 'boxes';
 
 export interface RuledLevel {
   spec: LevelSpec;
@@ -63,6 +64,21 @@ export function applyRule(
   const has = (k: string, trait: string) => catalog.get(k).traits?.some((t) => t.startsWith(trait)) ?? false;
 
   switch (rule) {
+    case 'categories': {
+      // One or two categories ("something to read") where the level has at least two kinds:
+      // every slot for those kinds takes any of them, so all the kinds stay interchangeable.
+      const kindsOf = new Map<string, Set<string>>();
+      for (const it of spec.items) {
+        const cat = catalog.get(it.kind).category;
+        if (cat) (kindsOf.get(cat) ?? kindsOf.set(cat, new Set()).get(cat)!).add(it.kind);
+      }
+      const cats = rng.shuffle([...kindsOf].filter(([, k]) => k.size >= 2).map(([c]) => c)).slice(0, rng.chance(0.5) ? 2 : 1);
+      if (cats.length === 0) break;
+      spec.categories = {};
+      for (const c of cats) for (const k of kindsOf.get(c)!) spec.categories[k] = c;
+      spec.baskets = spec.baskets.map((w) => w.map((k) => (spec.categories![k] ? `${CATEGORY}${spec.categories![k]}` : k)));
+      break;
+    }
     case 'dust': {
       // About a third of the pile starts dusty; the perfect run taps each one twice.
       const dusty = new Set(spec.items.filter(() => rng.chance(0.35)).map((it) => it.id));

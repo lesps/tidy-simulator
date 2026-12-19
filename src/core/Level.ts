@@ -1,6 +1,6 @@
 import { Item, ItemData } from './Item';
 import { LayeredPile } from './Pile';
-import { Basket } from './Basket';
+import { Basket, CATEGORY } from './Basket';
 import { BasketQueue } from './BasketQueue';
 import { Tray, TrayEntry } from './Tray';
 
@@ -47,6 +47,8 @@ export interface LevelLayout {
   /** Indexes of baskets that are Garage boxes. */
   boxes?: number[];
   containers?: ContainerData[];
+  /** Kind -> category, for slots written `cat:<category>` (Living room). */
+  categories?: Record<string, string>;
 }
 
 /** A level part-way through, as plain data, so it can be saved and picked up again later. */
@@ -61,6 +63,9 @@ export interface LevelState {
   rescued: boolean;
   boxes?: number[];
   containers?: ContainerData[];
+  categories?: Record<string, string>;
+  /** What went into each basket slot, when a level has category slots. */
+  got?: (string | null)[][];
 }
 
 export class Level {
@@ -85,7 +90,7 @@ export class Level {
     const boxes = new Set(spec.boxes ?? []);
     return new Level(
       new LayeredPile(spec.items.map(Item.from)),
-      new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w, undefined, boxes.has(i))), spec.window),
+      new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w, undefined, boxes.has(i), spec.categories)), spec.window),
       new Tray(spec.trayCapacity),
       spec.containers,
     );
@@ -100,11 +105,13 @@ export class Level {
   }
 
   /** Adds the room-rule fields to a layout or state only when the level has them. */
-  private extras(): { boxes?: number[]; containers?: ContainerData[] } {
-    const out: { boxes?: number[]; containers?: ContainerData[] } = {};
+  private extras(): { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string> } {
+    const out: { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string> } = {};
     const boxes = this.boxIds();
     if (boxes.length) out.boxes = boxes;
     if (this.containers.size) out.containers = this.containerList();
+    const cats = this.queue.baskets[0]?.categories ?? {};
+    if (Object.keys(cats).length) out.categories = { ...cats };
     return out;
   }
 
@@ -131,6 +138,7 @@ export class Level {
       overflows: this.overflowCount,
       rescued: this.wasRescued,
       ...this.extras(),
+      ...(this.queue.baskets.some((b) => b.wants.some((w) => w.startsWith(CATEGORY))) ? { got: this.queue.baskets.map((b) => [...b.got]) } : {}),
     };
   }
 
@@ -142,7 +150,7 @@ export class Level {
     const boxes = new Set(s.boxes ?? []);
     const level = new Level(
       new LayeredPile(pile, neighbors),
-      new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled, boxes.has(i))), s.window),
+      new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled, boxes.has(i), s.categories, s.got?.[i])), s.window),
       new Tray(s.trayCapacity, s.tray.map((e) => ({ ...e }))),
       s.containers,
     );

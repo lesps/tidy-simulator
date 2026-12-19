@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 (2026-12-19)
+
+- Living room twist: category baskets. Some slots take any item of a kind ("something to read"), shown with an "any" tag that cycles through what fits.
+- A polish pass on feel: items drop into the pile at the start of a level, tumble as they fly, and pop into their slots; baskets dip and sparkle; spills shake the board; finished levels get confetti and stars that pop in one by one; toasts and screens fade in.
+- Respects the phone's reduce-motion setting, and buzzes lightly on Android while sound is on.
+
 ## 0.5.0 (2026-12-19)
 
 - Each new room has its own twist: pairs in the Bedroom, drawers in the Study, fragile glass in the Bathroom, dust in the Craft room, a chest and key in the Attic, and boxes in the Garage.

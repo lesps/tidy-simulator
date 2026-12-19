@@ -9,7 +9,8 @@ interface Bit {
   life: number;
   size: number;
   color: string;
-  shape: 'spark' | 'puff' | 'coin';
+  shape: 'spark' | 'puff' | 'coin' | 'confetti';
+  spin?: number;
 }
 
 interface Float {
@@ -22,6 +23,7 @@ interface Float {
 }
 
 const SPARK = ['#fff3a8', '#ffd45c', '#ffffff', '#ffb3c7'];
+const CONFETTI = ['#e2564c', '#ee973c', '#f3d457', '#73b957', '#54bfae', '#5d8ee0', '#a979cf', '#ed90b6'];
 
 /** Sparkles, puffs and floating words: the little rewards on top of the board. */
 export class Fx {
@@ -35,7 +37,8 @@ export class Fx {
     for (const b of this.bits) {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      b.vy += (b.shape === 'puff' ? -20 : 260) * dt;
+      b.vy += (b.shape === 'puff' ? -20 : b.shape === 'confetti' ? 120 : 260) * dt;
+      if (b.shape === 'confetti') b.vx *= 1 - dt * 1.5;
     }
     this.bits = this.bits.filter((b) => now - b.born < b.life);
     this.floats = this.floats.filter((f) => now - f.born < 1.3);
@@ -63,6 +66,21 @@ export class Fx {
     }
   }
 
+  /** A quick shower of paper from the top, for a finished level. */
+  confetti(width: number, n = 46): void {
+    for (let i = 0; i < n; i++) {
+      this.bits.push({ x: Math.random() * width, y: -10 - Math.random() * 60, vx: (Math.random() - 0.5) * 120, vy: 60 + Math.random() * 120, born: this.now, life: 1.6 + Math.random() * 0.6, size: 3 + Math.random() * 3, color: CONFETTI[i % CONFETTI.length]!, shape: 'confetti', spin: Math.random() * 10 });
+    }
+  }
+
+  /** A ring of sparkles, for a basket that just closed. */
+  ring(at: Point, radius = 26, n = 10): void {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      this.bits.push({ x: at.x + Math.cos(a) * radius * 0.4, y: at.y + Math.sin(a) * radius * 0.3, vx: Math.cos(a) * 90, vy: Math.sin(a) * 50 - 40, born: this.now, life: 0.45, size: 2.5, color: SPARK[i % SPARK.length]!, shape: 'spark' });
+    }
+  }
+
   say(text: string, at: Point, color = '#fffdf7', size = 18): void {
     this.floats.push({ text, x: at.x, y: at.y, born: this.now, color, size });
   }
@@ -81,6 +99,9 @@ export class Fx {
         ctx.fillRect(b.x - s / 2, b.y - s / 2, s, s);
         ctx.fillRect(b.x - s, b.y - 0.5, s * 2, 1);
         ctx.fillRect(b.x - 0.5, b.y - s, 1, s * 2);
+      } else if (b.shape === 'confetti') {
+        const w = b.size * Math.abs(Math.cos(this.now * 6 + (b.spin ?? 0)));
+        ctx.fillRect(b.x - w / 2, b.y - b.size / 2, Math.max(0.8, w), b.size * 0.7);
       } else if (b.shape === 'coin') {
         ctx.beginPath();
         ctx.ellipse(b.x, b.y, b.size, b.size * (0.4 + 0.6 * Math.abs(Math.sin(this.now * 12 + b.born))), 0, 0, Math.PI * 2);

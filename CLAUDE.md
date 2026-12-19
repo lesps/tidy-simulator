@@ -22,5 +22,6 @@ Ad-free tidying game (TypeScript, Vite, Canvas 2D, PWA). See README.md for how i
 - Save on every change. `GameScreen` calls `mode.save` after every move, `App` flushes the current screen on `pagehide` and `visibilitychange`, and `Resume` records which screen to reopen. A new screen that holds state must save it too.
 - Saves are versioned and cleaned on load (`Meta.clean`, `Progression.clean`, `Run.fromState`, `Resume.load`). Never let a newer build wipe or throw on older data; `readJson` keeps unreadable data under `<key>:unreadable`. Backups (`src/meta/Backup.ts`) must cover every key in `SAVE_KEYS`.
 - Room twists never touch the generator: `applyRule` in `src/gen/RoomRules.ts` rewrites a finished level around its witness and must replay it to 3 stars, or give the level back unchanged. A witness step is an item id or a drawer id (`Level.step`). New item or level fields are optional, so older saves and Kitchen levels stay byte-identical.
+- Animations are decoration only: they never block input or the rules, stay under about half a second, and check `Motion.reduced` (`src/render/Motion.ts`).
 - `test/ui.test.ts` drives the screens with a canvas that draws nothing; keep it passing when screens change.
 - Deploys go out from `main` through `.github/workflows/deploy.yml`; the Vite base path is `/tidy-simulator/`.

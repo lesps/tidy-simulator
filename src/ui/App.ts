@@ -14,6 +14,7 @@ import { Area, Room } from '../meta/Room';
 import { readJson, Store } from '../meta/Store';
 import { AssetLoader } from '../render/AssetLoader';
 import { Point, VIEW_H, VIEW_W } from '../render/Layout';
+import { Motion } from '../render/Motion';
 import { Sfx } from '../render/Sfx';
 import { Run } from '../run/Run';
 import { CollectionScreen } from './CollectionScreen';
@@ -152,7 +153,11 @@ export class App {
   private show(screen: Screen): void {
     this.screen = screen;
     this.loading = null;
+    this.shownAt = null;
   }
+
+  /** When the current screen first drew: screens fade in over a moment. */
+  private shownAt: number | null = null;
 
   /** Shows a loading line, then builds the next screen; generating a level can take a moment. */
   private after(text: string, build: () => Screen): void {
@@ -311,6 +316,12 @@ export class App {
     ctx.clip();
     this.screen?.update(now);
     this.screen?.draw(ctx);
+    this.shownAt ??= now;
+    const fade = Motion.reduced ? 1 : Math.min(1, (now - this.shownAt) / 0.18);
+    if (fade < 1) {
+      ctx.fillStyle = `rgba(239, 226, 194, ${1 - fade})`;
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    }
     if (this.loading) {
       ctx.fillStyle = 'rgba(42, 29, 44, 0.6)';
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);

@@ -6,6 +6,9 @@ import { Icons } from '../render/Icons';
 import { Point, VIEW_H, VIEW_W } from '../render/Layout';
 import { Scorer } from '../run/Scorer';
 import type { App } from './App';
+import { CATEGORY } from '../core/Basket';
+import { easeBack, Motion } from '../render/Motion';
+import { categoryName } from '../data/catalog';
 import { Button, ButtonGroup, QUIET } from './Button';
 import { Ending, PlayMode, ToolId } from './PlayMode';
 import { Screen } from './Screen';
@@ -125,11 +128,14 @@ export class GameScreen implements Screen {
   pointerDown(p: Point): void {
     this.app.sfx.unlock();
     if (this.overlay) {
+      this.overlayAt = -9;
       this.overlay.down(p);
       return;
     }
     if (this.hud.down(p)) return;
-    this.press = { at: p, t: this.now, target: this.board.targetAt(p), shown: false, dragging: false };
+    const target = this.board.targetAt(p);
+    this.press = { at: p, t: this.now, target, shown: false, dragging: false };
+    this.board.pressedId = target?.type === 'item' && this.level.pile.isFree(target.id) ? target.id : null;
   }
 
   pointerMove(p: Point): void {
@@ -152,6 +158,7 @@ export class GameScreen implements Screen {
   }
 
   pointerUp(p: Point): void {
+    this.board.pressedId = null;
     if (this.overlay) {
       this.overlay.up(p);
       return;
@@ -188,7 +195,14 @@ export class GameScreen implements Screen {
     const t = press.target;
     if (!t) return;
     const at = t.type === 'item' ? press.at : t.at;
-    const name = t.type === 'container' ? (t.id === 'chest' ? 'Locked chest' : 'Drawer') : this.app.catalog.nameOf(t.kind);
+    const name =
+      t.type === 'container'
+        ? t.id === 'chest'
+          ? 'Locked chest'
+          : 'Drawer'
+        : t.kind.startsWith(CATEGORY)
+          ? categoryName(t.kind.slice(CATEGORY.length))
+          : this.app.catalog.nameOf(t.kind);
     this.label = { text: name, at, until: this.now + 1.6 };
   }
 
@@ -244,6 +258,7 @@ export class GameScreen implements Screen {
     b.clearChoice();
     this.toast = null;
     press.dragging = true;
+    b.pressedId = null;
     press.shown = true;
     const item = t.type === 'item' ? this.level.pile.get(t.id)! : null;
     b.hide(this.keyOf(t));
@@ -340,6 +355,7 @@ export class GameScreen implements Screen {
       return (at: Point) => {
         fx.sparkle(at, 6);
         sfx.pop(step);
+        Motion.buzz(8, sfx.enabled);
       };
     };
     for (const ev of events) {
@@ -361,6 +377,8 @@ export class GameScreen implements Screen {
           this.later(d, () => {
             sfx.lid();
             fx.puff({ x: at.x, y: L.basketBaseY });
+            fx.ring({ x: at.x, y: L.basketBaseY - 30 });
+            Motion.buzz(18, sfx.enabled);
           });
           if (combo !== null && ev === events.filter((e) => e.type === 'basketClosed').at(-1)) {
             this.later(d + 0.1, () => {
@@ -383,6 +401,8 @@ export class GameScreen implements Screen {
           b.fly(src.kind, src.at, L.trayItemSize, () => b.itemPoint(it), b.itemSize(it), 0.15, `p${ev.itemId}`);
           sfx.spill();
           fx.puff({ x: VIEW_W / 2, y: L.trayY }, 10);
+          this.shakeUntil = this.now + 0.3;
+          Motion.buzz(40, sfx.enabled);
           const left = MAX_OVERFLOWS - this.level.overflows;
           if (left > 0) this.say(left === 1 ? 'Tray spilled! One more spill ends the level.' : `Tray spilled! ${left} more spills end the level.`);
           break;
@@ -390,7 +410,7 @@ export class GameScreen implements Screen {
         case 'dusted': {
           const it = this.level.pile.get(ev.itemId);
           const at = it ? b.itemPoint(it) : from;
-          fx.puff(at, 8);
+          b.puff(at);
           sfx.park();
           if (!this.dustSeen) this.say('Dusted off! Tap it again to put it away.');
           this.dustSeen = true;
@@ -409,6 +429,7 @@ export class GameScreen implements Screen {
         case 'opened': {
           const c = this.level.containers.get(ev.container);
           const at = c ? b.itemPoint(c) : from;
+          b.bounceOpen(ev.container);
           this.later(delay, () => {
             fx.sparkle(at, 12);
             fx.puff(at, 8);
@@ -566,17 +587,30 @@ export class GameScreen implements Screen {
     if (quiet.length === 1) buttons.push(new Button(70, y, 220, 36, quiet[0]!.label, quiet[0]!.run, QUIET));
     else quiet.forEach((a, i) => buttons.push(new Button(70 + i * 115, y, 105, 36, a.label, a.run, QUIET)));
     this.overlay = new ButtonGroup(buttons);
+    this.overlayAt = this.now;
+    if (!this.lost && !this.autoplay && !Motion.reduced) this.fx.confetti(VIEW_W);
     this.overlayBottom = Math.max(...buttons.map((b) => b.y + b.h)) + 22;
   }
 
   private overlayBottom = 510;
+  /** When the end card opened: its stars pop in one by one, quickly, and a tap shows them all. */
+  private overlayAt = 0;
+  private starsShown = 0;
+  /** Until this time the board shakes a little (the tray spilled). */
+  private shakeUntil = 0;
+  private toastBorn = 0;
+  private toastText = '';
 
   // ---- drawing ----
 
   draw(ctx: CanvasRenderingContext2D): void {
     this.runTimers();
     this.app.assets.get(this.mode.background).draw(ctx, 0, 0, 1);
+    const shake = this.now < this.shakeUntil && !Motion.reduced ? Math.sin(this.now * 70) * 3 * ((this.shakeUntil - this.now) / 0.3) : 0;
+    ctx.save();
+    ctx.translate(shake, 0);
     this.board.draw(ctx);
+    ctx.restore();
     this.fx.draw(ctx, (t, x, y, size, color) => Text.draw(ctx, t, x, y, { size, color, outline: '#2a1d2c' }));
     this.drawHud(ctx);
     this.hud.draw(ctx);
@@ -618,12 +652,20 @@ export class GameScreen implements Screen {
 
   private drawToast(ctx: CanvasRenderingContext2D, text: string): void {
     ctx.font = '700 13px sans-serif';
-    const y = this.board.layout.trayY - 48;
+    if (text !== this.toastText) {
+      this.toastText = text;
+      this.toastBorn = this.now;
+    }
+    // Slides up and fades in quickly.
+    const k = Motion.reduced ? 1 : Math.min(1, (this.now - this.toastBorn) / 0.15);
+    const y = this.board.layout.trayY - 48 + (1 - k) * 10;
+    ctx.globalAlpha = k;
     ctx.fillStyle = 'rgba(42, 29, 44, 0.88)';
     ctx.beginPath();
     ctx.roundRect(16, y - 15, VIEW_W - 32, 30, 10);
     ctx.fill();
     Text.draw(ctx, text, VIEW_W / 2, y, { size: 13, color: '#fffdf7', weight: 700 });
+    ctx.globalAlpha = 1;
   }
 
   private drawOverlay(ctx: CanvasRenderingContext2D): void {
@@ -651,8 +693,17 @@ export class GameScreen implements Screen {
     Text.draw(ctx, stars === 3 ? 'Spotless!' : 'All tidy!', VIEW_W / 2, 230, { size: 28 });
     const star = this.app.assets.get('ui_star');
     for (let i = 0; i < 3; i++) {
-      ctx.globalAlpha = i < stars ? 1 : 0.2;
+      const t = Motion.reduced ? 1 : Math.min(1, Math.max(0, (this.now - this.overlayAt - 0.15 - i * 0.2) / 0.25));
+      if (i < stars && t > 0 && i >= this.starsShown) {
+        this.starsShown = i + 1;
+        if (this.now - this.overlayAt < 2) this.app.sfx.pop(4 + i * 3);
+      }
+      ctx.globalAlpha = 0.2;
       star.draw(ctx, VIEW_W / 2 + (i - 1) * 56, 300, 3);
+      if (i < stars && t > 0) {
+        ctx.globalAlpha = 1;
+        star.draw(ctx, VIEW_W / 2 + (i - 1) * 56, 300, 3 * easeBack(t));
+      }
     }
     ctx.globalAlpha = 1;
     const note = this.level.rescued ? 'Saved by a Second chance.' : stars === 3 ? 'Not a single spill.' : stars === 2 ? 'The tray spilled once.' : 'The tray spilled twice.';

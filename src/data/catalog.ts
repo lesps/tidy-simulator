@@ -2,6 +2,21 @@ import { ItemCatalog, ItemKind } from '../core/ItemCatalog';
 
 export type ItemKindList = readonly ItemKind[];
 
+/** How a category basket slot reads when held down. */
+const CATEGORY_NAMES: Record<string, string> = {
+  read: 'Something to read',
+  soft: 'Something soft',
+  light: 'Something that lights up',
+  plant: 'A plant',
+  play: 'Something to play with',
+  craft: 'Something for crafts',
+  music: 'Something for music',
+  snack: 'A snack',
+  decor: 'An ornament',
+};
+
+export const categoryName = (cat: string): string => CATEGORY_NAMES[cat] ?? 'Anything that fits';
+
 /** Mirrors the art item list in the project folder (tidy-game/art/item-list.md). */
 export const KITCHEN_KINDS: ItemKind[] = [
   { id: 'teapot', name: 'Teapot', size: 'L' },

@@ -1,13 +1,18 @@
 import { Level } from '../core/Level';
-import { Basket } from '../core/Basket';
+import { Basket, CATEGORY } from '../core/Basket';
 import { AssetLoader } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
 import { BoardLayout, Point } from './Layout';
+import { easeBack, Motion } from './Motion';
 
 const CLOSE_HOLD = 0.45;
 const CLOSE_LEAVE = 0.3;
 /** Drawers and the chest are drawn a little larger than their art. */
 const CONTAINER_SCALE = 1.15;
+/** The level's opening: how long one item takes to drop in, and how long the whole pile takes. */
+const INTRO_DROP = 0.22;
+const INTRO_SPREAD = 0.45;
+const PUFF_LIFE = 0.35;
 
 /** What a press landed on. */
 export type BoardTarget =
@@ -47,6 +52,19 @@ export class BoardView {
   trayBlockedUntil = 0;
   /** Pair kinds and whether their second half is drawn mirrored (Bedroom). */
   pairs = new Map<string, boolean>();
+  /** The free item under the player's finger, drawn lifted a little. */
+  pressedId: number | null = null;
+  /** When the level first drew: items settle into the pile over the first moments. */
+  private introAt: number | null = null;
+  /** Basket slots that just got an item, by `b<basket>:<slot>`, and when. */
+  private readonly pops = new Map<string, number>();
+  /** Basket id -> when it last took an item, for a small dip. */
+  private readonly bobs = new Map<number, number>();
+  /** Drawers and the chest that just opened, and when. */
+  private readonly opened = new Map<string, number>();
+  /** Short-lived sprites such as a dust puff. */
+  private puffs: { id: string; at: Point; born: number }[] = [];
+  private readonly calm = Motion.reduced;
   private now = 0;
   private dt = 0;
 
@@ -59,6 +77,10 @@ export class BoardView {
 
   reset(level: Level): void {
     this.level = level;
+    this.pops.clear();
+    this.bobs.clear();
+    this.puffs = [];
+    this.pressedId = null;
     this.layout.fit(level.queue.window);
     this.animator.clear();
     this.hidden.clear();
@@ -82,7 +104,9 @@ export class BoardView {
   update(now: number): void {
     this.dt = this.now ? Math.min(0.1, now - this.now) : 0;
     this.now = now;
+    this.introAt ??= now;
     this.animator.update(now);
+    this.puffs = this.puffs.filter((p) => now - p.born < PUFF_LIFE);
     for (const [id, t] of this.departing) if (now - t > CLOSE_HOLD + CLOSE_LEAVE) this.departing.delete(id);
   }
 
@@ -159,8 +183,31 @@ export class BoardView {
     this.hide(reveal);
     this.animator.fly(new Flight(kind, from, to, fromSize, toSize, this.now + delay, 0.3, () => {
       this.hidden.delete(reveal);
+      // Landing in a basket: the slot pops and the basket dips.
+      const slot = /^b(\d+):\d+$/.exec(reveal);
+      if (slot) {
+        this.pops.set(reveal, this.now);
+        this.bobs.set(Number(slot[1]), this.now);
+      }
       onLand?.(to());
     }));
+  }
+
+  /** A dust puff where a dusty item was wiped. */
+  puff(at: Point): void {
+    this.puffs.push({ id: 'ui_dust_puff', at, born: this.now });
+  }
+
+  /** A drawer or chest bounces as it opens. */
+  bounceOpen(id: string): void {
+    this.opened.set(id, this.now);
+  }
+
+  /** How far the intro has got for an item, 0 to 1, by its place in the pile. */
+  private introFor(rank: number, count: number): number {
+    if (this.calm || this.introAt === null) return 1;
+    const t = this.now - this.introAt - (rank / Math.max(1, count)) * INTRO_SPREAD;
+    return Math.max(0, Math.min(1, t / INTRO_DROP));
   }
 
   closeBasket(id: number, delay: number): void {
@@ -238,7 +285,19 @@ export class BoardView {
     for (const f of this.animator.all()) {
       const { p, size } = f.position(this.now);
       const s = this.assets.get(f.kind);
-      s.draw(ctx, p.x, p.y, s.fit(size));
+      // A little tumble in the air, leaning the way it travels.
+      const tilt = this.calm ? 0 : Math.sin(f.progress(this.now) * Math.PI) * 0.35 * Math.sign(f.to().x - f.from.x || 1);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(tilt);
+      s.draw(ctx, 0, 0, s.fit(size));
+      ctx.restore();
+    }
+    for (const pf of this.puffs) {
+      const t = (this.now - pf.born) / PUFF_LIFE;
+      ctx.globalAlpha = 1 - t;
+      this.assets.get(pf.id).draw(ctx, pf.at.x, pf.at.y - t * 10, 1.2 + t);
+      ctx.globalAlpha = 1;
     }
     if (this.drag) {
       const d = this.drag;
@@ -256,17 +315,26 @@ export class BoardView {
       const at = this.itemPoint(c);
       const id = c.kind === 'drawer' ? (c.open ? 'ui_drawer_open' : 'ui_drawer_closed') : c.open ? 'ui_chest_open' : 'ui_chest_closed';
       this.drawShadow(ctx, at.x, at.y + 4, 30);
-      this.assets.get(id).draw(ctx, at.x, at.y, CONTAINER_SCALE);
+      const since = this.now - (this.opened.get(c.id) ?? -9);
+      const bounce = since < 0.3 && !this.calm ? 1 + 0.15 * Math.sin((since / 0.3) * Math.PI) : 1;
+      this.assets.get(id).draw(ctx, at.x, at.y, CONTAINER_SCALE * bounce);
       if (c.kind === 'chest' && !c.open) this.assets.get('ui_lock_badge').draw(ctx, at.x + 26, at.y - 22, 1.2);
     }
-    for (const it of pile.items()) {
-      if (it.hidden || this.hidden.has(`p${it.id}`)) continue;
-      const c = this.itemPoint(it);
-      const x = c.x + this.wiggleOffset(it.id);
+    const all = pile.items();
+    all.forEach((it, rank) => {
+      if (it.hidden || this.hidden.has(`p${it.id}`)) return;
+      const base = this.itemPoint(it);
+      const x = base.x + this.wiggleOffset(it.id);
       const sprite = this.assets.get(it.kind);
-      const scale = this.itemScale(it);
+      const intro = this.introFor(rank, all.length);
+      const pressed = this.pressedId === it.id;
+      const scale = this.itemScale(it) * (pressed ? 1.08 : 1);
       const r = this.layout.radiusPx(it.r);
-      this.drawShadow(ctx, x, c.y, r);
+      // Items drop into the pile one after another when a level starts.
+      const c = { x: base.x, y: base.y - (1 - intro) * (1 - intro) * 40 - (pressed ? 3 : 0) };
+      if (intro <= 0) return;
+      ctx.globalAlpha = intro < 1 ? Math.min(1, intro * 2) : 1;
+      this.drawShadow(ctx, x, base.y, r);
       const free = pile.isFree(it.id);
       if (it.flip) {
         ctx.save();
@@ -287,7 +355,8 @@ export class BoardView {
       }
       if (it.fragile) this.assets.get('ui_fragile_badge').draw(ctx, x + r * 0.7, c.y - r * 0.7, 1);
       if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, r);
-    }
+      ctx.globalAlpha = 1;
+    });
   }
 
   private drawShadow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
@@ -325,7 +394,10 @@ export class BoardView {
       const closing = closingAt !== undefined && this.now >= closingAt;
       const leave = closing ? Math.max(0, this.now - closingAt! - CLOSE_HOLD) / CLOSE_LEAVE : 0;
       ctx.globalAlpha = 1 - leave;
-      const y = L.basketBaseY - leave * 30;
+      const bobAge = this.now - (this.bobs.get(b.id) ?? -9);
+      const bob = bobAge < 0.22 && !this.calm ? Math.sin((bobAge / 0.22) * Math.PI) * 3 : 0;
+      const slide = this.calm || this.introAt === null ? 1 : Math.min(1, (this.now - this.introAt) / 0.3);
+      const y = L.basketBaseY - leave * 30 + bob - (1 - easeBack(slide)) * 40;
       if (!closing && this.choices.has(b.id)) this.drawChoice(ctx, x, y);
       if (b.box) {
         // A box sits on the same line as a basket: its art's bottom is 25 px below its anchor.
@@ -335,8 +407,8 @@ export class BoardView {
       if (!closing) {
         b.wants.forEach((kind, s) => {
           const o = L.slotOffset(s);
-          const sprite = this.assets.get(kind);
           const filled = b.filled[s] && !this.hidden.has(`b${b.id}:${s}`);
+          const sprite = this.assets.get(this.slotKind(b, s));
           if (!filled) {
             ctx.globalAlpha = 0.75;
             ctx.fillStyle = '#fffaec';
@@ -352,9 +424,12 @@ export class BoardView {
             ctx.translate(2 * (x + o.x), 0);
             ctx.scale(-1, 1);
           }
-          sprite.draw(ctx, x + o.x, y + o.y, sprite.fit(L.slotIconSize));
+          const popAge = this.now - (this.pops.get(`b${b.id}:${s}`) ?? -9);
+          const pop = popAge < 0.25 && !this.calm ? 1 + 0.45 * Math.sin((popAge / 0.25) * Math.PI) : 1;
+          sprite.draw(ctx, x + o.x, y + o.y, sprite.fit(L.slotIconSize) * pop);
           if (mirror) ctx.restore();
           if (filled) this.drawCheck(ctx, x + o.x + 9, y + o.y + 9);
+          else if (kind.startsWith(CATEGORY)) this.drawAny(ctx, x + o.x, y + o.y - L.slotIconSize / 2 - 2);
         });
         ctx.globalAlpha = 1;
         // A pair: one badge between its two slots, half-filled once one half is in.
@@ -371,6 +446,32 @@ export class BoardView {
       }
       ctx.globalAlpha = 1;
     }
+  }
+
+  /**
+   * The kind a slot shows. A category slot shows what went in once filled; until then it
+   * cycles through the kinds that fit, so "something to read" reads as books and magazines.
+   */
+  private slotKind(b: Basket, s: number): string {
+    const want = b.wants[s]!;
+    if (!want.startsWith(CATEGORY)) return want;
+    if (b.filled[s] && b.got[s]) return b.got[s]!;
+    const cat = want.slice(CATEGORY.length);
+    const kinds = Object.keys(b.categories).filter((k) => b.categories[k] === cat).sort();
+    return kinds[Math.floor(this.now / 0.9 + s) % kinds.length] ?? want;
+  }
+
+  /** A small "any" tag over a category slot. */
+  private drawAny(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+    ctx.fillStyle = '#8b4fb8';
+    ctx.beginPath();
+    ctx.roundRect(x - 13, y - 6, 26, 12, 6);
+    ctx.fill();
+    ctx.fillStyle = '#fffdf7';
+    ctx.font = '700 9px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('any', x, y + 0.5);
   }
 
   private drawChoice(ctx: CanvasRenderingContext2D, x: number, y: number): void {

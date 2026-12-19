@@ -8,11 +8,19 @@ export const KITCHEN = new Room('kitchen', 'Kitchen', KITCHEN_KINDS.map((k) => k
   { name: 'Breakfast table', background: 'bg_kitchen_butter' },
 ]);
 
-export const LIVING_ROOM = new Room('living_room', 'Living room', LIVING_ROOM_KINDS.map((k) => k.id), 12, 24, [
-  { name: 'Sofa', background: 'bg_living_room' },
-  { name: 'Bookshelf', background: 'bg_living_room_blue' },
-  { name: 'Coffee table', background: 'bg_living_room_green' },
-]);
+export const LIVING_ROOM = new Room(
+  'living_room',
+  'Living room',
+  LIVING_ROOM_KINDS.map((k) => k.id),
+  12,
+  24,
+  [
+    { name: 'Sofa', background: 'bg_living_room' },
+    { name: 'Bookshelf', background: 'bg_living_room_blue' },
+    { name: 'Coffee table', background: 'bg_living_room_green' },
+  ],
+  'categories',
+);
 
 /** Kinds that only appear through a twist: pair halves and the key. */
 const twistOnly = (kinds: ItemKindList) => kinds.filter((k) => k.traits?.some((t) => t.startsWith('pair_') || t === 'key')).map((k) => k.id);
