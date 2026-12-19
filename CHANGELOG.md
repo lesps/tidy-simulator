@@ -3,6 +3,7 @@
 ## 0.8.0 (2026-12-19)
 
 - More clutter: stops have more baskets and a denser, deeper heap.
+- Ready for smooth HD art: a manifest entry with `fileHD` and `hdScale` is drawn smoothly into the same box, and taps count only fairly solid pixels.
 - Scenery clutter: unused items from the same room lie under the pile so the room looks lived in. They take no part in the rules; a tap only nudges them.
 
 ## 0.7.0 (2026-12-19)

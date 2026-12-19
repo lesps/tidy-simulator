@@ -1,6 +1,6 @@
 # Art the game looks for
 
-Sprites come from the art folder's `manifest.json` (`npm run art -- <folder>`). Anything missing draws a stand-in, so the game always runs.
+Sprites come from the art folder's `manifest.json` (`npm run art -- <folder>`). Anything missing draws a stand-in, so the game always runs. An entry may add `fileHD` (smooth art at `hdScale` times the size); the game draws it smoothed into the same box and falls back to `file` if it can't load.
 
 | Sprite | Used for | In now? |
 | --- | --- | --- |

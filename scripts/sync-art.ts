@@ -8,17 +8,20 @@ import { dirname, join, resolve } from 'node:path';
 const src = resolve(process.argv[2] ?? process.env.ART_DIR ?? '../art');
 const dest = resolve('public/art');
 const manifest = JSON.parse(readFileSync(join(src, 'manifest.json'), 'utf8')) as {
-  items: Record<string, { file: string }>;
-  ui: Record<string, { file: string }>;
+  items: Record<string, { file: string; fileHD?: string }>;
+  ui: Record<string, { file: string; fileHD?: string }>;
 };
 
 rmSync(dest, { recursive: true, force: true });
 let count = 0;
 for (const section of [manifest.items, manifest.ui]) {
   for (const entry of Object.values(section)) {
-    const to = join(dest, entry.file);
-    mkdirSync(dirname(to), { recursive: true });
-    copyFileSync(join(src, entry.file), to);
+    for (const file of [entry.file, entry.fileHD]) {
+      if (!file) continue;
+      const to = join(dest, file);
+      mkdirSync(dirname(to), { recursive: true });
+      copyFileSync(join(src, file), to);
+    }
     count++;
   }
 }

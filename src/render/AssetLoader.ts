@@ -3,6 +3,9 @@ import { ItemCatalog } from '../core/ItemCatalog';
 /** One entry of art/manifest.json. Coordinates are native art pixels. */
 export interface SpriteInfo {
   file: string;
+  /** Smooth, high-resolution art drawn into the same box as `file` (hdScale times its size). */
+  fileHD?: string;
+  hdScale?: number;
   w: number;
   h: number;
   anchor: [number, number];
@@ -35,22 +38,38 @@ export class Sprite {
     readonly anchor: readonly [number, number],
     /** Radius from the anchor that covers every visible pixel. */
     readonly footprint: number,
+    /** How many image pixels make one art pixel: 1 for pixel art, more for smooth HD art. */
+    readonly density = 1,
   ) {}
+
+  /** Smooth art is drawn with smoothing on; pixel art stays crisp. */
+  private paint(ctx: CanvasRenderingContext2D, img: CanvasImageSource, x: number, y: number, scale: number): void {
+    const was = ctx.imageSmoothingEnabled;
+    if (this.density > 1) ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, x - this.anchor[0] * scale, y - this.anchor[1] * scale, this.w * scale, this.h * scale);
+    ctx.imageSmoothingEnabled = was;
+  }
+
+  /** A copy of the art at its own resolution, to tint. */
+  private copy(): { c: HTMLCanvasElement; g: CanvasRenderingContext2D } {
+    const c = document.createElement('canvas');
+    c.width = Math.round(this.w * this.density);
+    c.height = Math.round(this.h * this.density);
+    const g = c.getContext('2d')!;
+    g.drawImage(this.image, 0, 0, c.width, c.height);
+    return { c, g };
+  }
 
   /** Draws with the anchor at (x, y), scaled. */
   draw(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
-    ctx.drawImage(this.image, x - this.anchor[0] * scale, y - this.anchor[1] * scale, this.w * scale, this.h * scale);
+    this.paint(ctx, this.image, x, y, scale);
   }
 
   /** Draws a darkened copy, for items that are still covered. */
   drawShaded(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
     if (!this.dark) {
-      const c = document.createElement('canvas');
-      c.width = this.w;
-      c.height = this.h;
-      const g = c.getContext('2d')!;
-      g.drawImage(this.image, 0, 0);
-      const data = g.getImageData(0, 0, this.w, this.h);
+      const { c, g } = this.copy();
+      const data = g.getImageData(0, 0, c.width, c.height);
       for (let i = 0; i < data.data.length; i += 4) {
         data.data[i] = data.data[i]! * 0.7;
         data.data[i + 1] = data.data[i + 1]! * 0.68;
@@ -59,23 +78,19 @@ export class Sprite {
       g.putImageData(data, 0, 0);
       this.dark = c;
     }
-    ctx.drawImage(this.dark, x - this.anchor[0] * scale, y - this.anchor[1] * scale, this.w * scale, this.h * scale);
+    this.paint(ctx, this.dark, x, y, scale);
   }
 
   /** Draws the shape only, filled flat: unfound items in the recipe box. */
   drawSilhouette(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
     if (!this.shadow) {
-      const c = document.createElement('canvas');
-      c.width = this.w;
-      c.height = this.h;
-      const g = c.getContext('2d')!;
-      g.drawImage(this.image, 0, 0);
+      const { c, g } = this.copy();
       g.globalCompositeOperation = 'source-in';
       g.fillStyle = '#8a7a86';
-      g.fillRect(0, 0, this.w, this.h);
+      g.fillRect(0, 0, c.width, c.height);
       this.shadow = c;
     }
-    ctx.drawImage(this.shadow, x - this.anchor[0] * scale, y - this.anchor[1] * scale, this.w * scale, this.h * scale);
+    this.paint(ctx, this.shadow, x, y, scale);
   }
 
   /** Scale that makes the sprite fit a square box of the given size. */
@@ -88,7 +103,8 @@ export class Sprite {
     const x = Math.floor(px + this.anchor[0]);
     const y = Math.floor(py + this.anchor[1]);
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return false;
-    return this.alpha()[(y * this.w + x) * 4 + 3]! > 0;
+    // Smooth art has soft edges, so only fairly solid pixels count as a hit.
+    return this.alpha()[(y * this.w + x) * 4 + 3]! > (this.density > 1 ? 64 : 0);
   }
 
   private alpha(): Uint8ClampedArray {
@@ -97,7 +113,7 @@ export class Sprite {
       c.width = this.w;
       c.height = this.h;
       const ctx = c.getContext('2d', { willReadFrequently: true })!;
-      ctx.drawImage(this.image, 0, 0);
+      ctx.drawImage(this.image, 0, 0, this.w, this.h);
       this.mask = ctx.getImageData(0, 0, this.w, this.h).data;
     }
     return this.mask;
@@ -126,9 +142,17 @@ export class AssetLoader {
     await Promise.all(
       entries.map(async ([id, info]) => {
         try {
-          const img = await this.loadImage(this.baseUrl + info.file);
           const footprint = info.footprintRadius ?? Math.hypot(info.w, info.h) / 2;
-          this.sprites.set(id, new Sprite(id, img, info.w, info.h, info.anchor, footprint));
+          let img: HTMLImageElement;
+          let density = 1;
+          try {
+            if (!info.fileHD) throw new Error('no HD art');
+            img = await this.loadImage(this.baseUrl + info.fileHD);
+            density = info.hdScale ?? img.naturalWidth / info.w;
+          } catch {
+            img = await this.loadImage(this.baseUrl + info.file);
+          }
+          this.sprites.set(id, new Sprite(id, img, info.w, info.h, info.anchor, footprint, density));
           this.infos.set(id, info);
         } catch {
           /* falls back to a placeholder */

@@ -11,7 +11,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png', 'icons/*.svg'],
-      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,json,webmanifest}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,json,webmanifest}'], maximumFileSizeToCacheInBytes: 6 * 1024 * 1024 },
       manifest: {
         name: 'Tidy Simulator',
         short_name: 'Tidy',
