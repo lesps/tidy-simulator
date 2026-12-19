@@ -32,6 +32,8 @@ A room joins runs once every background and item it lists is in the manifest (`R
 
 ## Furniture
 
+Since 0.13.0 rooms are drawn from above: backdrops and furniture carry `view: "top"`, and furniture boxes are the overhead sizes in the art folder's `overhead-rooms.md` (the game draws them at 0.9). The side-view notes below still describe the fields.
+
 `furn_<piece>_<style>` (style `a` Classic, `b` Cottage, `c` Retro), in the manifest's `ui` section, drawn into each piece's box from `src/data/furniture.ts` (the anchor is honoured). Optional `tops` give each surface's top face as `[left, back edge, right, front edge]` (fractions of the box) for the 2.5D room, and replace `spots` for that sprite; every piece has them since 0.12.1 (brief: `furniture-tops.md` in the art folder); without them the game falls back to a shallow band under each spot. Optional `spots` (fractions of the box) move where items sit; optional `styleName` renames a style. The full piece list with sizes is `furniture-list.md` in the art folder. A missing piece draws a plain stand-in; a style is offered on the house plan only once every piece of that room has it.
 
 ## House

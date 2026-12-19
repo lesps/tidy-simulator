@@ -89,6 +89,46 @@
   "#4f8f6f",
   "#80bf98",
   "#c3e8c9",
+  "#a5764e",
+  "#c99a6c",
+  "#e2bb8c",
+  "#f3d7ad",
+  "#fbe9cc",
+  "#b58a5a",
+  "#d6ae7c",
+  "#ebcc9c",
+  "#f7e3bf",
+  "#fdf2dd",
+  "#9a8c7a",
+  "#bfb19d",
+  "#dbd0bd",
+  "#eee6d6",
+  "#f8f3ea",
+  "#b9b2a6",
+  "#d8d2c6",
+  "#ece8df",
+  "#f7f4ee",
+  "#fffdf9",
+  "#8fb2c4",
+  "#b0cddb",
+  "#cfe2ea",
+  "#e6f1f5",
+  "#f6fbfc",
+  "#93ab95",
+  "#b3c8b2",
+  "#d0e0cc",
+  "#e5efe2",
+  "#f4f9f2",
+  "#c6a0a0",
+  "#dfbfbd",
+  "#efd8d4",
+  "#f8ebe8",
+  "#fdf6f4",
+  "#9b9a98",
+  "#b9b8b4",
+  "#d1d0cb",
+  "#e3e2dd",
+  "#f1f0ec",
   "#3f8f78",
   "#6cc6a6",
   "#a7ecd0",
@@ -11772,6 +11812,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "kitchen"
   },
   "bg_kitchen_blue": {
@@ -11791,6 +11832,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "kitchen"
   },
   "bg_kitchen_butter": {
@@ -11810,6 +11852,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "kitchen"
   },
   "bg_living_room": {
@@ -11829,6 +11872,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "living_room"
   },
   "bg_living_room_blue": {
@@ -11848,6 +11892,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "living_room"
   },
   "bg_living_room_green": {
@@ -11867,6 +11912,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "living_room"
   },
   "bg_bedroom": {
@@ -11886,6 +11932,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "bedroom"
   },
   "bg_bedroom_sage": {
@@ -11905,6 +11952,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "bedroom"
   },
   "bg_bedroom_blue": {
@@ -11924,6 +11972,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "bedroom"
   },
   "ui_pair_badge": {
@@ -11983,6 +12032,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "study"
   },
   "bg_study_blue": {
@@ -12002,6 +12052,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "study"
   },
   "bg_study_butter": {
@@ -12021,6 +12072,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "study"
   },
   "ui_drawer_closed": {
@@ -12080,6 +12132,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "bathroom"
   },
   "bg_bathroom_mint": {
@@ -12099,6 +12152,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "bathroom"
   },
   "bg_bathroom_dusk": {
@@ -12118,6 +12172,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "bathroom"
   },
   "ui_fragile_badge": {
@@ -12177,6 +12232,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "craft_room"
   },
   "bg_craft_room_blue": {
@@ -12196,6 +12252,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "craft_room"
   },
   "bg_craft_room_dusk": {
@@ -12215,6 +12272,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "craft_room"
   },
   "ui_dust_s": {
@@ -12338,6 +12396,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "attic"
   },
   "bg_attic_blue": {
@@ -12357,6 +12416,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "attic"
   },
   "bg_attic_dusk": {
@@ -12376,6 +12436,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "attic"
   },
   "ui_chest_closed": {
@@ -12455,6 +12516,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "garage"
   },
   "bg_garage_blue": {
@@ -12474,6 +12536,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "garage"
   },
   "bg_garage_butter": {
@@ -12493,6 +12556,7 @@
     359,
     639
    ],
+   "view": "top",
    "room": "garage"
   },
   "ui_box_open": {
@@ -14142,8 +14206,8 @@
    "fileHD": "furniture/furn_kitchen_mat_a@2x.png",
    "hdScale": 2,
    "name": "Kitchen mat",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -14151,8 +14215,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14160,12 +14224,13 @@
    "shape": "rug",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -14174,8 +14239,8 @@
    "fileHD": "furniture/furn_kitchen_mat_b@2x.png",
    "hdScale": 2,
    "name": "Kitchen mat",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -14183,8 +14248,8 @@
    "bbox": [
     0,
     0,
-    288,
-    110
+    268,
+    148
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14192,12 +14257,13 @@
    "shape": "rug",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -14206,8 +14272,8 @@
    "fileHD": "furniture/furn_kitchen_mat_c@2x.png",
    "hdScale": 2,
    "name": "Kitchen mat",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -14215,8 +14281,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14224,12 +14290,13 @@
    "shape": "rug",
    "style": "c",
    "styleName": "Retro diner",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -14238,17 +14305,17 @@
    "fileHD": "furniture/furn_kitchen_counter_a@2x.png",
    "hdScale": 2,
    "name": "Kitchen island",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14256,12 +14323,13 @@
    "shape": "top",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.039,
-     0.031,
-     0.957,
-     0.338
+     0.008,
+     0.02,
+     0.988,
+     0.673
     ]
    ]
   },
@@ -14270,17 +14338,17 @@
    "fileHD": "furniture/furn_kitchen_counter_b@2x.png",
    "hdScale": 2,
    "name": "Kitchen island",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14288,12 +14356,13 @@
    "shape": "top",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.039,
-     0.031,
-     0.957,
-     0.338
+     0.008,
+     0.02,
+     0.988,
+     0.673
     ]
    ]
   },
@@ -14302,17 +14371,17 @@
    "fileHD": "furniture/furn_kitchen_counter_c@2x.png",
    "hdScale": 2,
    "name": "Kitchen island",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14320,12 +14389,13 @@
    "shape": "top",
    "style": "c",
    "styleName": "Retro diner",
+   "view": "top",
    "tops": [
     [
-     0.039,
-     0.031,
-     0.957,
-     0.338
+     0.008,
+     0.02,
+     0.988,
+     0.673
     ]
    ]
   },
@@ -14334,17 +14404,17 @@
    "fileHD": "furniture/furn_kitchen_stool_a@2x.png",
    "hdScale": 2,
    "name": "Bar stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    4,
     3,
-    74,
-    91
+    2,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14352,12 +14422,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.186,
-     0.097,
-     0.814,
-     0.272
+     0.17,
+     0.162,
+     0.83,
+     0.588
     ]
    ]
   },
@@ -14366,17 +14437,17 @@
    "fileHD": "furniture/furn_kitchen_stool_b@2x.png",
    "hdScale": 2,
    "name": "Bar stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    4,
     3,
-    74,
-    91
+    2,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14384,12 +14455,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.186,
-     0.097,
-     0.814,
-     0.272
+     0.17,
+     0.162,
+     0.83,
+     0.588
     ]
    ]
   },
@@ -14398,17 +14470,17 @@
    "fileHD": "furniture/furn_kitchen_stool_c@2x.png",
    "hdScale": 2,
    "name": "Bar stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    4,
     3,
-    74,
-    91
+    2,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14416,12 +14488,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Retro diner",
+   "view": "top",
    "tops": [
     [
-     0.186,
-     0.097,
-     0.814,
-     0.272
+     0.17,
+     0.162,
+     0.83,
+     0.588
     ]
    ]
   },
@@ -14430,8 +14503,8 @@
    "fileHD": "furniture/furn_pantry_shelf_a@2x.png",
    "hdScale": 2,
    "name": "Pantry shelf",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -14439,8 +14512,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14448,30 +14521,31 @@
    "shape": "shelf",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.124,
-     0.31,
-     0.871,
-     0.371
+     0.121,
+     0.337,
+     0.874,
+     0.423
     ],
     [
-     0.124,
-     0.595,
-     0.871,
-     0.657
+     0.121,
+     0.611,
+     0.874,
+     0.697
     ],
     [
-     0.124,
-     0.881,
-     0.871,
-     0.943
+     0.121,
+     0.874,
+     0.874,
+     0.96
     ]
    ]
   },
@@ -14480,8 +14554,8 @@
    "fileHD": "furniture/furn_pantry_shelf_b@2x.png",
    "hdScale": 2,
    "name": "Pantry shelf",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -14489,8 +14563,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14498,30 +14572,31 @@
    "shape": "shelf",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.124,
-     0.31,
-     0.871,
-     0.371
+     0.121,
+     0.337,
+     0.874,
+     0.423
     ],
     [
-     0.124,
-     0.595,
-     0.871,
-     0.657
+     0.121,
+     0.611,
+     0.874,
+     0.697
     ],
     [
-     0.124,
-     0.881,
-     0.871,
-     0.943
+     0.121,
+     0.874,
+     0.874,
+     0.96
     ]
    ]
   },
@@ -14530,8 +14605,8 @@
    "fileHD": "furniture/furn_pantry_shelf_c@2x.png",
    "hdScale": 2,
    "name": "Pantry shelf",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -14539,8 +14614,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14548,30 +14623,31 @@
    "shape": "shelf",
    "style": "c",
    "styleName": "Retro diner",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.124,
-     0.31,
-     0.871,
-     0.371
+     0.121,
+     0.337,
+     0.874,
+     0.423
     ],
     [
-     0.124,
-     0.595,
-     0.871,
-     0.657
+     0.121,
+     0.611,
+     0.874,
+     0.697
     ],
     [
-     0.124,
-     0.881,
-     0.871,
-     0.943
+     0.121,
+     0.874,
+     0.874,
+     0.96
     ]
    ]
   },
@@ -14580,8 +14656,8 @@
    "fileHD": "furniture/furn_kitchen_crate_a@2x.png",
    "hdScale": 2,
    "name": "Vegetable crate",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -14589,8 +14665,8 @@
    "bbox": [
     1,
     3,
-    76,
-    91
+    94,
+    95
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14598,12 +14674,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.154,
-     0.13,
-     0.833,
-     0.283
+     0.125,
+     0.125,
+     0.865,
+     0.667
     ]
    ]
   },
@@ -14612,8 +14689,8 @@
    "fileHD": "furniture/furn_kitchen_crate_b@2x.png",
    "hdScale": 2,
    "name": "Vegetable crate",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -14621,8 +14698,8 @@
    "bbox": [
     1,
     3,
-    76,
-    91
+    94,
+    95
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14630,12 +14707,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.154,
-     0.13,
-     0.833,
-     0.283
+     0.125,
+     0.125,
+     0.865,
+     0.667
     ]
    ]
   },
@@ -14644,8 +14722,8 @@
    "fileHD": "furniture/furn_kitchen_crate_c@2x.png",
    "hdScale": 2,
    "name": "Vegetable crate",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -14653,8 +14731,8 @@
    "bbox": [
     1,
     3,
-    76,
-    91
+    94,
+    95
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14662,12 +14740,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Retro diner",
+   "view": "top",
    "tops": [
     [
-     0.154,
-     0.13,
-     0.833,
-     0.283
+     0.125,
+     0.125,
+     0.865,
+     0.667
     ]
    ]
   },
@@ -14676,17 +14755,17 @@
    "fileHD": "furniture/furn_breakfast_table_a@2x.png",
    "hdScale": 2,
    "name": "Breakfast table",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14694,12 +14773,13 @@
    "shape": "top",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.039,
-     0.031,
-     0.957,
-     0.338
+     0.008,
+     0.02,
+     0.988,
+     0.66
     ]
    ]
   },
@@ -14708,17 +14788,17 @@
    "fileHD": "furniture/furn_breakfast_table_b@2x.png",
    "hdScale": 2,
    "name": "Breakfast table",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14726,12 +14806,13 @@
    "shape": "top",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.039,
-     0.031,
-     0.957,
-     0.338
+     0.008,
+     0.02,
+     0.988,
+     0.66
     ]
    ]
   },
@@ -14740,17 +14821,17 @@
    "fileHD": "furniture/furn_breakfast_table_c@2x.png",
    "hdScale": 2,
    "name": "Breakfast table",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14758,12 +14839,13 @@
    "shape": "top",
    "style": "c",
    "styleName": "Retro diner",
+   "view": "top",
    "tops": [
     [
-     0.039,
-     0.031,
-     0.957,
-     0.338
+     0.008,
+     0.02,
+     0.988,
+     0.66
     ]
    ]
   },
@@ -14772,8 +14854,8 @@
    "fileHD": "furniture/furn_kitchen_chair_a@2x.png",
    "hdScale": 2,
    "name": "Kitchen chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -14781,8 +14863,8 @@
    "bbox": [
     3,
     1,
-    74,
-    91
+    92,
+    95
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14790,12 +14872,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.117,
-     0.359,
-     0.87,
-     0.543
+     0.125,
+     0.24,
+     0.865,
+     0.729
     ]
    ]
   },
@@ -14804,8 +14887,8 @@
    "fileHD": "furniture/furn_kitchen_chair_b@2x.png",
    "hdScale": 2,
    "name": "Kitchen chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -14813,8 +14896,8 @@
    "bbox": [
     3,
     1,
-    74,
-    91
+    92,
+    95
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14822,12 +14905,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.117,
-     0.359,
-     0.87,
-     0.543
+     0.125,
+     0.24,
+     0.865,
+     0.729
     ]
    ]
   },
@@ -14836,8 +14920,8 @@
    "fileHD": "furniture/furn_kitchen_chair_c@2x.png",
    "hdScale": 2,
    "name": "Kitchen chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -14845,8 +14929,8 @@
    "bbox": [
     3,
     0,
-    74,
-    91
+    92,
+    95
    ],
    "group": "furniture",
    "room": "kitchen",
@@ -14854,12 +14938,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Retro diner",
+   "view": "top",
    "tops": [
     [
-     0.117,
-     0.359,
-     0.87,
-     0.543
+     0.125,
+     0.24,
+     0.865,
+     0.729
     ]
    ]
   },
@@ -14868,8 +14953,8 @@
    "fileHD": "furniture/furn_living_rug_a@2x.png",
    "hdScale": 2,
    "name": "Living room rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -14877,8 +14962,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "living_room",
@@ -14886,12 +14971,13 @@
    "shape": "rug",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -14900,8 +14986,8 @@
    "fileHD": "furniture/furn_living_rug_b@2x.png",
    "hdScale": 2,
    "name": "Living room rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -14909,8 +14995,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "living_room",
@@ -14918,12 +15004,13 @@
    "shape": "rug",
    "style": "b",
    "styleName": "Blue velvet",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -14932,8 +15019,8 @@
    "fileHD": "furniture/furn_living_rug_c@2x.png",
    "hdScale": 2,
    "name": "Living room rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -14941,8 +15028,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "living_room",
@@ -14950,12 +15037,13 @@
    "shape": "rug",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -14964,7 +15052,7 @@
    "fileHD": "furniture/furn_sofa_a@2x.png",
    "hdScale": 2,
    "name": "Sofa",
-   "w": 230,
+   "w": 240,
    "h": 140,
    "anchor": [
     0,
@@ -14973,7 +15061,7 @@
    "bbox": [
     0,
     0,
-    229,
+    239,
     139
    ],
    "group": "furniture",
@@ -14982,18 +15070,13 @@
    "shape": "seat",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.175,
-     0.436,
-     0.468,
-     0.643
-    ],
-    [
-     0.527,
-     0.436,
-     0.821,
-     0.643
+     0.142,
+     0.271,
+     0.854,
+     0.729
     ]
    ]
   },
@@ -15002,7 +15085,7 @@
    "fileHD": "furniture/furn_sofa_b@2x.png",
    "hdScale": 2,
    "name": "Sofa",
-   "w": 230,
+   "w": 240,
    "h": 140,
    "anchor": [
     0,
@@ -15011,7 +15094,7 @@
    "bbox": [
     0,
     0,
-    229,
+    239,
     139
    ],
    "group": "furniture",
@@ -15020,18 +15103,13 @@
    "shape": "seat",
    "style": "b",
    "styleName": "Blue velvet",
+   "view": "top",
    "tops": [
     [
-     0.175,
-     0.436,
-     0.468,
-     0.643
-    ],
-    [
-     0.527,
-     0.436,
-     0.821,
-     0.643
+     0.142,
+     0.271,
+     0.854,
+     0.729
     ]
    ]
   },
@@ -15040,7 +15118,7 @@
    "fileHD": "furniture/furn_sofa_c@2x.png",
    "hdScale": 2,
    "name": "Sofa",
-   "w": 230,
+   "w": 240,
    "h": 140,
    "anchor": [
     0,
@@ -15049,7 +15127,7 @@
    "bbox": [
     0,
     0,
-    229,
+    239,
     139
    ],
    "group": "furniture",
@@ -15058,18 +15136,13 @@
    "shape": "seat",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
-     0.175,
-     0.436,
-     0.468,
-     0.643
-    ],
-    [
-     0.527,
-     0.436,
-     0.821,
-     0.643
+     0.142,
+     0.271,
+     0.854,
+     0.729
     ]
    ]
   },
@@ -15078,17 +15151,17 @@
    "fileHD": "furniture/furn_side_table_a@2x.png",
    "hdScale": 2,
    "name": "Side table",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
+    0,
     1,
-    3,
-    76,
-    91
+    95,
+    95
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15096,12 +15169,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.096,
-     0.054,
-     0.891,
-     0.283
+     0.021,
+     0.031,
+     0.969,
+     0.656
     ]
    ]
   },
@@ -15110,17 +15184,17 @@
    "fileHD": "furniture/furn_side_table_b@2x.png",
    "hdScale": 2,
    "name": "Side table",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
+    0,
     1,
-    3,
-    76,
-    91
+    95,
+    95
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15128,12 +15202,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Blue velvet",
+   "view": "top",
    "tops": [
     [
-     0.096,
-     0.054,
-     0.891,
-     0.283
+     0.021,
+     0.031,
+     0.969,
+     0.656
     ]
    ]
   },
@@ -15142,17 +15217,17 @@
    "fileHD": "furniture/furn_side_table_c@2x.png",
    "hdScale": 2,
    "name": "Side table",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
+    0,
     1,
-    3,
-    76,
-    91
+    95,
+    95
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15160,12 +15235,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
-     0.096,
-     0.054,
-     0.891,
-     0.283
+     0.021,
+     0.031,
+     0.969,
+     0.656
     ]
    ]
   },
@@ -15174,8 +15250,8 @@
    "fileHD": "furniture/furn_bookshelf_a@2x.png",
    "hdScale": 2,
    "name": "Bookshelf",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -15183,8 +15259,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15192,30 +15268,31 @@
    "shape": "shelf",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.124,
-     0.31,
-     0.871,
-     0.371
+     0.121,
+     0.337,
+     0.874,
+     0.423
     ],
     [
-     0.124,
-     0.595,
-     0.871,
-     0.657
+     0.121,
+     0.611,
+     0.874,
+     0.697
     ],
     [
-     0.124,
-     0.881,
-     0.871,
-     0.943
+     0.121,
+     0.874,
+     0.874,
+     0.96
     ]
    ]
   },
@@ -15224,8 +15301,8 @@
    "fileHD": "furniture/furn_bookshelf_b@2x.png",
    "hdScale": 2,
    "name": "Bookshelf",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -15233,8 +15310,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15242,30 +15319,31 @@
    "shape": "shelf",
    "style": "b",
    "styleName": "Blue velvet",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.124,
-     0.31,
-     0.871,
-     0.371
+     0.121,
+     0.337,
+     0.874,
+     0.423
     ],
     [
-     0.124,
-     0.595,
-     0.871,
-     0.657
+     0.121,
+     0.611,
+     0.874,
+     0.697
     ],
     [
-     0.124,
-     0.881,
-     0.871,
-     0.943
+     0.121,
+     0.874,
+     0.874,
+     0.96
     ]
    ]
   },
@@ -15274,8 +15352,8 @@
    "fileHD": "furniture/furn_bookshelf_c@2x.png",
    "hdScale": 2,
    "name": "Bookshelf",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -15283,8 +15361,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15292,30 +15370,31 @@
    "shape": "shelf",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.124,
-     0.31,
-     0.871,
-     0.371
+     0.121,
+     0.337,
+     0.874,
+     0.423
     ],
     [
-     0.124,
-     0.595,
-     0.871,
-     0.657
+     0.121,
+     0.611,
+     0.874,
+     0.697
     ],
     [
-     0.124,
-     0.881,
-     0.871,
-     0.943
+     0.121,
+     0.874,
+     0.874,
+     0.96
     ]
    ]
   },
@@ -15324,8 +15403,8 @@
    "fileHD": "furniture/furn_armchair_a@2x.png",
    "hdScale": 2,
    "name": "Armchair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -15333,8 +15412,8 @@
    "bbox": [
     0,
     0,
-    77,
-    91
+    95,
+    95
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15342,12 +15421,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.265,
-     0.402,
-     0.722,
-     0.652
+     0.25,
+     0.24,
+     0.739,
+     0.75
     ]
    ]
   },
@@ -15356,8 +15436,8 @@
    "fileHD": "furniture/furn_armchair_b@2x.png",
    "hdScale": 2,
    "name": "Armchair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -15365,8 +15445,8 @@
    "bbox": [
     0,
     0,
-    77,
-    91
+    95,
+    95
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15374,12 +15454,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Blue velvet",
+   "view": "top",
    "tops": [
     [
-     0.265,
-     0.402,
-     0.722,
-     0.652
+     0.25,
+     0.24,
+     0.739,
+     0.75
     ]
    ]
   },
@@ -15388,8 +15469,8 @@
    "fileHD": "furniture/furn_armchair_c@2x.png",
    "hdScale": 2,
    "name": "Armchair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -15397,8 +15478,8 @@
    "bbox": [
     0,
     0,
-    77,
-    91
+    95,
+    95
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15406,12 +15487,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
-     0.265,
-     0.402,
-     0.722,
-     0.652
+     0.25,
+     0.24,
+     0.739,
+     0.75
     ]
    ]
   },
@@ -15420,17 +15502,17 @@
    "fileHD": "furniture/furn_coffee_table_a@2x.png",
    "hdScale": 2,
    "name": "Coffee table",
-   "w": 220,
-   "h": 100,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    99
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15438,12 +15520,13 @@
    "shape": "top",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.037,
-     0.04,
-     0.959,
-     0.41
+     0.008,
+     0.02,
+     0.988,
+     0.673
     ]
    ]
   },
@@ -15452,17 +15535,17 @@
    "fileHD": "furniture/furn_coffee_table_b@2x.png",
    "hdScale": 2,
    "name": "Coffee table",
-   "w": 220,
-   "h": 100,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    99
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15470,12 +15553,13 @@
    "shape": "top",
    "style": "b",
    "styleName": "Blue velvet",
+   "view": "top",
    "tops": [
     [
-     0.037,
-     0.04,
-     0.959,
-     0.41
+     0.008,
+     0.02,
+     0.988,
+     0.673
     ]
    ]
   },
@@ -15484,17 +15568,17 @@
    "fileHD": "furniture/furn_coffee_table_c@2x.png",
    "hdScale": 2,
    "name": "Coffee table",
-   "w": 220,
-   "h": 100,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    99
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15502,12 +15586,13 @@
    "shape": "top",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
-     0.037,
-     0.04,
-     0.959,
-     0.41
+     0.008,
+     0.02,
+     0.988,
+     0.673
     ]
    ]
   },
@@ -15516,17 +15601,17 @@
    "fileHD": "furniture/furn_ottoman_a@2x.png",
    "hdScale": 2,
    "name": "Ottoman",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    1,
-    5,
-    76,
-    91
+    2,
+    3,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15534,12 +15619,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.099,
-     0.098,
-     0.889,
-     0.348
+     0.122,
+     0.073,
+     0.867,
+     0.646
     ]
    ]
   },
@@ -15548,17 +15634,17 @@
    "fileHD": "furniture/furn_ottoman_b@2x.png",
    "hdScale": 2,
    "name": "Ottoman",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    1,
-    5,
-    76,
-    91
+    2,
+    3,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15566,12 +15652,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Blue velvet",
+   "view": "top",
    "tops": [
     [
-     0.099,
-     0.098,
-     0.889,
-     0.348
+     0.122,
+     0.073,
+     0.867,
+     0.646
     ]
    ]
   },
@@ -15580,17 +15667,17 @@
    "fileHD": "furniture/furn_ottoman_c@2x.png",
    "hdScale": 2,
    "name": "Ottoman",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    1,
-    5,
-    76,
-    91
+    2,
+    3,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "living_room",
@@ -15598,12 +15685,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
-     0.099,
-     0.098,
-     0.889,
-     0.348
+     0.122,
+     0.073,
+     0.867,
+     0.646
     ]
    ]
   },
@@ -15612,8 +15700,8 @@
    "fileHD": "furniture/furn_bedroom_rug_a@2x.png",
    "hdScale": 2,
    "name": "Bedside rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -15621,8 +15709,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -15630,12 +15718,13 @@
    "shape": "rug",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -15644,8 +15733,8 @@
    "fileHD": "furniture/furn_bedroom_rug_b@2x.png",
    "hdScale": 2,
    "name": "Bedside rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -15653,8 +15742,8 @@
    "bbox": [
     0,
     0,
-    288,
-    110
+    268,
+    148
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -15662,12 +15751,13 @@
    "shape": "rug",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -15676,8 +15766,8 @@
    "fileHD": "furniture/furn_bedroom_rug_c@2x.png",
    "hdScale": 2,
    "name": "Bedside rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -15685,8 +15775,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -15694,12 +15784,13 @@
    "shape": "rug",
    "style": "c",
    "styleName": "Retro",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -15708,8 +15799,8 @@
    "fileHD": "furniture/furn_bed_a@2x.png",
    "hdScale": 2,
    "name": "Bed",
-   "w": 230,
-   "h": 160,
+   "w": 240,
+   "h": 140,
    "anchor": [
     0,
     0
@@ -15717,8 +15808,8 @@
    "bbox": [
     3,
     0,
-    226,
-    159
+    236,
+    139
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -15726,12 +15817,13 @@
    "shape": "seat",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.096,
-     0.512,
-     0.9,
-     0.775
+     0.075,
+     0.371,
+     0.921,
+     0.786
     ]
    ]
   },
@@ -15740,8 +15832,8 @@
    "fileHD": "furniture/furn_bed_b@2x.png",
    "hdScale": 2,
    "name": "Bed",
-   "w": 230,
-   "h": 160,
+   "w": 240,
+   "h": 140,
    "anchor": [
     0,
     0
@@ -15749,8 +15841,8 @@
    "bbox": [
     3,
     0,
-    226,
-    159
+    236,
+    139
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -15758,12 +15850,13 @@
    "shape": "seat",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.096,
-     0.512,
-     0.9,
-     0.775
+     0.075,
+     0.371,
+     0.921,
+     0.786
     ]
    ]
   },
@@ -15772,8 +15865,8 @@
    "fileHD": "furniture/furn_bed_c@2x.png",
    "hdScale": 2,
    "name": "Bed",
-   "w": 230,
-   "h": 160,
+   "w": 240,
+   "h": 140,
    "anchor": [
     0,
     0
@@ -15781,8 +15874,8 @@
    "bbox": [
     3,
     0,
-    226,
-    159
+    236,
+    139
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -15790,12 +15883,13 @@
    "shape": "seat",
    "style": "c",
    "styleName": "Retro",
+   "view": "top",
    "tops": [
     [
-     0.096,
-     0.512,
-     0.9,
-     0.775
+     0.075,
+     0.371,
+     0.921,
+     0.786
     ]
    ]
   },
@@ -15804,17 +15898,17 @@
    "fileHD": "furniture/furn_nightstand_a@2x.png",
    "hdScale": 2,
    "name": "Nightstand",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    77,
-    91
+    1,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -15822,12 +15916,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.071,
-     0.043,
-     0.916,
-     0.272
+     0.021,
+     0.031,
+     0.969,
+     0.615
     ]
    ]
   },
@@ -15836,17 +15931,17 @@
    "fileHD": "furniture/furn_nightstand_b@2x.png",
    "hdScale": 2,
    "name": "Nightstand",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    77,
-    91
+    1,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -15854,12 +15949,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.071,
-     0.043,
-     0.916,
-     0.272
+     0.021,
+     0.031,
+     0.969,
+     0.615
     ]
    ]
   },
@@ -15868,17 +15964,17 @@
    "fileHD": "furniture/furn_nightstand_c@2x.png",
    "hdScale": 2,
    "name": "Nightstand",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    77,
-    91
+    1,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -15886,12 +15982,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Retro",
+   "view": "top",
    "tops": [
     [
-     0.071,
-     0.043,
-     0.916,
-     0.272
+     0.021,
+     0.031,
+     0.969,
+     0.615
     ]
    ]
   },
@@ -15900,17 +15997,17 @@
    "fileHD": "furniture/furn_dresser_a@2x.png",
    "hdScale": 2,
    "name": "Dresser",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -15918,12 +16015,13 @@
    "shape": "top",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.038,
-     0.031,
-     0.957,
-     0.331
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -15932,17 +16030,17 @@
    "fileHD": "furniture/furn_dresser_b@2x.png",
    "hdScale": 2,
    "name": "Dresser",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -15950,12 +16048,13 @@
    "shape": "top",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.038,
-     0.031,
-     0.957,
-     0.331
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -15964,17 +16063,17 @@
    "fileHD": "furniture/furn_dresser_c@2x.png",
    "hdScale": 2,
    "name": "Dresser",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -15982,12 +16081,13 @@
    "shape": "top",
    "style": "c",
    "styleName": "Retro",
+   "view": "top",
    "tops": [
     [
-     0.038,
-     0.031,
-     0.957,
-     0.331
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -15996,17 +16096,17 @@
    "fileHD": "furniture/furn_vanity_stool_a@2x.png",
    "hdScale": 2,
    "name": "Vanity stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    2,
     3,
-    76,
-    91
+    2,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -16014,12 +16114,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.168,
-     0.101,
-     0.832,
-     0.29
+     0.17,
+     0.162,
+     0.83,
+     0.588
     ]
    ]
   },
@@ -16028,17 +16129,17 @@
    "fileHD": "furniture/furn_vanity_stool_b@2x.png",
    "hdScale": 2,
    "name": "Vanity stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    2,
     3,
-    76,
-    91
+    2,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -16046,12 +16147,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.168,
-     0.101,
-     0.832,
-     0.29
+     0.17,
+     0.162,
+     0.83,
+     0.588
     ]
    ]
   },
@@ -16060,17 +16162,17 @@
    "fileHD": "furniture/furn_vanity_stool_c@2x.png",
    "hdScale": 2,
    "name": "Vanity stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    2,
     3,
-    76,
-    91
+    2,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -16078,12 +16180,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Retro",
+   "view": "top",
    "tops": [
     [
-     0.168,
-     0.101,
-     0.832,
-     0.29
+     0.17,
+     0.162,
+     0.83,
+     0.588
     ]
    ]
   },
@@ -16092,8 +16195,8 @@
    "fileHD": "furniture/furn_wardrobe_a@2x.png",
    "hdScale": 2,
    "name": "Open wardrobe",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -16101,8 +16204,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -16110,30 +16213,31 @@
    "shape": "shelf",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.198,
-     0.395,
-     0.797,
-     0.457
+     0.178,
+     0.337,
+     0.817,
+     0.423
     ],
     [
-     0.198,
-     0.652,
-     0.797,
-     0.714
+     0.178,
+     0.611,
+     0.817,
+     0.697
     ],
     [
-     0.198,
-     0.881,
-     0.797,
-     0.943
+     0.178,
+     0.874,
+     0.817,
+     0.96
     ]
    ]
   },
@@ -16142,8 +16246,8 @@
    "fileHD": "furniture/furn_wardrobe_b@2x.png",
    "hdScale": 2,
    "name": "Open wardrobe",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -16151,8 +16255,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -16160,30 +16264,31 @@
    "shape": "shelf",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.198,
-     0.395,
-     0.797,
-     0.457
+     0.178,
+     0.337,
+     0.817,
+     0.423
     ],
     [
-     0.198,
-     0.652,
-     0.797,
-     0.714
+     0.178,
+     0.611,
+     0.817,
+     0.697
     ],
     [
-     0.198,
-     0.881,
-     0.797,
-     0.943
+     0.178,
+     0.874,
+     0.817,
+     0.96
     ]
    ]
   },
@@ -16192,8 +16297,8 @@
    "fileHD": "furniture/furn_wardrobe_c@2x.png",
    "hdScale": 2,
    "name": "Open wardrobe",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -16201,8 +16306,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -16210,30 +16315,31 @@
    "shape": "shelf",
    "style": "c",
    "styleName": "Retro",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.198,
-     0.395,
-     0.797,
-     0.457
+     0.178,
+     0.337,
+     0.817,
+     0.423
     ],
     [
-     0.198,
-     0.652,
-     0.797,
-     0.714
+     0.178,
+     0.611,
+     0.817,
+     0.697
     ],
     [
-     0.198,
-     0.881,
-     0.797,
-     0.943
+     0.178,
+     0.874,
+     0.817,
+     0.96
     ]
    ]
   },
@@ -16242,17 +16348,17 @@
    "fileHD": "furniture/furn_closet_bench_a@2x.png",
    "hdScale": 2,
    "name": "Closet bench",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    5,
-    77,
-    91
+    3,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -16260,12 +16366,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.086,
-     0.098,
-     0.901,
-     0.348
+     0.102,
+     0.073,
+     0.888,
+     0.646
     ]
    ]
   },
@@ -16274,17 +16381,17 @@
    "fileHD": "furniture/furn_closet_bench_b@2x.png",
    "hdScale": 2,
    "name": "Closet bench",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    5,
-    77,
-    91
+    3,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -16292,12 +16399,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.086,
-     0.098,
-     0.901,
-     0.348
+     0.102,
+     0.073,
+     0.888,
+     0.646
     ]
    ]
   },
@@ -16306,17 +16414,17 @@
    "fileHD": "furniture/furn_closet_bench_c@2x.png",
    "hdScale": 2,
    "name": "Closet bench",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    5,
-    77,
-    91
+    3,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "bedroom",
@@ -16324,12 +16432,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Retro",
+   "view": "top",
    "tops": [
     [
-     0.086,
-     0.098,
-     0.901,
-     0.348
+     0.102,
+     0.073,
+     0.888,
+     0.646
     ]
    ]
   },
@@ -16338,8 +16447,8 @@
    "fileHD": "furniture/furn_study_rug_a@2x.png",
    "hdScale": 2,
    "name": "Study rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -16347,8 +16456,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "study",
@@ -16356,12 +16465,13 @@
    "shape": "rug",
    "style": "a",
    "styleName": "Library",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -16370,8 +16480,8 @@
    "fileHD": "furniture/furn_study_rug_b@2x.png",
    "hdScale": 2,
    "name": "Study rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -16379,8 +16489,8 @@
    "bbox": [
     0,
     0,
-    288,
-    110
+    268,
+    148
    ],
    "group": "furniture",
    "room": "study",
@@ -16388,12 +16498,13 @@
    "shape": "rug",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -16402,8 +16513,8 @@
    "fileHD": "furniture/furn_study_rug_c@2x.png",
    "hdScale": 2,
    "name": "Study rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -16411,8 +16522,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "study",
@@ -16420,12 +16531,13 @@
    "shape": "rug",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -16434,17 +16546,17 @@
    "fileHD": "furniture/furn_desk_a@2x.png",
    "hdScale": 2,
    "name": "Desk",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "study",
@@ -16452,12 +16564,13 @@
    "shape": "top",
    "style": "a",
    "styleName": "Library",
+   "view": "top",
    "tops": [
     [
-     0.038,
-     0.031,
-     0.957,
-     0.331
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -16466,17 +16579,17 @@
    "fileHD": "furniture/furn_desk_b@2x.png",
    "hdScale": 2,
    "name": "Desk",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "study",
@@ -16484,12 +16597,13 @@
    "shape": "top",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.038,
-     0.031,
-     0.957,
-     0.331
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -16498,17 +16612,17 @@
    "fileHD": "furniture/furn_desk_c@2x.png",
    "hdScale": 2,
    "name": "Desk",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    128
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "study",
@@ -16516,12 +16630,13 @@
    "shape": "top",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
-     0.038,
-     0.031,
-     0.957,
-     0.331
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -16530,8 +16645,8 @@
    "fileHD": "furniture/furn_desk_chair_a@2x.png",
    "hdScale": 2,
    "name": "Desk chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -16539,8 +16654,8 @@
    "bbox": [
     3,
     0,
-    74,
-    91
+    92,
+    95
    ],
    "group": "furniture",
    "room": "study",
@@ -16548,12 +16663,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Library",
+   "view": "top",
    "tops": [
     [
-     0.122,
-     0.337,
+     0.125,
+     0.24,
      0.865,
-     0.565
+     0.729
     ]
    ]
   },
@@ -16562,8 +16678,8 @@
    "fileHD": "furniture/furn_desk_chair_b@2x.png",
    "hdScale": 2,
    "name": "Desk chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -16571,8 +16687,8 @@
    "bbox": [
     3,
     0,
-    74,
-    91
+    92,
+    95
    ],
    "group": "furniture",
    "room": "study",
@@ -16580,12 +16696,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.122,
-     0.337,
+     0.125,
+     0.24,
      0.865,
-     0.565
+     0.729
     ]
    ]
   },
@@ -16594,8 +16711,8 @@
    "fileHD": "furniture/furn_desk_chair_c@2x.png",
    "hdScale": 2,
    "name": "Desk chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -16603,8 +16720,8 @@
    "bbox": [
     3,
     0,
-    74,
-    91
+    92,
+    94
    ],
    "group": "furniture",
    "room": "study",
@@ -16612,12 +16729,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
-     0.122,
-     0.337,
+     0.125,
+     0.24,
      0.865,
-     0.565
+     0.729
     ]
    ]
   },
@@ -16626,8 +16744,8 @@
    "fileHD": "furniture/furn_bookcase_a@2x.png",
    "hdScale": 2,
    "name": "Bookcase",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -16635,8 +16753,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "study",
@@ -16644,30 +16762,31 @@
    "shape": "shelf",
    "style": "a",
    "styleName": "Library",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.124,
-     0.31,
-     0.871,
-     0.371
+     0.121,
+     0.337,
+     0.874,
+     0.423
     ],
     [
-     0.124,
-     0.595,
-     0.871,
-     0.657
+     0.121,
+     0.611,
+     0.874,
+     0.697
     ],
     [
-     0.124,
-     0.881,
-     0.871,
-     0.943
+     0.121,
+     0.874,
+     0.874,
+     0.96
     ]
    ]
   },
@@ -16676,8 +16795,8 @@
    "fileHD": "furniture/furn_bookcase_b@2x.png",
    "hdScale": 2,
    "name": "Bookcase",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -16685,8 +16804,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "study",
@@ -16694,30 +16813,31 @@
    "shape": "shelf",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.124,
-     0.31,
-     0.871,
-     0.371
+     0.121,
+     0.337,
+     0.874,
+     0.423
     ],
     [
-     0.124,
-     0.595,
-     0.871,
-     0.657
+     0.121,
+     0.611,
+     0.874,
+     0.697
     ],
     [
-     0.124,
-     0.881,
-     0.871,
-     0.943
+     0.121,
+     0.874,
+     0.874,
+     0.96
     ]
    ]
   },
@@ -16726,8 +16846,8 @@
    "fileHD": "furniture/furn_bookcase_c@2x.png",
    "hdScale": 2,
    "name": "Bookcase",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -16735,8 +16855,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "study",
@@ -16744,30 +16864,31 @@
    "shape": "shelf",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.124,
-     0.31,
-     0.871,
-     0.371
+     0.121,
+     0.337,
+     0.874,
+     0.423
     ],
     [
-     0.124,
-     0.595,
-     0.871,
-     0.657
+     0.121,
+     0.611,
+     0.874,
+     0.697
     ],
     [
-     0.124,
-     0.881,
-     0.871,
-     0.943
+     0.121,
+     0.874,
+     0.874,
+     0.96
     ]
    ]
   },
@@ -16776,17 +16897,17 @@
    "fileHD": "furniture/furn_step_stool_a@2x.png",
    "hdScale": 2,
    "name": "Step stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    3,
-    77,
-    91
+    1,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "study",
@@ -16794,12 +16915,19 @@
    "shape": "small",
    "style": "a",
    "styleName": "Library",
+   "view": "top",
    "tops": [
     [
-     0.086,
-     0.054,
-     0.902,
-     0.293
+     0.031,
+     0.031,
+     0.958,
+     0.448
+    ],
+    [
+     0.083,
+     0.573,
+     0.906,
+     0.844
     ]
    ]
   },
@@ -16808,17 +16936,17 @@
    "fileHD": "furniture/furn_step_stool_b@2x.png",
    "hdScale": 2,
    "name": "Step stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    3,
-    77,
-    91
+    1,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "study",
@@ -16826,12 +16954,19 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.086,
-     0.054,
-     0.902,
-     0.293
+     0.031,
+     0.031,
+     0.958,
+     0.448
+    ],
+    [
+     0.083,
+     0.573,
+     0.906,
+     0.844
     ]
    ]
   },
@@ -16840,17 +16975,17 @@
    "fileHD": "furniture/furn_step_stool_c@2x.png",
    "hdScale": 2,
    "name": "Step stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    3,
-    77,
-    91
+    1,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "study",
@@ -16858,12 +16993,19 @@
    "shape": "small",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
-     0.086,
-     0.054,
-     0.902,
-     0.293
+     0.031,
+     0.031,
+     0.958,
+     0.448
+    ],
+    [
+     0.083,
+     0.573,
+     0.906,
+     0.844
     ]
    ]
   },
@@ -16872,7 +17014,7 @@
    "fileHD": "furniture/furn_window_seat_a@2x.png",
    "hdScale": 2,
    "name": "Window seat",
-   "w": 230,
+   "w": 240,
    "h": 140,
    "anchor": [
     0,
@@ -16881,7 +17023,7 @@
    "bbox": [
     1,
     0,
-    228,
+    238,
     139
    ],
    "group": "furniture",
@@ -16890,12 +17032,13 @@
    "shape": "seat",
    "style": "a",
    "styleName": "Library",
+   "view": "top",
    "tops": [
     [
-     0.038,
-     0.393,
-     0.958,
-     0.629
+     0.058,
+     0.286,
+     0.938,
+     0.729
     ]
    ]
   },
@@ -16904,7 +17047,7 @@
    "fileHD": "furniture/furn_window_seat_b@2x.png",
    "hdScale": 2,
    "name": "Window seat",
-   "w": 230,
+   "w": 240,
    "h": 140,
    "anchor": [
     0,
@@ -16913,7 +17056,7 @@
    "bbox": [
     1,
     0,
-    228,
+    238,
     139
    ],
    "group": "furniture",
@@ -16922,12 +17065,13 @@
    "shape": "seat",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.038,
-     0.393,
-     0.958,
-     0.629
+     0.058,
+     0.286,
+     0.938,
+     0.729
     ]
    ]
   },
@@ -16936,7 +17080,7 @@
    "fileHD": "furniture/furn_window_seat_c@2x.png",
    "hdScale": 2,
    "name": "Window seat",
-   "w": 230,
+   "w": 240,
    "h": 140,
    "anchor": [
     0,
@@ -16945,7 +17089,7 @@
    "bbox": [
     1,
     0,
-    228,
+    238,
     139
    ],
    "group": "furniture",
@@ -16954,12 +17098,13 @@
    "shape": "seat",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
-     0.038,
-     0.393,
-     0.958,
-     0.629
+     0.058,
+     0.286,
+     0.938,
+     0.729
     ]
    ]
   },
@@ -16968,17 +17113,17 @@
    "fileHD": "furniture/furn_reading_table_a@2x.png",
    "hdScale": 2,
    "name": "Reading table",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     1,
-    2,
-    77,
-    91
+    1,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "study",
@@ -16986,12 +17131,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Library",
+   "view": "top",
    "tops": [
     [
-     0.158,
-     0.09,
-     0.842,
-     0.279
+     0.155,
+     0.155,
+     0.845,
+     0.595
     ]
    ]
   },
@@ -17000,17 +17146,17 @@
    "fileHD": "furniture/furn_reading_table_b@2x.png",
    "hdScale": 2,
    "name": "Reading table",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    3,
-    77,
-    91
+    1,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "study",
@@ -17018,12 +17164,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.084,
-     0.054,
-     0.904,
-     0.283
+     0.021,
+     0.031,
+     0.969,
+     0.656
     ]
    ]
   },
@@ -17032,17 +17179,17 @@
    "fileHD": "furniture/furn_reading_table_c@2x.png",
    "hdScale": 2,
    "name": "Reading table",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    3,
-    77,
-    90
+    1,
+    95,
+    94
    ],
    "group": "furniture",
    "room": "study",
@@ -17050,12 +17197,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Mid-century",
+   "view": "top",
    "tops": [
     [
-     0.084,
-     0.054,
-     0.904,
-     0.283
+     0.021,
+     0.031,
+     0.969,
+     0.656
     ]
    ]
   },
@@ -17064,8 +17212,8 @@
    "fileHD": "furniture/furn_bath_mat_a@2x.png",
    "hdScale": 2,
    "name": "Bath mat",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -17073,8 +17221,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17082,12 +17230,13 @@
    "shape": "rug",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -17096,8 +17245,8 @@
    "fileHD": "furniture/furn_bath_mat_b@2x.png",
    "hdScale": 2,
    "name": "Bath mat",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -17105,8 +17254,8 @@
    "bbox": [
     0,
     0,
-    288,
-    110
+    268,
+    148
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17114,12 +17263,13 @@
    "shape": "rug",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -17128,8 +17278,8 @@
    "fileHD": "furniture/furn_bath_mat_c@2x.png",
    "hdScale": 2,
    "name": "Bath mat",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -17137,8 +17287,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17146,12 +17296,13 @@
    "shape": "rug",
    "style": "c",
    "styleName": "Retro pink",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -17160,17 +17311,17 @@
    "fileHD": "furniture/furn_sink_vanity_a@2x.png",
    "hdScale": 2,
    "name": "Sink vanity",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    0,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17178,18 +17329,19 @@
    "shape": "top",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.045,
-     0.046,
-     0.309,
-     0.315
+     0.042,
+     0.053,
+     0.275,
+     0.64
     ],
     [
-     0.691,
-     0.046,
-     0.95,
-     0.315
+     0.725,
+     0.053,
+     0.954,
+     0.64
     ]
    ]
   },
@@ -17198,17 +17350,17 @@
    "fileHD": "furniture/furn_sink_vanity_b@2x.png",
    "hdScale": 2,
    "name": "Sink vanity",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    0,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17216,18 +17368,19 @@
    "shape": "top",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.045,
-     0.046,
-     0.309,
-     0.315
+     0.042,
+     0.053,
+     0.275,
+     0.64
     ],
     [
-     0.691,
-     0.046,
-     0.95,
-     0.315
+     0.725,
+     0.053,
+     0.954,
+     0.64
     ]
    ]
   },
@@ -17236,17 +17389,17 @@
    "fileHD": "furniture/furn_sink_vanity_c@2x.png",
    "hdScale": 2,
    "name": "Sink vanity",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    0,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17254,18 +17407,19 @@
    "shape": "top",
    "style": "c",
    "styleName": "Retro pink",
+   "view": "top",
    "tops": [
     [
-     0.045,
-     0.046,
-     0.309,
-     0.315
+     0.042,
+     0.053,
+     0.275,
+     0.64
     ],
     [
-     0.691,
-     0.046,
-     0.95,
-     0.315
+     0.725,
+     0.053,
+     0.954,
+     0.64
     ]
    ]
   },
@@ -17274,17 +17428,17 @@
    "fileHD": "furniture/furn_bath_stool_a@2x.png",
    "hdScale": 2,
    "name": "Bath stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
+    0,
     1,
-    3,
-    76,
-    91
+    95,
+    95
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17292,12 +17446,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.096,
-     0.054,
-     0.891,
-     0.283
+     0.021,
+     0.031,
+     0.969,
+     0.656
     ]
    ]
   },
@@ -17306,17 +17461,17 @@
    "fileHD": "furniture/furn_bath_stool_b@2x.png",
    "hdScale": 2,
    "name": "Bath stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
+    0,
     1,
-    3,
-    76,
-    91
+    95,
+    95
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17324,12 +17479,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.096,
-     0.054,
-     0.891,
-     0.283
+     0.021,
+     0.031,
+     0.969,
+     0.656
     ]
    ]
   },
@@ -17338,17 +17494,17 @@
    "fileHD": "furniture/furn_bath_stool_c@2x.png",
    "hdScale": 2,
    "name": "Bath stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
+    0,
     1,
-    3,
-    76,
-    91
+    95,
+    95
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17356,12 +17512,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Retro pink",
+   "view": "top",
    "tops": [
     [
-     0.096,
-     0.054,
-     0.891,
-     0.283
+     0.021,
+     0.031,
+     0.969,
+     0.656
     ]
    ]
   },
@@ -17370,17 +17527,17 @@
    "fileHD": "furniture/furn_bathtub_a@2x.png",
    "hdScale": 2,
    "name": "Bathtub",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    3,
+    1,
     0,
-    216,
-    129
+    238,
+    149
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17388,12 +17545,13 @@
    "shape": "top",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.118,
-     0.215,
-     0.877,
-     0.446
+     0.125,
+     0.24,
+     0.871,
+     0.653
     ]
    ]
   },
@@ -17402,17 +17560,17 @@
    "fileHD": "furniture/furn_bathtub_b@2x.png",
    "hdScale": 2,
    "name": "Bathtub",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    3,
+    1,
     0,
-    216,
-    129
+    238,
+    149
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17420,12 +17578,13 @@
    "shape": "top",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.118,
-     0.215,
-     0.877,
-     0.446
+     0.125,
+     0.24,
+     0.871,
+     0.653
     ]
    ]
   },
@@ -17434,17 +17593,17 @@
    "fileHD": "furniture/furn_bathtub_c@2x.png",
    "hdScale": 2,
    "name": "Bathtub",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    3,
+    1,
     0,
-    216,
-    129
+    238,
+    149
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17452,12 +17611,13 @@
    "shape": "top",
    "style": "c",
    "styleName": "Retro pink",
+   "view": "top",
    "tops": [
     [
-     0.118,
-     0.215,
-     0.877,
-     0.446
+     0.125,
+     0.24,
+     0.871,
+     0.653
     ]
    ]
   },
@@ -17466,17 +17626,17 @@
    "fileHD": "furniture/furn_laundry_hamper_a@2x.png",
    "hdScale": 2,
    "name": "Laundry hamper",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     3,
-    3,
-    75,
-    91
+    2,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17484,12 +17644,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.177,
-     0.101,
-     0.823,
-     0.29
+     0.17,
+     0.162,
+     0.83,
+     0.588
     ]
    ]
   },
@@ -17498,17 +17659,17 @@
    "fileHD": "furniture/furn_laundry_hamper_b@2x.png",
    "hdScale": 2,
    "name": "Laundry hamper",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     3,
-    3,
-    75,
-    91
+    2,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17516,12 +17677,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.177,
-     0.101,
-     0.823,
-     0.29
+     0.17,
+     0.162,
+     0.83,
+     0.588
     ]
    ]
   },
@@ -17530,17 +17692,17 @@
    "fileHD": "furniture/furn_laundry_hamper_c@2x.png",
    "hdScale": 2,
    "name": "Laundry hamper",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     3,
-    3,
-    75,
-    91
+    2,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17548,12 +17710,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Retro pink",
+   "view": "top",
    "tops": [
     [
-     0.177,
-     0.101,
-     0.823,
-     0.29
+     0.17,
+     0.162,
+     0.83,
+     0.588
     ]
    ]
   },
@@ -17562,17 +17725,17 @@
    "fileHD": "furniture/furn_dressing_table_a@2x.png",
    "hdScale": 2,
    "name": "Dressing table",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17580,12 +17743,13 @@
    "shape": "top",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.037,
-     0.031,
-     0.958,
-     0.323
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -17594,17 +17758,17 @@
    "fileHD": "furniture/furn_dressing_table_b@2x.png",
    "hdScale": 2,
    "name": "Dressing table",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17612,12 +17776,13 @@
    "shape": "top",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.037,
-     0.031,
-     0.958,
-     0.323
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -17626,17 +17791,17 @@
    "fileHD": "furniture/furn_dressing_table_c@2x.png",
    "hdScale": 2,
    "name": "Dressing table",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17644,12 +17809,13 @@
    "shape": "top",
    "style": "c",
    "styleName": "Retro pink",
+   "view": "top",
    "tops": [
     [
-     0.037,
-     0.031,
-     0.958,
-     0.323
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -17658,17 +17824,17 @@
    "fileHD": "furniture/furn_bath_cart_a@2x.png",
    "hdScale": 2,
    "name": "Bath cart",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    3,
-    77,
-    91
+    1,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17676,12 +17842,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.115,
-     0.109,
-     0.872,
-     0.283
+     0.104,
+     0.104,
+     0.885,
+     0.594
     ]
    ]
   },
@@ -17690,17 +17857,17 @@
    "fileHD": "furniture/furn_bath_cart_b@2x.png",
    "hdScale": 2,
    "name": "Bath cart",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    3,
-    77,
-    91
+    1,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17708,12 +17875,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.115,
-     0.109,
-     0.872,
-     0.283
+     0.104,
+     0.104,
+     0.885,
+     0.594
     ]
    ]
   },
@@ -17722,17 +17890,17 @@
    "fileHD": "furniture/furn_bath_cart_c@2x.png",
    "hdScale": 2,
    "name": "Bath cart",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    3,
-    77,
-    91
+    1,
+    95,
+    95
    ],
    "group": "furniture",
    "room": "bathroom",
@@ -17740,12 +17908,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Retro pink",
+   "view": "top",
    "tops": [
     [
-     0.115,
-     0.109,
-     0.872,
-     0.283
+     0.104,
+     0.104,
+     0.885,
+     0.594
     ]
    ]
   },
@@ -17754,8 +17923,8 @@
    "fileHD": "furniture/furn_craft_rug_a@2x.png",
    "hdScale": 2,
    "name": "Craft room rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -17763,8 +17932,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -17772,12 +17941,13 @@
    "shape": "rug",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -17786,8 +17956,8 @@
    "fileHD": "furniture/furn_craft_rug_b@2x.png",
    "hdScale": 2,
    "name": "Craft room rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -17795,8 +17965,8 @@
    "bbox": [
     0,
     0,
-    288,
-    110
+    268,
+    148
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -17804,12 +17974,13 @@
    "shape": "rug",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -17818,8 +17989,8 @@
    "fileHD": "furniture/furn_craft_rug_c@2x.png",
    "hdScale": 2,
    "name": "Craft room rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -17827,8 +17998,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -17836,12 +18007,13 @@
    "shape": "rug",
    "style": "c",
    "styleName": "Rainbow",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -17850,17 +18022,17 @@
    "fileHD": "furniture/furn_sewing_table_a@2x.png",
    "hdScale": 2,
    "name": "Sewing table",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -17868,12 +18040,13 @@
    "shape": "top",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.037,
-     0.031,
-     0.958,
-     0.323
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -17882,17 +18055,17 @@
    "fileHD": "furniture/furn_sewing_table_b@2x.png",
    "hdScale": 2,
    "name": "Sewing table",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -17900,12 +18073,13 @@
    "shape": "top",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.037,
-     0.031,
-     0.958,
-     0.323
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -17914,17 +18088,17 @@
    "fileHD": "furniture/furn_sewing_table_c@2x.png",
    "hdScale": 2,
    "name": "Sewing table",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -17932,12 +18106,13 @@
    "shape": "top",
    "style": "c",
    "styleName": "Rainbow",
+   "view": "top",
    "tops": [
     [
-     0.037,
-     0.031,
-     0.958,
-     0.323
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -17946,17 +18121,17 @@
    "fileHD": "furniture/furn_craft_chair_a@2x.png",
    "hdScale": 2,
    "name": "Craft chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     3,
-    0,
-    74,
-    91
+    1,
+    92,
+    95
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -17964,12 +18139,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.122,
-     0.337,
+     0.125,
+     0.24,
      0.865,
-     0.565
+     0.729
     ]
    ]
   },
@@ -17978,17 +18154,17 @@
    "fileHD": "furniture/furn_craft_chair_b@2x.png",
    "hdScale": 2,
    "name": "Craft chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     3,
-    0,
-    74,
-    91
+    1,
+    92,
+    95
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -17996,12 +18172,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.122,
-     0.337,
+     0.125,
+     0.24,
      0.865,
-     0.565
+     0.729
     ]
    ]
   },
@@ -18010,17 +18187,17 @@
    "fileHD": "furniture/furn_craft_chair_c@2x.png",
    "hdScale": 2,
    "name": "Craft chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     3,
-    0,
-    74,
-    91
+    1,
+    92,
+    95
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18028,12 +18205,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Rainbow",
+   "view": "top",
    "tops": [
     [
-     0.122,
-     0.337,
+     0.125,
+     0.24,
      0.865,
-     0.565
+     0.729
     ]
    ]
   },
@@ -18042,17 +18220,17 @@
    "fileHD": "furniture/furn_worktable_a@2x.png",
    "hdScale": 2,
    "name": "Worktable",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18060,12 +18238,13 @@
    "shape": "top",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.039,
-     0.031,
-     0.957,
-     0.338
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -18074,17 +18253,17 @@
    "fileHD": "furniture/furn_worktable_b@2x.png",
    "hdScale": 2,
    "name": "Worktable",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18092,12 +18271,13 @@
    "shape": "top",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.039,
-     0.031,
-     0.957,
-     0.338
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -18106,17 +18286,17 @@
    "fileHD": "furniture/furn_worktable_c@2x.png",
    "hdScale": 2,
    "name": "Worktable",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18124,12 +18304,13 @@
    "shape": "top",
    "style": "c",
    "styleName": "Rainbow",
+   "view": "top",
    "tops": [
     [
-     0.039,
-     0.031,
-     0.957,
-     0.338
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -18138,8 +18319,8 @@
    "fileHD": "furniture/furn_easel_a@2x.png",
    "hdScale": 2,
    "name": "Easel",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -18147,8 +18328,8 @@
    "bbox": [
     3,
     0,
-    74,
-    91
+    92,
+    95
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18156,12 +18337,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.108,
-     0.489,
-     0.879,
-     0.641
+     0.062,
+     0.49,
+     0.927,
+     0.74
     ]
    ]
   },
@@ -18170,8 +18352,8 @@
    "fileHD": "furniture/furn_easel_b@2x.png",
    "hdScale": 2,
    "name": "Easel",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -18179,8 +18361,8 @@
    "bbox": [
     3,
     0,
-    74,
-    91
+    92,
+    95
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18188,12 +18370,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.108,
-     0.489,
-     0.879,
-     0.641
+     0.062,
+     0.49,
+     0.927,
+     0.74
     ]
    ]
   },
@@ -18202,8 +18385,8 @@
    "fileHD": "furniture/furn_easel_c@2x.png",
    "hdScale": 2,
    "name": "Easel",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -18211,8 +18394,8 @@
    "bbox": [
     3,
     0,
-    74,
-    91
+    92,
+    95
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18220,12 +18403,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Rainbow",
+   "view": "top",
    "tops": [
     [
-     0.108,
-     0.489,
-     0.879,
-     0.641
+     0.062,
+     0.49,
+     0.927,
+     0.74
     ]
    ]
   },
@@ -18234,8 +18418,8 @@
    "fileHD": "furniture/furn_supply_shelf_a@2x.png",
    "hdScale": 2,
    "name": "Supply shelf",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -18243,8 +18427,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18252,30 +18436,31 @@
    "shape": "shelf",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.124,
-     0.31,
-     0.871,
-     0.371
+     0.121,
+     0.337,
+     0.874,
+     0.423
     ],
     [
-     0.124,
-     0.595,
-     0.871,
-     0.657
+     0.121,
+     0.611,
+     0.874,
+     0.697
     ],
     [
-     0.124,
-     0.881,
-     0.871,
-     0.943
+     0.121,
+     0.874,
+     0.874,
+     0.96
     ]
    ]
   },
@@ -18284,8 +18469,8 @@
    "fileHD": "furniture/furn_supply_shelf_b@2x.png",
    "hdScale": 2,
    "name": "Supply shelf",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -18293,8 +18478,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18302,30 +18487,31 @@
    "shape": "shelf",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.124,
-     0.31,
-     0.871,
-     0.371
+     0.121,
+     0.337,
+     0.874,
+     0.423
     ],
     [
-     0.124,
-     0.595,
-     0.871,
-     0.657
+     0.121,
+     0.611,
+     0.874,
+     0.697
     ],
     [
-     0.124,
-     0.881,
-     0.871,
-     0.943
+     0.121,
+     0.874,
+     0.874,
+     0.96
     ]
    ]
   },
@@ -18334,8 +18520,8 @@
    "fileHD": "furniture/furn_supply_shelf_c@2x.png",
    "hdScale": 2,
    "name": "Supply shelf",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -18343,8 +18529,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18352,30 +18538,31 @@
    "shape": "shelf",
    "style": "c",
    "styleName": "Rainbow",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.124,
-     0.31,
-     0.871,
-     0.371
+     0.121,
+     0.337,
+     0.874,
+     0.423
     ],
     [
-     0.124,
-     0.595,
-     0.871,
-     0.657
+     0.121,
+     0.611,
+     0.874,
+     0.697
     ],
     [
-     0.124,
-     0.881,
-     0.871,
-     0.943
+     0.121,
+     0.874,
+     0.874,
+     0.96
     ]
    ]
   },
@@ -18384,8 +18571,8 @@
    "fileHD": "furniture/furn_craft_crate_a@2x.png",
    "hdScale": 2,
    "name": "Craft crate",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -18393,8 +18580,8 @@
    "bbox": [
     1,
     3,
-    76,
-    91
+    94,
+    95
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18402,12 +18589,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.154,
-     0.13,
-     0.833,
-     0.283
+     0.125,
+     0.125,
+     0.865,
+     0.667
     ]
    ]
   },
@@ -18416,8 +18604,8 @@
    "fileHD": "furniture/furn_craft_crate_b@2x.png",
    "hdScale": 2,
    "name": "Craft crate",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -18425,8 +18613,8 @@
    "bbox": [
     1,
     3,
-    76,
-    91
+    94,
+    95
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18434,12 +18622,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Cottage",
+   "view": "top",
    "tops": [
     [
-     0.154,
-     0.13,
-     0.833,
-     0.283
+     0.125,
+     0.125,
+     0.865,
+     0.667
     ]
    ]
   },
@@ -18448,8 +18637,8 @@
    "fileHD": "furniture/furn_craft_crate_c@2x.png",
    "hdScale": 2,
    "name": "Craft crate",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
@@ -18457,8 +18646,8 @@
    "bbox": [
     1,
     3,
-    76,
-    91
+    94,
+    95
    ],
    "group": "furniture",
    "room": "craft_room",
@@ -18466,12 +18655,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Rainbow",
+   "view": "top",
    "tops": [
     [
-     0.154,
-     0.13,
-     0.833,
-     0.283
+     0.125,
+     0.125,
+     0.865,
+     0.667
     ]
    ]
   },
@@ -18480,8 +18670,8 @@
    "fileHD": "furniture/furn_attic_rug_a@2x.png",
    "hdScale": 2,
    "name": "Attic rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -18489,8 +18679,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "attic",
@@ -18498,12 +18688,13 @@
    "shape": "rug",
    "style": "a",
    "styleName": "Heirloom",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -18512,8 +18703,8 @@
    "fileHD": "furniture/furn_attic_rug_b@2x.png",
    "hdScale": 2,
    "name": "Attic rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -18521,8 +18712,8 @@
    "bbox": [
     0,
     0,
-    288,
-    110
+    268,
+    148
    ],
    "group": "furniture",
    "room": "attic",
@@ -18530,12 +18721,13 @@
    "shape": "rug",
    "style": "b",
    "styleName": "Farmhouse",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -18544,8 +18736,8 @@
    "fileHD": "furniture/furn_attic_rug_c@2x.png",
    "hdScale": 2,
    "name": "Attic rug",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -18553,8 +18745,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "attic",
@@ -18562,12 +18754,13 @@
    "shape": "rug",
    "style": "c",
    "styleName": "Seaside",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -18576,17 +18769,17 @@
    "fileHD": "furniture/furn_big_trunk_a@2x.png",
    "hdScale": 2,
    "name": "Old trunk",
-   "w": 220,
-   "h": 110,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    109
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "attic",
@@ -18594,12 +18787,13 @@
    "shape": "top",
    "style": "a",
    "styleName": "Heirloom",
+   "view": "top",
    "tops": [
     [
-     0.037,
-     0.036,
-     0.959,
-     0.373
+     0.008,
+     0.02,
+     0.988,
+     0.633
     ]
    ]
   },
@@ -18608,17 +18802,17 @@
    "fileHD": "furniture/furn_big_trunk_b@2x.png",
    "hdScale": 2,
    "name": "Old trunk",
-   "w": 220,
-   "h": 110,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    109
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "attic",
@@ -18626,12 +18820,13 @@
    "shape": "top",
    "style": "b",
    "styleName": "Farmhouse",
+   "view": "top",
    "tops": [
     [
-     0.037,
-     0.036,
-     0.959,
-     0.373
+     0.008,
+     0.02,
+     0.988,
+     0.633
     ]
    ]
   },
@@ -18640,17 +18835,17 @@
    "fileHD": "furniture/furn_big_trunk_c@2x.png",
    "hdScale": 2,
    "name": "Old trunk",
-   "w": 220,
-   "h": 110,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    109
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "attic",
@@ -18658,12 +18853,13 @@
    "shape": "top",
    "style": "c",
    "styleName": "Seaside",
+   "view": "top",
    "tops": [
     [
-     0.037,
-     0.036,
-     0.959,
-     0.373
+     0.008,
+     0.02,
+     0.988,
+     0.633
     ]
    ]
   },
@@ -18672,17 +18868,17 @@
    "fileHD": "furniture/furn_old_chair_a@2x.png",
    "hdScale": 2,
    "name": "Old chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     3,
-    0,
-    74,
-    91
+    1,
+    92,
+    95
    ],
    "group": "furniture",
    "room": "attic",
@@ -18690,12 +18886,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Heirloom",
+   "view": "top",
    "tops": [
     [
-     0.119,
-     0.359,
-     0.868,
-     0.565
+     0.125,
+     0.24,
+     0.865,
+     0.729
     ]
    ]
   },
@@ -18704,17 +18901,17 @@
    "fileHD": "furniture/furn_old_chair_b@2x.png",
    "hdScale": 2,
    "name": "Old chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     3,
-    0,
-    74,
-    91
+    1,
+    92,
+    95
    ],
    "group": "furniture",
    "room": "attic",
@@ -18722,12 +18919,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Farmhouse",
+   "view": "top",
    "tops": [
     [
-     0.119,
-     0.359,
-     0.868,
-     0.565
+     0.125,
+     0.24,
+     0.865,
+     0.729
     ]
    ]
   },
@@ -18736,17 +18934,17 @@
    "fileHD": "furniture/furn_old_chair_c@2x.png",
    "hdScale": 2,
    "name": "Old chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     3,
-    0,
-    74,
-    91
+    1,
+    92,
+    95
    ],
    "group": "furniture",
    "room": "attic",
@@ -18754,12 +18952,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Seaside",
+   "view": "top",
    "tops": [
     [
-     0.119,
-     0.359,
-     0.868,
-     0.565
+     0.125,
+     0.24,
+     0.865,
+     0.729
     ]
    ]
   },
@@ -18768,17 +18967,17 @@
    "fileHD": "furniture/furn_stacked_boxes_a@2x.png",
    "hdScale": 2,
    "name": "Stacked boxes",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    1,
     3,
-    218,
-    129
+    0,
+    236,
+    149
    ],
    "group": "furniture",
    "room": "attic",
@@ -18786,24 +18985,25 @@
    "shape": "top",
    "style": "a",
    "styleName": "Heirloom",
+   "view": "top",
    "tops": [
     [
-     0.084,
-     0.038,
-     0.443,
-     0.246
+     0.083,
+     0.007,
+     0.425,
+     0.307
     ],
     [
-     0.578,
-     0.3,
-     0.954,
-     0.538
+     0.558,
+     0.02,
+     0.971,
+     0.613
     ],
     [
-     0.037,
-     0.515,
-     0.499,
-     0.708
+     0.025,
+     0.207,
+     0.517,
+     0.747
     ]
    ]
   },
@@ -18812,17 +19012,17 @@
    "fileHD": "furniture/furn_stacked_boxes_b@2x.png",
    "hdScale": 2,
    "name": "Stacked boxes",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    1,
     3,
-    218,
-    129
+    0,
+    236,
+    149
    ],
    "group": "furniture",
    "room": "attic",
@@ -18830,24 +19030,25 @@
    "shape": "top",
    "style": "b",
    "styleName": "Farmhouse",
+   "view": "top",
    "tops": [
     [
-     0.084,
-     0.038,
-     0.443,
-     0.246
+     0.083,
+     0.007,
+     0.425,
+     0.307
     ],
     [
-     0.578,
-     0.3,
-     0.954,
-     0.538
+     0.558,
+     0.02,
+     0.971,
+     0.613
     ],
     [
-     0.037,
-     0.515,
-     0.499,
-     0.708
+     0.025,
+     0.207,
+     0.517,
+     0.747
     ]
    ]
   },
@@ -18856,17 +19057,17 @@
    "fileHD": "furniture/furn_stacked_boxes_c@2x.png",
    "hdScale": 2,
    "name": "Stacked boxes",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    1,
     3,
-    218,
-    129
+    0,
+    236,
+    149
    ],
    "group": "furniture",
    "room": "attic",
@@ -18874,24 +19075,25 @@
    "shape": "top",
    "style": "c",
    "styleName": "Seaside",
+   "view": "top",
    "tops": [
     [
-     0.084,
-     0.038,
-     0.443,
-     0.246
+     0.083,
+     0.007,
+     0.425,
+     0.307
     ],
     [
-     0.578,
-     0.3,
-     0.954,
-     0.538
+     0.558,
+     0.02,
+     0.971,
+     0.613
     ],
     [
-     0.037,
-     0.515,
-     0.499,
-     0.708
+     0.025,
+     0.207,
+     0.517,
+     0.747
     ]
    ]
   },
@@ -18900,17 +19102,17 @@
    "fileHD": "furniture/furn_rocking_chair_a@2x.png",
    "hdScale": 2,
    "name": "Rocking chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
+    3,
     0,
-    0,
-    77,
-    89
+    92,
+    95
    ],
    "group": "furniture",
    "room": "attic",
@@ -18918,12 +19120,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Heirloom",
+   "view": "top",
    "tops": [
     [
-     0.119,
-     0.315,
-     0.868,
-     0.522
+     0.125,
+     0.24,
+     0.865,
+     0.729
     ]
    ]
   },
@@ -18932,17 +19135,17 @@
    "fileHD": "furniture/furn_rocking_chair_b@2x.png",
    "hdScale": 2,
    "name": "Rocking chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
+    3,
     0,
-    0,
-    77,
-    89
+    92,
+    95
    ],
    "group": "furniture",
    "room": "attic",
@@ -18950,12 +19153,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Farmhouse",
+   "view": "top",
    "tops": [
     [
-     0.119,
-     0.315,
-     0.868,
-     0.522
+     0.125,
+     0.24,
+     0.865,
+     0.729
     ]
    ]
   },
@@ -18964,17 +19168,17 @@
    "fileHD": "furniture/furn_rocking_chair_c@2x.png",
    "hdScale": 2,
    "name": "Rocking chair",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
+    3,
     0,
-    0,
-    77,
-    89
+    92,
+    95
    ],
    "group": "furniture",
    "room": "attic",
@@ -18982,12 +19186,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Seaside",
+   "view": "top",
    "tops": [
     [
-     0.119,
-     0.315,
-     0.868,
-     0.522
+     0.125,
+     0.24,
+     0.865,
+     0.729
     ]
    ]
   },
@@ -18996,8 +19201,8 @@
    "fileHD": "furniture/furn_old_wardrobe_a@2x.png",
    "hdScale": 2,
    "name": "Old wardrobe",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -19005,8 +19210,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "attic",
@@ -19014,30 +19219,31 @@
    "shape": "shelf",
    "style": "a",
    "styleName": "Heirloom",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.198,
-     0.31,
-     0.797,
-     0.371
+     0.178,
+     0.337,
+     0.817,
+     0.423
     ],
     [
-     0.198,
-     0.595,
-     0.797,
-     0.657
+     0.178,
+     0.611,
+     0.817,
+     0.697
     ],
     [
-     0.198,
-     0.881,
-     0.797,
-     0.943
+     0.178,
+     0.874,
+     0.817,
+     0.96
     ]
    ]
   },
@@ -19046,8 +19252,8 @@
    "fileHD": "furniture/furn_old_wardrobe_b@2x.png",
    "hdScale": 2,
    "name": "Old wardrobe",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -19055,8 +19261,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "attic",
@@ -19064,30 +19270,31 @@
    "shape": "shelf",
    "style": "b",
    "styleName": "Farmhouse",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.198,
-     0.31,
-     0.797,
-     0.371
+     0.178,
+     0.337,
+     0.817,
+     0.423
     ],
     [
-     0.198,
-     0.595,
-     0.797,
-     0.657
+     0.178,
+     0.611,
+     0.817,
+     0.697
     ],
     [
-     0.198,
-     0.881,
-     0.797,
-     0.943
+     0.178,
+     0.874,
+     0.817,
+     0.96
     ]
    ]
   },
@@ -19096,8 +19303,8 @@
    "fileHD": "furniture/furn_old_wardrobe_c@2x.png",
    "hdScale": 2,
    "name": "Old wardrobe",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -19105,8 +19312,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "attic",
@@ -19114,30 +19321,31 @@
    "shape": "shelf",
    "style": "c",
    "styleName": "Seaside",
+   "view": "top",
    "tops": [
     [
-     0.022,
-     0.005,
-     0.972,
-     0.067
+     0.029,
+     0.006,
+     0.966,
+     0.149
     ],
     [
-     0.198,
-     0.31,
-     0.797,
-     0.371
+     0.178,
+     0.337,
+     0.817,
+     0.423
     ],
     [
-     0.198,
-     0.595,
-     0.797,
-     0.657
+     0.178,
+     0.611,
+     0.817,
+     0.697
     ],
     [
-     0.198,
-     0.881,
-     0.797,
-     0.943
+     0.178,
+     0.874,
+     0.817,
+     0.96
     ]
    ]
   },
@@ -19146,17 +19354,17 @@
    "fileHD": "furniture/furn_hatbox_a@2x.png",
    "hdScale": 2,
    "name": "Hatbox",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    0,
-    9,
-    77,
-    89
+    3,
+    3,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "attic",
@@ -19164,12 +19372,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Heirloom",
+   "view": "top",
    "tops": [
     [
-     0.189,
-     0.158,
-     0.798,
-     0.32
+     0.253,
+     0.129,
+     0.747,
+     0.413
     ]
    ]
   },
@@ -19178,17 +19387,17 @@
    "fileHD": "furniture/furn_hatbox_b@2x.png",
    "hdScale": 2,
    "name": "Hatbox",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    0,
-    9,
-    77,
-    89
+    3,
+    3,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "attic",
@@ -19196,12 +19405,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Farmhouse",
+   "view": "top",
    "tops": [
     [
-     0.189,
-     0.158,
-     0.798,
-     0.32
+     0.253,
+     0.129,
+     0.747,
+     0.413
     ]
    ]
   },
@@ -19210,17 +19420,17 @@
    "fileHD": "furniture/furn_hatbox_c@2x.png",
    "hdScale": 2,
    "name": "Hatbox",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    0,
-    9,
-    77,
-    89
+    3,
+    3,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "attic",
@@ -19228,12 +19438,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Seaside",
+   "view": "top",
    "tops": [
     [
-     0.189,
-     0.158,
-     0.798,
-     0.32
+     0.253,
+     0.129,
+     0.747,
+     0.413
     ]
    ]
   },
@@ -19242,8 +19453,8 @@
    "fileHD": "furniture/furn_garage_mat_a@2x.png",
    "hdScale": 2,
    "name": "Garage mat",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -19251,8 +19462,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "garage",
@@ -19260,12 +19471,13 @@
    "shape": "rug",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -19274,8 +19486,8 @@
    "fileHD": "furniture/furn_garage_mat_b@2x.png",
    "hdScale": 2,
    "name": "Garage mat",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -19283,8 +19495,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "garage",
@@ -19292,12 +19504,13 @@
    "shape": "rug",
    "style": "b",
    "styleName": "Workshop green",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -19306,8 +19519,8 @@
    "fileHD": "furniture/furn_garage_mat_c@2x.png",
    "hdScale": 2,
    "name": "Garage mat",
-   "w": 290,
-   "h": 112,
+   "w": 270,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -19315,8 +19528,8 @@
    "bbox": [
     0,
     3,
-    289,
-    108
+    269,
+    146
    ],
    "group": "furniture",
    "room": "garage",
@@ -19324,12 +19537,13 @@
    "shape": "rug",
    "style": "c",
    "styleName": "Racing",
+   "view": "top",
    "tops": [
     [
+     0.05,
      0.06,
-     0.12,
-     0.94,
-     0.86
+     0.95,
+     0.94
     ]
    ]
   },
@@ -19338,8 +19552,8 @@
    "fileHD": "furniture/furn_workbench_a@2x.png",
    "hdScale": 2,
    "name": "Workbench",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -19347,8 +19561,8 @@
    "bbox": [
     0,
     0,
-    219,
-    129
+    239,
+    149
    ],
    "group": "furniture",
    "room": "garage",
@@ -19356,12 +19570,13 @@
    "shape": "top",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.038,
-     0.054,
-     0.957,
-     0.354
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -19370,8 +19585,8 @@
    "fileHD": "furniture/furn_workbench_b@2x.png",
    "hdScale": 2,
    "name": "Workbench",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -19379,8 +19594,8 @@
    "bbox": [
     0,
     0,
-    219,
-    129
+    239,
+    149
    ],
    "group": "furniture",
    "room": "garage",
@@ -19388,12 +19603,13 @@
    "shape": "top",
    "style": "b",
    "styleName": "Workshop green",
+   "view": "top",
    "tops": [
     [
-     0.038,
-     0.054,
-     0.957,
-     0.354
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -19402,8 +19618,8 @@
    "fileHD": "furniture/furn_workbench_c@2x.png",
    "hdScale": 2,
    "name": "Workbench",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
@@ -19411,8 +19627,8 @@
    "bbox": [
     0,
     0,
-    219,
-    129
+    239,
+    149
    ],
    "group": "furniture",
    "room": "garage",
@@ -19420,12 +19636,13 @@
    "shape": "top",
    "style": "c",
    "styleName": "Racing",
+   "view": "top",
    "tops": [
     [
-     0.038,
-     0.054,
-     0.957,
-     0.354
+     0.008,
+     0.02,
+     0.988,
+     0.647
     ]
    ]
   },
@@ -19434,17 +19651,17 @@
    "fileHD": "furniture/furn_garage_stool_a@2x.png",
    "hdScale": 2,
    "name": "Shop stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    4,
     3,
-    74,
-    91
+    2,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "garage",
@@ -19452,12 +19669,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.186,
-     0.097,
-     0.814,
-     0.272
+     0.17,
+     0.162,
+     0.83,
+     0.588
     ]
    ]
   },
@@ -19466,17 +19684,17 @@
    "fileHD": "furniture/furn_garage_stool_b@2x.png",
    "hdScale": 2,
    "name": "Shop stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    4,
     3,
-    74,
-    91
+    2,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "garage",
@@ -19484,12 +19702,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Workshop green",
+   "view": "top",
    "tops": [
     [
-     0.186,
-     0.097,
-     0.814,
-     0.272
+     0.17,
+     0.162,
+     0.83,
+     0.588
     ]
    ]
   },
@@ -19498,17 +19717,17 @@
    "fileHD": "furniture/furn_garage_stool_c@2x.png",
    "hdScale": 2,
    "name": "Shop stool",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    4,
     3,
-    74,
-    91
+    2,
+    93,
+    95
    ],
    "group": "furniture",
    "room": "garage",
@@ -19516,12 +19735,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Racing",
+   "view": "top",
    "tops": [
     [
-     0.186,
-     0.097,
-     0.814,
-     0.272
+     0.17,
+     0.162,
+     0.83,
+     0.588
     ]
    ]
   },
@@ -19530,17 +19750,17 @@
    "fileHD": "furniture/furn_tool_cart_a@2x.png",
    "hdScale": 2,
    "name": "Tool cart",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "garage",
@@ -19548,12 +19768,13 @@
    "shape": "top",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.064,
-     0.077,
-     0.932,
-     0.285
+     0.058,
+     0.08,
+     0.938,
+     0.573
     ]
    ]
   },
@@ -19562,17 +19783,17 @@
    "fileHD": "furniture/furn_tool_cart_b@2x.png",
    "hdScale": 2,
    "name": "Tool cart",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "garage",
@@ -19580,12 +19801,13 @@
    "shape": "top",
    "style": "b",
    "styleName": "Workshop green",
+   "view": "top",
    "tops": [
     [
-     0.064,
-     0.077,
-     0.932,
-     0.285
+     0.058,
+     0.08,
+     0.938,
+     0.573
     ]
    ]
   },
@@ -19594,17 +19816,17 @@
    "fileHD": "furniture/furn_tool_cart_c@2x.png",
    "hdScale": 2,
    "name": "Tool cart",
-   "w": 220,
-   "h": 130,
+   "w": 240,
+   "h": 150,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    2,
-    219,
-    129
+    1,
+    239,
+    149
    ],
    "group": "furniture",
    "room": "garage",
@@ -19612,12 +19834,13 @@
    "shape": "top",
    "style": "c",
    "styleName": "Racing",
+   "view": "top",
    "tops": [
     [
-     0.064,
-     0.077,
-     0.932,
-     0.285
+     0.058,
+     0.08,
+     0.938,
+     0.573
     ]
    ]
   },
@@ -19626,17 +19849,17 @@
    "fileHD": "furniture/furn_paint_bucket_a@2x.png",
    "hdScale": 2,
    "name": "Paint bucket",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    2,
+    7,
     5,
-    74,
-    91
+    89,
+    94
    ],
    "group": "furniture",
    "room": "garage",
@@ -19644,12 +19867,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.171,
-     0.138,
-     0.817,
-     0.34
+     0.2,
+     0.181,
+     0.8,
+     0.569
     ]
    ]
   },
@@ -19658,17 +19882,17 @@
    "fileHD": "furniture/furn_paint_bucket_b@2x.png",
    "hdScale": 2,
    "name": "Paint bucket",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    2,
+    7,
     5,
-    74,
-    91
+    89,
+    94
    ],
    "group": "furniture",
    "room": "garage",
@@ -19676,12 +19900,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Workshop green",
+   "view": "top",
    "tops": [
     [
-     0.171,
-     0.138,
-     0.817,
-     0.34
+     0.2,
+     0.181,
+     0.8,
+     0.569
     ]
    ]
   },
@@ -19690,17 +19915,17 @@
    "fileHD": "furniture/furn_paint_bucket_c@2x.png",
    "hdScale": 2,
    "name": "Paint bucket",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
-    2,
+    7,
     5,
-    74,
-    91
+    89,
+    94
    ],
    "group": "furniture",
    "room": "garage",
@@ -19708,12 +19933,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Racing",
+   "view": "top",
    "tops": [
     [
-     0.171,
-     0.138,
-     0.817,
-     0.34
+     0.2,
+     0.181,
+     0.8,
+     0.569
     ]
    ]
   },
@@ -19722,8 +19948,8 @@
    "fileHD": "furniture/furn_metal_shelf_a@2x.png",
    "hdScale": 2,
    "name": "Metal shelf",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -19731,8 +19957,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "garage",
@@ -19740,30 +19966,31 @@
    "shape": "shelf",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.107,
-     0.033,
-     0.887,
-     0.105
+     0.029,
+     0.017,
+     0.967,
+     0.149
     ],
     [
-     0.107,
-     0.319,
-     0.887,
-     0.39
+     0.097,
+     0.337,
+     0.898,
+     0.423
     ],
     [
-     0.107,
-     0.605,
-     0.887,
-     0.676
+     0.097,
+     0.611,
+     0.898,
+     0.697
     ],
     [
-     0.107,
-     0.881,
-     0.887,
-     0.952
+     0.097,
+     0.874,
+     0.898,
+     0.96
     ]
    ]
   },
@@ -19772,8 +19999,8 @@
    "fileHD": "furniture/furn_metal_shelf_b@2x.png",
    "hdScale": 2,
    "name": "Metal shelf",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -19781,8 +20008,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "garage",
@@ -19790,30 +20017,31 @@
    "shape": "shelf",
    "style": "b",
    "styleName": "Workshop green",
+   "view": "top",
    "tops": [
     [
-     0.107,
-     0.033,
-     0.887,
-     0.105
+     0.029,
+     0.017,
+     0.967,
+     0.149
     ],
     [
-     0.107,
-     0.319,
-     0.887,
-     0.39
+     0.097,
+     0.337,
+     0.898,
+     0.423
     ],
     [
-     0.107,
-     0.605,
-     0.887,
-     0.676
+     0.097,
+     0.611,
+     0.898,
+     0.697
     ],
     [
-     0.107,
-     0.881,
-     0.887,
-     0.952
+     0.097,
+     0.874,
+     0.898,
+     0.96
     ]
    ]
   },
@@ -19822,8 +20050,8 @@
    "fileHD": "furniture/furn_metal_shelf_c@2x.png",
    "hdScale": 2,
    "name": "Metal shelf",
-   "w": 190,
-   "h": 210,
+   "w": 210,
+   "h": 175,
    "anchor": [
     0,
     0
@@ -19831,8 +20059,8 @@
    "bbox": [
     0,
     0,
-    189,
-    209
+    209,
+    174
    ],
    "group": "furniture",
    "room": "garage",
@@ -19840,30 +20068,31 @@
    "shape": "shelf",
    "style": "c",
    "styleName": "Racing",
+   "view": "top",
    "tops": [
     [
-     0.107,
-     0.033,
-     0.887,
-     0.105
+     0.029,
+     0.017,
+     0.967,
+     0.149
     ],
     [
-     0.107,
-     0.319,
-     0.887,
-     0.39
+     0.097,
+     0.337,
+     0.898,
+     0.423
     ],
     [
-     0.107,
-     0.605,
-     0.887,
-     0.676
+     0.097,
+     0.611,
+     0.898,
+     0.697
     ],
     [
-     0.107,
-     0.881,
-     0.887,
-     0.952
+     0.097,
+     0.874,
+     0.898,
+     0.96
     ]
    ]
   },
@@ -19872,17 +20101,17 @@
    "fileHD": "furniture/furn_storage_bin_a@2x.png",
    "hdScale": 2,
    "name": "Storage bin",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    3,
-    77,
-    90
+    1,
+    95,
+    94
    ],
    "group": "furniture",
    "room": "garage",
@@ -19890,12 +20119,13 @@
    "shape": "small",
    "style": "a",
    "styleName": "Classic",
+   "view": "top",
    "tops": [
     [
-     0.09,
-     0.054,
-     0.897,
-     0.315
+     0.031,
+     0.031,
+     0.958,
+     0.594
     ]
    ]
   },
@@ -19904,17 +20134,17 @@
    "fileHD": "furniture/furn_storage_bin_b@2x.png",
    "hdScale": 2,
    "name": "Storage bin",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    3,
-    77,
-    90
+    1,
+    95,
+    94
    ],
    "group": "furniture",
    "room": "garage",
@@ -19922,12 +20152,13 @@
    "shape": "small",
    "style": "b",
    "styleName": "Workshop green",
+   "view": "top",
    "tops": [
     [
-     0.09,
-     0.054,
-     0.897,
-     0.315
+     0.031,
+     0.031,
+     0.958,
+     0.594
     ]
    ]
   },
@@ -19936,17 +20167,17 @@
    "fileHD": "furniture/furn_storage_bin_c@2x.png",
    "hdScale": 2,
    "name": "Storage bin",
-   "w": 78,
-   "h": 92,
+   "w": 96,
+   "h": 96,
    "anchor": [
     0,
     0
    ],
    "bbox": [
     0,
-    3,
-    77,
-    90
+    1,
+    95,
+    94
    ],
    "group": "furniture",
    "room": "garage",
@@ -19954,12 +20185,13 @@
    "shape": "small",
    "style": "c",
    "styleName": "Racing",
+   "view": "top",
    "tops": [
     [
-     0.09,
-     0.054,
-     0.897,
-     0.315
+     0.031,
+     0.031,
+     0.958,
+     0.594
     ]
    ]
   }

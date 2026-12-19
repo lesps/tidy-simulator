@@ -154,13 +154,16 @@ export const spriteId = (piece: string, style: StyleId): string => `furn_${piece
 export type View = 'side' | 'top';
 
 /** Box sizes in the overhead view. */
-const TOP_SIZE: Record<Shape, [number, number]> = {
-  top: [220, 135],
-  shelf: [190, 165],
-  seat: [220, 130],
-  small: [84, 84],
-  rug: [230, 120],
+/** The overhead art's boxes (overhead-rooms.md), drawn at 0.9 so the open floor around them shows. */
+const TOP_ART: Record<Shape, [number, number]> = {
+  top: [240, 150],
+  shelf: [210, 175],
+  seat: [240, 140],
+  small: [96, 96],
+  rug: [270, 150],
 };
+const TOP_FIT = 0.9;
+const TOP_SIZE = Object.fromEntries(Object.entries(TOP_ART).map(([k, [w, h]]) => [k, [w * TOP_FIT, h * TOP_FIT]])) as Record<Shape, [number, number]>;
 
 /** Where each shape's top faces are in the overhead art, until a sprite gives its own `tops`. */
 export const TOP_TOPS: Record<Shape, readonly Top[]> = {
@@ -188,7 +191,7 @@ export function topScene(areaId: string): Placed[] {
   const [bw, bh] = TOP_SIZE[shape];
   const [sw, sh] = TOP_SIZE.small;
   // Beside a small piece in front, the rug is narrower.
-  const [rw0, rh] = TOP_SIZE.rug;
+  const [rw0, rh0] = TOP_SIZE.rug;
   const side = big.x < 60 ? 'left' : big.x + big.w > 300 ? 'right' : 'middle';
   const by = shape === 'shelf' ? 150 : 168;
   const bx = side === 'left' ? 14 : side === 'right' ? 360 - 14 - bw : (360 - bw) / 2;
@@ -196,9 +199,11 @@ export function topScene(areaId: string): Placed[] {
   const sx = side === 'left' ? 360 - 12 - sw : 12;
   const sy = side === 'middle' ? 380 : 232;
   const rw = side === 'middle' ? 360 - 12 - (sx + sw + 8) : rw0;
+  // A narrower rug keeps its art's shape.
+  const rh = (rh0 * rw) / rw0;
   const rx = side === 'middle' ? sx + sw + 8 : (360 - rw) / 2;
   return [
-    { piece: rug.piece, x: rx, y: 376, w: rw, h: rh },
+    { piece: rug.piece, x: rx, y: 370, w: rw, h: rh },
     { piece: big.piece, x: bx, y: by, w: bw, h: bh },
     { piece: small.piece, x: sx, y: sy, w: sw, h: sh },
   ];

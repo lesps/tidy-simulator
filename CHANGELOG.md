@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0 (2026-12-19)
+
+- Rooms seen from above. Spencer compared the game with Tidy Room! and Happy Tidy Room, where the camera looks down into the room, and chose to redo ours the same way in our own style. All 24 room scenes and all 168 furniture pieces are redrawn from above. The floor fills the play area, the big piece stands against the back wall, the small piece beside it and the rug in front.
+- The mess is a low carpet: smaller items lie at all angles over the open floor, the rug and every furniture top, each part of the room taking its share, overlapping a little almost everywhere. Things lying on others rise only a little, so stacks read as low piles.
+- Stops stay close to their old length: about a third more items than before (`TOP_BASKETS` 1.35), so the room fills without long stops. Every move is still saved.
+- Easier taps: every item can be tapped within about 44 points of its middle, and a tap on the edge of something covered, or between things, goes to the nearest item that can be picked up.
+- The generator gets more tries (20) to land each stop at its difficulty: 66 of 72 sample overhead stops land in their target band. A stop in progress from an earlier version starts again once with the new layout.
+
 ## 0.12.3 (2026-12-19)
 
 - A stop that was laid out by an older version starts again with today's layout when it's picked up, so changes to how rooms look show up without giving up the run. Only that stop's moves are lost; coins, tools and the rest of the run stay. (A run in progress kept its old towers after 0.12.2 because the stop it was on had been saved as laid out.) The run save records the layout version (`layout`, optional, no format change).

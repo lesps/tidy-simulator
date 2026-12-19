@@ -359,7 +359,7 @@ describe('rooms seen from above', () => {
       expect(overlaps(big!, small!), `${area} big and small`).toBe(false);
       expect(overlaps(rug!, small!), `${area} rug and small`).toBe(false);
       expect(overlaps(rug!, big!), `${area} rug and big`).toBe(false);
-      const surfaces = pileSurfaces(area, undefined, 'a', undefined, 'top');
+      const surfaces = pileSurfaces(area, undefined, 'a', topsOf, 'top');
       const floors = surfaces.filter((s) => s.piece === 'floor');
       expect(floors.length, area).toBeGreaterThanOrEqual(4);
       const view = (s: { x0: number; x1: number; y0: number; y1: number }) => ({ x: 30 + s.x0 * 300, y: 150 + s.y0 * 300, w: (s.x1 - s.x0) * 300, h: (s.y1 - s.y0) * 300 });
@@ -372,7 +372,7 @@ describe('rooms seen from above', () => {
     let tipped = 0;
     for (const room of RUN_ROOMS) {
       const area = room.areas[0]!.id;
-      const surfaces = pileSurfaces(area, undefined, 'a', undefined, 'top');
+      const surfaces = pileSurfaces(area, undefined, 'a', topsOf, 'top');
       const made = new LevelGenerator(CATALOG, room.pool, { playouts: 8, surfaces, halfHeight: realHalf, aspect, itemScale: TOP_SCALE }).generate(`top:${area}`, forView(curve.profileAt(0.5), 'top'));
       const items = made.spec.items;
       const half = (it: ItemData) => (Math.abs(it.tilt ?? 0) > 0.8 ? it.r * 0.6 : realHalf(it.kind, it.r));
