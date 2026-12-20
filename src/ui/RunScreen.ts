@@ -1,4 +1,5 @@
-import { stopTag } from '../data/route';
+import { STOP_TAGS, stopTag } from '../data/route';
+import { trinketById } from '../data/trinkets';
 import { toolById } from '../data/tools';
 import { iconFor, Icons, workloadIcon, workloadText } from '../render/Icons';
 import { Point, VIEW_W } from '../render/Layout';
@@ -12,7 +13,7 @@ import { Text } from './Text';
 
 const X = 16;
 const W = VIEW_W - 32;
-const OFFER_H = 76;
+const OFFER_H = 92;
 /** The route overview: a column per stop, its rows stacked, from ROUTE_Y down. */
 const ROUTE_Y = 70;
 const ROUTE_H = 112;
@@ -58,7 +59,7 @@ export class RunScreen extends MenuScreen {
       this.offerY = y;
       s.offers.forEach((o, i) => {
         const t = toolById(o.toolId)!;
-        const b = new Button(W - 74, y + 22, 82, 34, o.sold ? 'Bought' : `Buy · ${o.price}`, () => {
+        const b = new Button(W - 74, y + 22, 82, 34, o.sold ? 'Bought' : o.price === 0 ? 'Take free' : `Buy · ${o.price}`, () => {
           if (r.buy(i)) {
             this.app.sfx.coin();
             this.save();
@@ -144,7 +145,7 @@ export class RunScreen extends MenuScreen {
     Text.draw(ctx, `×${r.multiplier.toFixed(2).replace(/0$/, '')} coins`, W + X - 12, 33, { size: 12, weight: 700, color: '#76462e', align: 'right' });
     this.drawRoute(ctx);
     if (s.status === 'shop') {
-      const sale = r.tagAt().id === 'yard_sale' ? 'Yard sale: more offers, a coin cheaper. ' : '';
+      const sale = s.freebie ? 'Heirloom: one tool is yours free. ' : r.tagAt().id === 'yard_sale' ? 'Yard sale: more offers, a coin cheaper. ' : '';
       Text.draw(ctx, `${sale}Tools last the whole run.`, VIEW_W / 2, ROUTE_Y + ROUTE_H + 24, { size: 12, weight: 700, color: '#76462e', maxW: W });
       s.offers.forEach((o, i) => {
         const t = toolById(o.toolId)!;
@@ -159,6 +160,9 @@ export class RunScreen extends MenuScreen {
           Text.draw(ctx, line, X + 56, ty, { size: 12, weight: 600, align: 'left', color: '#4a3a46' });
           ty += 16;
         }
+        // Builds: say what it goes with that this run already has.
+        const pairs = r.pairsHeld(t.id).map(pairName);
+        if (pairs.length) Text.draw(ctx, `Goes with ${pairs.join(', ')}`, X + 56, y + OFFER_H - 12, { size: 11, align: 'left', color: '#3c8545', maxW: W - 150 });
       });
     } else {
       const many = r.choicesAt().length > 1;
@@ -322,4 +326,9 @@ export class RunEndScreen implements Screen {
   pointerUp(p: Point): void {
     this.buttons.up(p);
   }
+}
+
+/** What a tool's pair is called: a tool, a house rule or a route badge. */
+function pairName(id: string): string {
+  return toolById(id)?.name ?? trinketById(id)?.name ?? STOP_TAGS.find((t) => t.id === id)?.name ?? id;
 }

@@ -5,6 +5,8 @@ export interface Offer {
   toolId: string;
   price: number;
   sold: boolean;
+  /** Its usual price, while an Heirloom makes it free. */
+  free?: number;
 }
 
 /** What a tool costs at a given stop: prices creep up as the run goes on. */

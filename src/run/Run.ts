@@ -69,6 +69,8 @@ export interface RunState {
   route?: RouteNode[][];
   /** Which stop of each row was chosen, as far as the run has got. */
   path?: number[];
+  /** One tool at this shop is free (an Heirloom stop with 3 stars); gone once it's bought or the shop is left. */
+  freebie?: boolean;
   stop: number;
   coins: number;
   tools: Record<string, number>;
@@ -156,6 +158,7 @@ export class Run {
       pool: (s.pool ?? []).filter((id) => toolById(id)),
       areas: s.areas,
       ...routeOf(s, knownAreas),
+      ...(s.freebie === true ? { freebie: true } : {}),
       stop: Math.max(0, Math.min(s.stop, s.areas.length - 1)),
       coins: Math.max(0, s.coins ?? 0),
       tools: Object.fromEntries(Object.entries(s.tools ?? {}).filter(([id, n]) => toolById(id) && typeof n === 'number' && n > 0)),
@@ -301,7 +304,11 @@ export class Run {
     let raw = BASE_PAY + t.stars + t.combos;
     if (this.held('neat_freak')) raw += 2 * t.combos - t.parks;
     if (this.held('sweet_tooth')) raw += Math.floor(t.sweets / SWEETS_PER_COIN);
-    raw = Math.max(1, raw * this.tagAt().pay);
+    if (this.held('pack_rat')) raw += Math.floor((t.fromTray ?? 0) / 2);
+    if (this.held('matching_set')) raw += 3 * (t.sets ?? 0);
+    if (this.held('overtime')) raw += Math.max(0, this.heat);
+    const tag = this.tagAt();
+    raw = Math.max(1, raw * (tag.id === 'messy' && this.held('elbow_grease') ? 2 : tag.pay));
     if (this.isFinal) raw *= this.config.finalPayout;
     return Math.round(raw * this.multiplier);
   }
@@ -350,7 +357,23 @@ export class Run {
     }
     this.state.status = 'shop';
     this.state.rerolls = 0;
+    if (this.heirloomEarned) this.state.freebie = true;
     this.state.offers = this.rollOffers();
+  }
+
+  /** Gives one charge of a tool, up to what a run can hold (Clean streak). */
+  gain(id: string): boolean {
+    const t = toolById(id);
+    if (!t || this.held(id) >= t.max) return false;
+    this.state.tools[id] = this.held(id) + 1;
+    return true;
+  }
+
+  /** What a tool works well with that this run already has: tools held, house rules worn, badges on the route. */
+  pairsHeld(id: string): string[] {
+    const t = toolById(id);
+    const badges = new Set((this.state.route ?? []).flat().map((n) => n.tag));
+    return (t?.pairs ?? []).filter((p) => this.held(p) > 0 || this.state.trinkets.includes(p) || badges.has(p as never));
   }
 
   /** Uses one charge of a tool; false when there is none. */
@@ -371,6 +394,11 @@ export class Run {
     if (!this.canBuy(i)) return false;
     const o = this.state.offers[i]!;
     this.state.coins -= o.price;
+    if (o.price === 0 && this.state.freebie) {
+      delete this.state.freebie;
+      // The rest of the shop goes back to its prices.
+      for (const x of this.state.offers) if (!x.sold && x.free !== undefined) x.price = x.free;
+    }
     o.sold = true;
     this.state.tools[o.toolId] = this.held(o.toolId) + 1;
     return true;
@@ -392,12 +420,13 @@ export class Run {
     if (this.state.status !== 'shop') return;
     this.state.stop++;
     this.state.offers = [];
+    delete this.state.freebie;
     this.state.status = 'map';
     // The next stop starts as the first one the path can reach; the route screen can change it.
     if (this.state.route) this.choose(this.choicesAt()[0]!);
   }
 
-  /** Whether the stop just finished earns its Heirloom keepsake. */
+  /** Whether the stop just finished earns its Heirloom reward: a free tool at this shop. */
   get heirloomEarned(): boolean {
     const last = this.state.results[this.state.results.length - 1];
     return !!last && !last.lost && last.tag === 'heirloom' && last.stars >= 3;
@@ -408,7 +437,10 @@ export class Run {
     const rng = Rng.fromString(`run:${this.state.seed}:shop:${this.state.stop}:${this.state.rerolls}`);
     const sale = this.tagAt().id === 'yard_sale';
     const offers = this.config.shopOffers + (sale ? YARD_SALE.offers : 0);
-    return makeOffers(pool, this.state.tools, offers, this.state.stop, this.config.priceBump - (sale ? YARD_SALE.discount : 0), rng);
+    const made = makeOffers(pool, this.state.tools, offers, this.state.stop, this.config.priceBump - (sale ? YARD_SALE.discount : 0), rng);
+    // Heirloom: everything on offer is free to pick, once; the first one bought sets the rest back.
+    if (this.state.freebie) for (const o of made) [o.free, o.price] = [o.price, 0];
+    return made;
   }
 
   /** Total stars and coins across the stops played. */

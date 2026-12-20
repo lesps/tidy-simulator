@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.0 (2026-12-20)
+
+- Tools that combo, the second part of going deeper on runs. Six new passives in four builds: Clean streak (a Magnifier for every combo), Sorting tray (parking keeps your streak), Pack rat (+1 coin for every 2 items from the tray into a basket), Matching set (+3 coins per basket filled from one family), Elbow grease (Extra messy stops pay double) and Overtime (+1 coin a stop per point of workload). They pair with Neat freak, Sweet tooth, Bigger tray, the Look-alikes and harder house rules, and the Extra messy badge; a shop offer says "Goes with ..." when your run already has its partner. Pack rat, Matching set and Elbow grease are in the shop from the start; the other three are on the house plan. Icons are coming from the art side; lettered stand-ins until then.
+- Heirloom stops no longer give a keepsake (it only sped up the house plan). Three stars there makes any one tool free at the next shop; rerolling keeps the gift, leaving the shop drops it.
+- Measured with the casual-player model over whole runs: about 6 coins a played stop and roughly one buy a shop, as after 0.14.0. Pack rat pays per 2 tray moves because the model moves about 6 a stop.
+
 ## 0.15.0 (2026-12-20)
 
 - A branching route. Spencer chose to go deeper on runs, starting here. The run screen shows the whole trip: a column per stop, two or three stops to a column, paths between them, the final stop alone at the end. Before each stop you pick from the stops your path reaches, on big cards; leaving the shop brings you back to choose.

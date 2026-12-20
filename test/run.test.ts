@@ -449,7 +449,7 @@ describe('the route', () => {
     expect(r.profileFor().t).toBeLessThan(plainT);
   });
 
-  it('a Yard sale stop opens a bigger, cheaper shop; a Helping hand stop gives a spare life; an Heirloom pays a keepsake for 3 stars', () => {
+  it('a Yard sale stop opens a bigger, cheaper shop; a Helping hand stop gives a spare life; an Heirloom gives one tool free for 3 stars', () => {
     const plain = start();
     plain.state.route![0]![plain.state.path![0]!]!.tag = 'plain';
     play(plain);
@@ -475,6 +475,21 @@ describe('the route', () => {
     heir.state.route![0]![heir.state.path![0]!]!.tag = 'heirloom';
     play(heir, 3);
     expect(heir.heirloomEarned).toBe(true);
+    // Any one offer is free, even with no coins; taking it puts the rest back to their prices.
+    heir.state.coins = 0;
+    expect(heir.state.offers.every((o) => o.price === 0)).toBe(true);
+    expect(heir.buy(0)).toBe(true);
+    expect(heir.state.offers.slice(1).every((o) => o.price > 0)).toBe(true);
+    expect(heir.buy(1)).toBe(false);
+    // A reroll before taking it keeps the gift; leaving the shop drops it.
+    const keep = start();
+    keep.state.route![0]![keep.state.path![0]!]!.tag = 'heirloom';
+    play(keep, 3);
+    keep.state.coins = 2;
+    keep.reroll();
+    expect(keep.state.offers.every((o) => o.price === 0)).toBe(true);
+    keep.leaveShop();
+    expect(keep.state.freebie).toBeUndefined();
     const near = start();
     near.state.route![0]![near.state.path![0]!]!.tag = 'heirloom';
     play(near, 2);
@@ -493,5 +508,65 @@ describe('the route', () => {
     // A route that doesn't fit the run is dropped rather than trusted.
     const bad = { ...r.toState(), route: [[{ area: 'nowhere', tag: 'plain', next: [] }]] };
     expect(Run.fromState(bad, AREAS)!.state.route).toBeUndefined();
+  });
+});
+
+describe('tools that combo', () => {
+  const play = (r: Run) => r.beginStop({ level: { trayCapacity: 4, window: 3, pile: [], parked: [], tray: [], baskets: [], overflows: 0, rescued: false }, undos: 0 });
+  const plainStop = (r: Run) => {
+    r.state.route![0]![r.state.path![0]!]!.tag = 'plain';
+    return r;
+  };
+
+  it('Sorting tray keeps the streak through a park; the tally counts tray-to-basket moves and one-family baskets', () => {
+    const closes = (s: Scorer, from: number) => [0, 1, 2, 3].map((i) => s.record([{ type: 'basketClosed', basketId: from + i }]));
+    const plain = new Scorer(() => 'x');
+    plain.record([{ type: 'basketClosed', basketId: 0 }, { type: 'basketClosed', basketId: 1 }]);
+    plain.record([{ type: 'toTray', itemId: 1 }]);
+    closes(plain, 2);
+    expect(plain.result().combos).toBe(1);
+    const sorted = new Scorer(() => 'x', undefined, { parkKeepsStreak: true, isSet: (id) => id % 2 === 0 });
+    sorted.record([{ type: 'basketClosed', basketId: 0 }, { type: 'basketClosed', basketId: 1 }]);
+    sorted.record([{ type: 'toTray', itemId: 1 }]);
+    expect(sorted.record([{ type: 'basketClosed', basketId: 2 }, { type: 'basketClosed', basketId: 3 }])).toBe(4);
+    sorted.record([{ type: 'trayToBasket', itemId: 1, basketId: 4, slot: 0 }]);
+    expect(sorted.result()).toMatchObject({ parks: 1, fromTray: 1, sets: 2, bestStreak: 4 });
+  });
+
+  it('Pack rat, Matching set and Overtime add their coins; Elbow grease makes Extra messy stops pay double', () => {
+    const base = plainStop(start(['small_tray']));
+    play(base);
+    const t = tally({ stars: 3, combos: 1, fromTray: 4, sets: 2 } as never);
+    // 3 + 3 stars + 1 combo, at workload 2 (×1.4).
+    expect(base.coinsFor(t)).toBe(Math.round(7 * 1.4));
+    const r = plainStop(start(['small_tray']));
+    play(r);
+    r.state.tools.pack_rat = 1;
+    expect(r.coinsFor(t)).toBe(Math.round((7 + 2) * 1.4));
+    r.state.tools.matching_set = 1;
+    expect(r.coinsFor(t)).toBe(Math.round((7 + 2 + 6) * 1.4));
+    r.state.tools.overtime = 1;
+    expect(r.coinsFor(t)).toBe(Math.round((7 + 2 + 6 + 2) * 1.4));
+    const messy = start();
+    messy.state.route![0]![messy.state.path![0]!]!.tag = 'messy';
+    play(messy);
+    const once = messy.coinsFor(tally({ stars: 3 }));
+    messy.state.tools.elbow_grease = 1;
+    expect(messy.coinsFor(tally({ stars: 3 }))).toBe(Math.round((once / 1.5) * 2));
+  });
+
+  it('a gained charge stops at what a run can hold, and the shop knows what a tool goes with', () => {
+    const r = start(['look_alikes']);
+    for (let i = 0; i < 8; i++) r.gain('magnifier');
+    expect(r.held('magnifier')).toBe(toolById('magnifier')!.max);
+    expect(r.pairsHeld('matching_set')).toContain('look_alikes');
+    r.state.tools.neat_freak = 1;
+    expect(r.pairsHeld('clean_streak')).toEqual(expect.arrayContaining(['neat_freak', 'magnifier']));
+    expect(r.pairsHeld('pack_rat')).toEqual([]);
+  });
+
+  it('every tool a tool pairs with is a real tool, house rule or badge', () => {
+    const known = new Set([...TOOLS.map((t) => t.id), ...TRINKETS.map((t) => t.id), 'messy', 'light', 'yard_sale', 'heirloom', 'helper']);
+    for (const t of TOOLS) for (const p of t.pairs ?? []) expect(known.has(p), `${t.id} -> ${p}`).toBe(true);
   });
 });

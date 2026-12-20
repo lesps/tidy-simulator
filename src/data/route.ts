@@ -25,7 +25,7 @@ export const STOP_TAGS: readonly StopTag[] = [
   { id: 'messy', name: 'Extra messy', blurb: 'Harder, and pays ×1.5.', icon: 'tag_messy', hardness: 0.12, pay: 1.5, weight: 3, hard: true },
   { id: 'light', name: 'Light tidy', blurb: 'Easier, and pays half.', icon: 'tag_light', hardness: -0.12, pay: 0.5, weight: 2 },
   { id: 'yard_sale', name: 'Yard sale', blurb: 'The shop after it has 2 more offers, each a coin cheaper.', icon: 'tag_yard_sale', hardness: 0, pay: 1, weight: 2 },
-  { id: 'heirloom', name: 'Heirloom', blurb: '3 stars here earns a bonus keepsake.', icon: 'tag_heirloom', hardness: 0.06, pay: 1, weight: 2 },
+  { id: 'heirloom', name: 'Heirloom', blurb: '3 stars here: one tool free at the next shop.', icon: 'tag_heirloom', hardness: 0.06, pay: 1, weight: 2 },
   { id: 'helper', name: 'Helping hand', blurb: 'Finish it to gain a spare life.', icon: 'tag_helper', hardness: 0, pay: 1, weight: 1 },
 ];
 

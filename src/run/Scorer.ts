@@ -13,6 +13,17 @@ export interface StopTally {
   sweets: number;
   /** Kinds put away in a basket, each once. */
   kinds: string[];
+  /** Items that went from the tray into a basket (Pack rat). Absent in tallies saved before 0.15.1. */
+  fromTray?: number;
+  /** Baskets filled from one family (Matching set). */
+  sets?: number;
+}
+
+export interface ScorerRules {
+  /** Parking an item keeps the streak (Sorting tray). */
+  parkKeepsStreak?: boolean;
+  /** Whether a closed basket was filled from one family. */
+  isSet?: (basketId: number) => boolean;
 }
 
 /**
@@ -23,7 +34,11 @@ export class Scorer {
   private streak = 0;
   private readonly tally: StopTally = { stars: 0, combos: 0, bestStreak: 0, parks: 0, sweets: 0, kinds: [] };
 
-  constructor(readonly kindOf: (itemId: number) => string | undefined, from?: StopTally & { streak?: number }) {
+  constructor(
+    readonly kindOf: (itemId: number) => string | undefined,
+    from?: StopTally & { streak?: number },
+    private readonly rules: ScorerRules = {},
+  ) {
     if (from) {
       const { streak, ...rest } = from;
       Object.assign(this.tally, rest, { kinds: [...rest.kinds] });
@@ -41,14 +56,16 @@ export class Scorer {
     for (const ev of events) {
       if (ev.type === 'toTray') {
         this.tally.parks++;
-        this.streak = 0;
+        if (!this.rules.parkKeepsStreak) this.streak = 0;
       } else if (ev.type === 'toBasket' || ev.type === 'trayToBasket') {
+        if (ev.type === 'trayToBasket') this.tally.fromTray = (this.tally.fromTray ?? 0) + 1;
         const kind = this.kindOf(ev.itemId);
         if (kind) {
           if (isSweet(kind)) this.tally.sweets++;
           if (!this.tally.kinds.includes(kind)) this.tally.kinds.push(kind);
         }
       } else if (ev.type === 'basketClosed') {
+        if (this.rules.isSet?.(ev.basketId)) this.tally.sets = (this.tally.sets ?? 0) + 1;
         this.streak++;
         this.tally.bestStreak = Math.max(this.tally.bestStreak, this.streak);
         if (this.streak === COMBO) {

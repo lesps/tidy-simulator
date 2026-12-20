@@ -74,7 +74,17 @@ export class GameScreen implements Screen {
     const kinds = new Map<number, string>();
     const st = this.session.level.toState();
     for (const it of [...st.pile, ...st.parked]) kinds.set(it.id, it.kind);
-    this.scorer = new Scorer((id) => kinds.get(id), mode.scorer ?? undefined);
+    const level = this.session.level;
+    const groupOf = (kind: string | null) => (kind && app.catalog.has(kind) ? app.catalog.get(kind).group : undefined);
+    this.scorer = new Scorer((id) => kinds.get(id), mode.scorer ?? undefined, {
+      parkKeepsStreak: mode.parkKeepsStreak ?? false,
+      // Filled from one family: every slot got a kind from the same variety group.
+      isSet: (id) => {
+        const b = level.queue.baskets[id];
+        const g = b ? groupOf(b.got[0] ?? null) : undefined;
+        return !!b && g !== undefined && b.got.every((k) => groupOf(k) === g);
+      },
+    });
     const n = mode.bar.length;
     const w = n === 3 ? 104 : 110;
     const xs = n === 3 ? [12, 128, 244] : [16, VIEW_W - 126];
@@ -344,6 +354,8 @@ export class GameScreen implements Screen {
       b.clearChoice();
     }
     const combo = this.scorer.record(events);
+    const gift = combo === COMBO ? (this.mode.combo?.() ?? null) : null;
+    if (gift) this.toast = { text: gift, until: this.now + 1.6 };
     this.animate(events, kind, start, size, preTray, combo);
     if (events.length > 0 && events[0]!.type !== 'blocked') {
       this.noteFinds(events);

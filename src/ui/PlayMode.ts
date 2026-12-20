@@ -42,6 +42,10 @@ export interface PlayMode {
   rescue(): void;
   lose(): Ending;
   back(): void;
+  /** Parking an item keeps the streak (Sorting tray). */
+  readonly parkKeepsStreak?: boolean;
+  /** Called when a move makes a new combo (Clean streak). Returns a line to show, if anything was given. */
+  combo?(): string | null;
   /** Tips for a first-timer: the first shows as the level opens, the second the first time something goes in the tray. */
   readonly tips?: readonly string[];
 }
@@ -123,6 +127,16 @@ export class RunMode implements PlayMode {
     return this.run.state.scorer;
   }
 
+  get parkKeepsStreak(): boolean {
+    return this.run.held('sorting_tray') > 0;
+  }
+
+  combo(): string | null {
+    if (this.run.held('clean_streak') <= 0 || !this.run.gain('magnifier')) return null;
+    this.app.saveRun();
+    return '+1 Magnifier';
+  }
+
   left(tool: ToolId): number {
     return this.run.held(tool);
   }
@@ -143,15 +157,12 @@ export class RunMode implements PlayMode {
     const area = r.area;
     const coins = r.finishStop(t);
     const meta = this.app.meta;
-    let keepsakes = meta.awardKeepsakes(area, t.stars, r.heat);
-    if (r.heirloomEarned) {
-      meta.giveKeepsake();
-      keepsakes++;
-    }
+    const keepsakes = meta.awardKeepsakes(area, t.stars, r.heat);
     meta.noteStreak(t.bestStreak);
     this.app.saveRun();
     const lines = [`+${coins} coins`];
     if (t.combos > 0) lines.push(t.combos === 1 ? 'One combo' : `${t.combos} combos`);
+    if (r.heirloomEarned) lines.push('Heirloom: pick one tool free at the shop!');
     if (keepsakes > 0) lines.push(keepsakes === 1 ? 'New keepsake for the house plan!' : `${keepsakes} new keepsakes for the house plan!`);
     return {
       lines,
