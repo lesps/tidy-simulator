@@ -199,6 +199,8 @@ export class LevelGenerator {
       let fallback: { c: (typeof cands)[number]; depth: number } | null = null;
       for (const c of cands) {
         const item = new Item(id, kind, c.x, c.y, z, r);
+        // A stack only grows where the new picture really lies over the one on top.
+        if (c.stack && !placed.some((p) => p.item.id === c.stack![c.stack!.length - 1] && item.overlaps(p.item))) continue;
         const depth = this.maxDepthWith(placed, item);
         if (depth <= k.depthCap) {
           chosen = c;
@@ -269,7 +271,7 @@ export class LevelGenerator {
       for (let i = 0; i < 4; i++) {
         const under = rng.pick(placed).item;
         const ang = rng.range(0, Math.PI * 2);
-        const dist = rng.range(0.2, 0.7) * (under.r + r);
+        const dist = rng.range(0.15, 0.55) * (under.r + r);
         out.push(this.clampToPile(under.x + Math.cos(ang) * dist, under.y + Math.sin(ang) * dist, r));
       }
     }

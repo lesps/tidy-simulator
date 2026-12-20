@@ -141,6 +141,8 @@ export class Settler {
         const b = this.settle(id, kind, z, r, c.x, c.ground, c.surface, rng, c.stack ? Math.min(k.stackMax, STACK_CAP) : 0);
         if (!b) continue;
         const lies = this.bodies.filter((o) => b.item.overlaps(o.item));
+        // A stack only grows where the new picture really lies over the one on top.
+        if (c.stack && !lies.some((o) => o.item.id === c.stack![c.stack!.length - 1])) continue;
         const depth = this.depthWith(lies);
         const under = lies.length;
         // Low, open and where it's due beats high, crowded and where there's plenty already. Burying
