@@ -126,7 +126,7 @@ export const Icons = {
       }
       default: {
         // A tool or anything else: a round badge with its initials.
-        const name = id.replace(/^(tool|ui|trinket|perk)_/, '');
+        const name = id.replace(/^(tool|ui|trinket|perk|tag)_/, '');
         const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
         circle(ctx, x, y, r * 0.9, `hsl(${hue} 55% 72%)`);
         const label = name.split('_').map((w) => w[0]!.toUpperCase()).join('').slice(0, 2);

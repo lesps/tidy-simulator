@@ -1,7 +1,9 @@
+import { stopTag } from '../data/route';
 import { toolById } from '../data/tools';
 import { iconFor, Icons, workloadIcon, workloadText } from '../render/Icons';
 import { Point, VIEW_W } from '../render/Layout';
 import { Run } from '../run/Run';
+import { across } from '../run/Route';
 import type { App } from './App';
 import { Button, ButtonGroup, QUIET } from './Button';
 import { card, MenuScreen } from './MenuScreen';
@@ -11,6 +13,21 @@ import { Text } from './Text';
 const X = 16;
 const W = VIEW_W - 32;
 const OFFER_H = 76;
+/** The route overview: a column per stop, its rows stacked, from ROUTE_Y down. */
+const ROUTE_Y = 70;
+const ROUTE_H = 112;
+const CHOICE_H = 70;
+
+/** A tappable card the screen draws itself: a stop to choose. */
+class CardButton extends Button {
+  constructor(x: number, y: number, w: number, h: number, onClick: () => void, private readonly paint: (ctx: CanvasRenderingContext2D, pressed: boolean) => void) {
+    super(x, y, w, h, '', onClick);
+  }
+
+  override draw(ctx: CanvasRenderingContext2D): void {
+    this.paint(ctx, this.pressed);
+  }
+}
 
 /** Between levels on a run: the route so far, then either the next stop or the shop. */
 export class RunScreen extends MenuScreen {
@@ -35,8 +52,9 @@ export class RunScreen extends MenuScreen {
     const r = this.run;
     const s = r.state;
     const buttons: Button[] = [];
-    let y = 150;
+    let y = ROUTE_Y + ROUTE_H + 14;
     if (s.status === 'shop') {
+      y += 24;
       this.offerY = y;
       s.offers.forEach((o, i) => {
         const t = toolById(o.toolId)!;
@@ -62,7 +80,21 @@ export class RunScreen extends MenuScreen {
       buttons.push(reroll);
       y += 56;
     } else {
-      y += 96;
+      // The stops the path can reach next, one card each; the chosen one is green.
+      y += 22;
+      for (const i of r.choicesAt()) {
+        const top = y;
+        buttons.push(
+          new CardButton(X, top, W, CHOICE_H, () => {
+            if (r.choose(i)) {
+              this.save();
+              this.refresh();
+            }
+          }, (ctx, pressed) => this.drawChoice(ctx, i, top + (pressed ? 2 : 0))),
+        );
+        y += CHOICE_H + 8;
+      }
+      y += 4;
     }
     this.toolsY = y;
     const held = Object.keys(s.tools).length;
@@ -86,6 +118,8 @@ export class RunScreen extends MenuScreen {
         if (s.status === 'shop') {
           r.leaveShop();
           this.save();
+          // With more than one way on, the route screen asks which.
+          if (r.choicesAt().length > 1) return this.app.openRun();
         }
         this.app.playStop();
       }),
@@ -108,33 +142,10 @@ export class RunScreen extends MenuScreen {
       Text.draw(ctx, `${s.lives}`, X + 236, 33, { size: 16, align: 'left' });
     }
     Text.draw(ctx, `×${r.multiplier.toFixed(2).replace(/0$/, '')} coins`, W + X - 12, 33, { size: 12, weight: 700, color: '#76462e', align: 'right' });
-    // The route: one dot per stop.
-    const n = r.stopCount;
-    const gap = Math.min(40, (W - 40) / Math.max(1, n - 1));
-    const x0 = VIEW_W / 2 - (gap * (n - 1)) / 2;
-    ctx.strokeStyle = 'rgba(42, 29, 44, 0.3)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(x0, 96);
-    ctx.lineTo(x0 + gap * (n - 1), 96);
-    ctx.stroke();
-    for (let i = 0; i < n; i++) {
-      const x = x0 + gap * i;
-      const res = s.results[i];
-      const here = i === s.stop && !res;
-      const final = i === n - 1;
-      ctx.fillStyle = res ? (res.lost ? '#c9a9a0' : '#3c8545') : here ? '#f2b631' : '#fffaec';
-      ctx.strokeStyle = '#2a1d2c';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(x, 96, final ? 12 : here ? 11 : 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      if (res && !res.lost) Text.draw(ctx, String(res.stars), x, 97, { size: 10, color: '#fffdf7' });
-      if (final) Text.draw(ctx, 'final', x, 120, { size: 10, weight: 700, color: '#76462e' });
-    }
+    this.drawRoute(ctx);
     if (s.status === 'shop') {
-      Text.draw(ctx, 'Tools last the whole run. Spend now or save up.', VIEW_W / 2, 136, { size: 12, weight: 700, color: '#76462e' });
+      const sale = r.tagAt().id === 'yard_sale' ? 'Yard sale: more offers, a coin cheaper. ' : '';
+      Text.draw(ctx, `${sale}Tools last the whole run.`, VIEW_W / 2, ROUTE_Y + ROUTE_H + 24, { size: 12, weight: 700, color: '#76462e', maxW: W });
       s.offers.forEach((o, i) => {
         const t = toolById(o.toolId)!;
         const y = this.offerY + i * (OFFER_H + 8);
@@ -150,14 +161,8 @@ export class RunScreen extends MenuScreen {
         }
       });
     } else {
-      const area = this.app.area(r.area);
-      const room = this.app.roomOf(r.area);
-      card(ctx, X, 146, W, 82, '#fffaec');
-      if (room) Icons.draw(ctx, a, iconFor('emblem', room.id), X + W - 34, 187, 40);
-      Text.draw(ctx, r.isFinal ? 'Final stop' : `Stop ${s.stop + 1} of ${n}`, X + 16, 168, { size: 13, color: '#76462e', align: 'left' });
-      Text.draw(ctx, `${room?.name ?? ''} · ${area?.name ?? ''}`, X + 16, 194, { size: 19, align: 'left', maxW: W - 76 });
-      const note = r.isFinal ? (r.config.finalPayout > 1 ? `A step harder, and it pays ×${r.config.finalPayout}.` : 'A step harder than the rest.') : 'Each stop is a little harder than the last.';
-      Text.draw(ctx, note, X + 16, 216, { size: 12, weight: 600, align: 'left', color: '#4a3a46' });
+      const many = r.choicesAt().length > 1;
+      Text.draw(ctx, r.isFinal ? 'The final stop' : many ? `Pick stop ${s.stop + 1} of ${r.stopCount}` : `Stop ${s.stop + 1} of ${r.stopCount}`, X + 4, ROUTE_Y + ROUTE_H + 26, { size: 13, color: '#76462e', align: 'left' });
     }
     // Tools held.
     let y = this.toolsY;
@@ -171,6 +176,93 @@ export class RunScreen extends MenuScreen {
       Text.draw(ctx, t.kind === 'charge' ? `${t.name} ×${count}` : count > 1 ? `${t.name} ×${count}` : t.name, X + 36, y, { size: 14, align: 'left' });
       y += 30;
     }
+  }
+
+  /** A stop to choose: the room, its badge and what the badge does. */
+  private drawChoice(ctx: CanvasRenderingContext2D, i: number, y: number): void {
+    const r = this.run;
+    const a = this.app.assets;
+    const node = r.state.route?.[r.state.stop]?.[i];
+    const areaId = node?.area ?? r.area;
+    const chosen = (r.state.path?.[r.state.stop] ?? 0) === i || !node;
+    const tag = stopTag(node?.tag);
+    const area = this.app.area(areaId);
+    const room = this.app.roomOf(areaId);
+    card(ctx, X, y, W, CHOICE_H, chosen ? '#e5f3dc' : '#fffaec');
+    if (chosen && r.choicesAt().length > 1) {
+      ctx.strokeStyle = '#3c8545';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(X + 1.5, y + 1.5, W - 3, CHOICE_H - 3, 12);
+      ctx.stroke();
+    }
+    if (room) Icons.draw(ctx, a, iconFor('emblem', room.id), X + 30, y + CHOICE_H / 2, 36);
+    Text.draw(ctx, `${room?.name ?? ''} · ${area?.name ?? ''}`, X + 56, y + 22, { size: 16, align: 'left', maxW: W - 70 });
+    let note: string;
+    if (r.isFinal) note = r.config.finalPayout > 1 ? `A step harder, and it pays ×${r.config.finalPayout}.` : 'A step harder than the rest.';
+    else if (tag.id === 'plain') note = 'Each stop is a little harder than the last.';
+    else note = tag.blurb;
+    let tx = X + 56;
+    if (tag.id !== 'plain') {
+      Icons.draw(ctx, a, tag.icon, tx + 8, y + 48, 18);
+      Text.draw(ctx, tag.name, tx + 20, y + 48, { size: 12, align: 'left', color: tag.hardness > 0 ? '#b8462b' : '#3c8545' });
+      tx += 26 + Text.width(ctx, tag.name, 12);
+    }
+    Text.draw(ctx, note, tx, y + 48, { size: 12, weight: 600, align: 'left', color: '#4a3a46', maxW: X + W - 10 - tx });
+  }
+
+  /** The whole route: a column per stop, done ones green with their stars, the path so far drawn bold. */
+  private drawRoute(ctx: CanvasRenderingContext2D): void {
+    const r = this.run;
+    const s = r.state;
+    const a = this.app.assets;
+    const rows = s.route ?? s.areas.map((area) => [{ area, tag: 'plain', next: [0] }]);
+    const n = rows.length;
+    const x0 = X + 22;
+    const gap = (W - 44) / Math.max(1, n - 1);
+    const mid = ROUTE_Y + ROUTE_H / 2 - 6;
+    const at = (col: number, row: number) => ({ x: x0 + col * gap, y: mid + (across(row, rows[col]!.length) - 0.5) * Math.min(68, (rows[col]!.length - 1) * 34) });
+    const chosen = (col: number) => s.path?.[col] ?? (s.route ? -1 : 0);
+    card(ctx, X, ROUTE_Y - 4, W, ROUTE_H, '#fffaec');
+    // Paths: faint everywhere, bold along the way taken.
+    for (let c = 0; c + 1 < n; c++)
+      rows[c]!.forEach((node, j) => {
+        for (const k of node.next) {
+          const p = at(c, j);
+          const q = at(c + 1, k);
+          const taken = c < s.stop && chosen(c) === j && chosen(c + 1) === k;
+          ctx.strokeStyle = taken ? '#3c8545' : 'rgba(42, 29, 44, 0.18)';
+          ctx.lineWidth = taken ? 3 : 2;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+          ctx.stroke();
+        }
+      });
+    const reach = new Set(s.status === 'map' ? r.choicesAt() : []);
+    rows.forEach((row, c) =>
+      row.forEach((node, j) => {
+        const p = at(c, j);
+        const res = c < s.results.length && chosen(c) === j ? s.results[c] : undefined;
+        const here = c === s.stop && (chosen(c) === j || !s.route);
+        const final = c === n - 1;
+        const passed = c < s.stop && !res;
+        ctx.globalAlpha = passed || (c === s.stop && s.status === 'map' && !reach.has(j)) ? 0.35 : 1;
+        const rad = final ? 12 : here ? 11 : 9;
+        ctx.fillStyle = res ? (res.lost ? '#c9a9a0' : '#3c8545') : here ? '#f2b631' : '#fffdf7';
+        ctx.strokeStyle = '#2a1d2c';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        const tag = stopTag(node.tag);
+        if (res && !res.lost) Text.draw(ctx, String(res.stars), p.x, p.y + 1, { size: 10, color: '#fffdf7' });
+        else if (tag.id !== 'plain') Icons.draw(ctx, a, tag.icon, p.x, p.y, rad * 1.6);
+        ctx.globalAlpha = 1;
+        if (final) Text.draw(ctx, 'final', p.x, p.y + 22, { size: 10, weight: 700, color: '#76462e' });
+      }),
+    );
   }
 
   protected drawFooter(ctx: CanvasRenderingContext2D): void {

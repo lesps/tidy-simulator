@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0 (2026-12-20)
+
+- A branching route. Spencer chose to go deeper on runs, starting here. The run screen shows the whole trip: a column per stop, two or three stops to a column, paths between them, the final stop alone at the end. Before each stop you pick from the stops your path reaches, on big cards; leaving the shop brings you back to choose.
+- Some stops carry a badge: Extra messy (harder, pays ×1.5), Light tidy (easier, pays half), Yard sale (the next shop has 2 more offers, each a coin cheaper), Heirloom (3 stars earns a bonus keepsake) and Helping hand (finishing gives a spare life, up to 2). Badge art is coming from the art side; lettered stand-ins until then.
+- A first run keeps Extra messy off the route and starts with two plain stops.
+- A run saved before this version plays on in a straight line, as it was dealt.
+
 ## 0.14.2 (2026-12-20)
 
 - Covering follows what's drawn. Spencer asked for tight overlap boxes. Before, every item was a circle and something counted as covered when two circles overlapped by a fifth: a knife lying beside another knife "covered" it with nothing drawn over it, and two bungee cords whose ends visibly crossed didn't block each other. Now each item's outline comes from its art (a 16 by 16 grid per sprite, `src/data/shapes.json`, rebuilt with `npm run shapes`), turned and mirrored as drawn, and an item is covered exactly when a later item's picture lies over its picture. Shaded items are now always really under something.

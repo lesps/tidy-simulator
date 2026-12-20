@@ -305,6 +305,12 @@ export class Meta {
     this.save();
   }
 
+  /** A keepsake given outright, like an Heirloom stop's. */
+  giveKeepsake(): void {
+    this.data.bonusKeepsakes++;
+    this.save();
+  }
+
   /** A finished run: a keepsake for getting through it, and records. */
   recordRun(won: boolean, heat: number, coins: number): number {
     const r = this.data.records;

@@ -437,5 +437,33 @@ describe('screens', () => {
     expect(board.lifted).toBeNull();
     expect(board.pickerSpots()).toEqual([]);
   });
+  it('the run screen shows the stops the route reaches next; tapping one picks it, and the shop leads back to the choice', async () => {
+    const { app } = await boot();
+    app.startRun();
+    const run = app.run!;
+    app.openRun();
+    frame(app);
+    const g = screenOf(app);
+    expect(g.constructor.name).toBe('RunScreen');
+    const cards = g.rows.buttons.filter((b: { label: string; h: number }) => b.label === '' && b.h === 70);
+    expect(cards.length).toBe(run.choicesAt().length);
+    const last = cards[cards.length - 1]!;
+    const tap = { x: last.x + 20, y: last.y + 20 };
+    last.down(tap);
+    last.up(tap);
+    expect(run.area).toBe(run.state.route![0]![run.choicesAt()[run.choicesAt().length - 1]!]!.area);
+    app.playStop();
+    await settle();
+    const game = screenOf(app);
+    while (!game.level.isOver) move(game);
+    frame(app, 40);
+    if (run.state.status === 'shop') {
+      app.openRun();
+      frame(app);
+      pressLabel(screenOf(app).footer, /On to stop/);
+      if (run.choicesAt().length > 1) expect(screenOf(app).constructor.name).toBe('RunScreen');
+      expect(run.state.status).toBe('map');
+    }
+  });
 });
 

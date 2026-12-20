@@ -14,6 +14,8 @@ import { deal } from '../src/run/Deck';
 import { coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS } from '../src/run/Modifier';
 import { migrateRun, Run, RUN_VERSION } from '../src/run/Run';
 import { Scorer } from '../src/run/Scorer';
+import { makeRoute } from '../src/run/Route';
+import { MAX_LIVES } from '../src/data/route';
 import { makeOffers, rerollCost } from '../src/run/Shop';
 import { Meta } from '../src/meta/Meta';
 import { MemoryStore } from '../src/meta/Store';
@@ -135,7 +137,7 @@ describe('a run', () => {
       r.finishStop(tally({ stars: 3 }));
       if (i < 5) {
         expect(r.state.status).toBe('shop');
-        expect(r.state.offers.length).toBe(3);
+        expect(r.state.offers.length).toBe(r.tagAt().id === 'yard_sale' ? 5 : 3);
         r.leaveShop();
       }
     }
@@ -153,6 +155,7 @@ describe('a run', () => {
 
   it('ramps difficulty across stops and makes the final stop hardest', () => {
     const r = start();
+    for (const row of r.state.route!) for (const n of row) n.tag = 'plain';
     const ts = [0, 1, 2, 3, 4, 5].map((s) => r.profileFor(s).t);
     for (let i = 1; i < ts.length; i++) expect(ts[i]!).toBeGreaterThan(ts[i - 1]!);
   });
@@ -385,3 +388,110 @@ describe('furniture styles', () => {
   });
 });
 
+
+describe('the route', () => {
+  const play = (r: Run, stars = 3) => {
+    r.beginStop({ level: { trayCapacity: 4, window: 3, pile: [], parked: [], tray: [], baskets: [], overflows: 0, rescued: false }, undos: 0 });
+    return r.finishStop(tally({ stars }));
+  };
+
+  it('lays out a row of two or three stops for each stop of the run, the final one alone, every stop reachable', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 2, max: 10 }), fc.string(), fc.boolean(), (stops, seed, gentle) => {
+        const route = makeRoute(KITCHEN.areas, stops, Rng.fromString(seed), gentle);
+        expect(route.length).toBe(stops);
+        expect(route[stops - 1]!.length).toBe(1);
+        route.forEach((row, i) => {
+          if (i < stops - 1) expect(row.length === 2 || row.length === 3).toBe(true);
+          for (const n of row) expect(KITCHEN.areas.some((a) => a.id === n.area)).toBe(true);
+          for (let j = 1; j < row.length; j++) expect(row[j]!.area).not.toBe(row[j - 1]!.area);
+          if (i < stops - 1) {
+            for (const n of row) expect(n.next.length).toBeGreaterThan(0);
+            for (let k = 0; k < route[i + 1]!.length; k++) expect(row.some((n) => n.next.includes(k))).toBe(true);
+          }
+        });
+        if (gentle) expect(route.flat().some((n) => n.tag === 'messy')).toBe(false);
+        expect(makeRoute(KITCHEN.areas, stops, Rng.fromString(seed), gentle)).toEqual(route);
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  it('lets you pick the next stop only from those your path reaches, and the pick sets the room', () => {
+    const r = start();
+    const first = r.choicesAt();
+    expect(first.length).toBeGreaterThanOrEqual(2);
+    const pick = first[first.length - 1]!;
+    expect(r.choose(pick)).toBe(true);
+    expect(r.area).toBe(r.state.route![0]![pick]!.area);
+    play(r);
+    r.leaveShop();
+    expect(r.choicesAt()).toEqual(r.state.route![0]![pick]!.next);
+    const off = r.state.route![1]!.map((_, i) => i).find((i) => !r.choicesAt().includes(i));
+    if (off !== undefined) expect(r.choose(off)).toBe(false);
+    // Saved and loaded, the route and the path come back as they were.
+    const back = Run.fromState(r.toState(), AREAS)!;
+    expect(back.state.route).toEqual(r.state.route);
+    expect(back.choicesAt()).toEqual(r.choicesAt());
+  });
+
+  it('badges change the stop: Extra messy is harder and pays more, Light tidy is easier and pays half', () => {
+    const r = start();
+    const n = r.state.route![0]![r.state.path![0]!]!;
+    n.tag = 'plain';
+    const plainPay = r.coinsFor(tally({ stars: 3, combos: 2 }));
+    const plainT = r.profileFor().t;
+    n.tag = 'messy';
+    expect(r.coinsFor(tally({ stars: 3, combos: 2 }))).toBe(Math.round(plainPay * 1.5));
+    expect(r.profileFor().t).toBeGreaterThan(plainT);
+    n.tag = 'light';
+    expect(r.coinsFor(tally({ stars: 3, combos: 2 }))).toBe(Math.round(plainPay * 0.5));
+    expect(r.profileFor().t).toBeLessThan(plainT);
+  });
+
+  it('a Yard sale stop opens a bigger, cheaper shop; a Helping hand stop gives a spare life; an Heirloom pays a keepsake for 3 stars', () => {
+    const plain = start();
+    plain.state.route![0]![plain.state.path![0]!]!.tag = 'plain';
+    play(plain);
+    const sale = start();
+    sale.state.route![0]![sale.state.path![0]!]!.tag = 'yard_sale';
+    play(sale);
+    expect(sale.state.offers.length).toBe(plain.state.offers.length + 2);
+    const priceOf = (r: Run, id: string) => r.state.offers.find((o) => o.toolId === id)?.price;
+    for (const o of sale.state.offers) {
+      const p = priceOf(plain, o.toolId);
+      if (p !== undefined) expect(o.price).toBe(p - 1);
+    }
+    const help = start();
+    help.state.route![0]![help.state.path![0]!]!.tag = 'helper';
+    play(help);
+    expect(help.state.lives).toBe(1);
+    help.state.lives = MAX_LIVES;
+    help.leaveShop();
+    help.state.route![1]![help.state.path![1]!]!.tag = 'helper';
+    play(help);
+    expect(help.state.lives).toBe(MAX_LIVES);
+    const heir = start();
+    heir.state.route![0]![heir.state.path![0]!]!.tag = 'heirloom';
+    play(heir, 3);
+    expect(heir.heirloomEarned).toBe(true);
+    const near = start();
+    near.state.route![0]![near.state.path![0]!]!.tag = 'heirloom';
+    play(near, 2);
+    expect(near.heirloomEarned).toBe(false);
+  });
+
+  it('a run saved before routes plays on in a straight line, one stop at a time', () => {
+    const r = start();
+    const old = r.toState() as unknown as Record<string, unknown>;
+    delete old.route;
+    delete old.path;
+    const back = Run.fromState(old, AREAS)!;
+    expect(back.choicesAt()).toEqual([0]);
+    expect(back.tagAt().id).toBe('plain');
+    expect(back.area).toBe(r.state.areas[0]);
+    // A route that doesn't fit the run is dropped rather than trusted.
+    const bad = { ...r.toState(), route: [[{ area: 'nowhere', tag: 'plain', next: [] }]] };
+    expect(Run.fromState(bad, AREAS)!.state.route).toBeUndefined();
+  });
+});

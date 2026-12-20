@@ -143,7 +143,11 @@ export class RunMode implements PlayMode {
     const area = r.area;
     const coins = r.finishStop(t);
     const meta = this.app.meta;
-    const keepsakes = meta.awardKeepsakes(area, t.stars, r.heat);
+    let keepsakes = meta.awardKeepsakes(area, t.stars, r.heat);
+    if (r.heirloomEarned) {
+      meta.giveKeepsake();
+      keepsakes++;
+    }
     meta.noteStreak(t.bestStreak);
     this.app.saveRun();
     const lines = [`+${coins} coins`];

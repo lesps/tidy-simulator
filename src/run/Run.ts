@@ -1,4 +1,5 @@
 import { perkById } from '../data/perks';
+import { MAX_LIVES, StopTag, stopTag, YARD_SALE } from '../data/route';
 import { toolById, TOOLS } from '../data/tools';
 import { trinketById } from '../data/trinkets';
 import { DifficultyCurve, DifficultyProfile } from '../gen/DifficultyCurve';
@@ -6,7 +7,7 @@ import { LevelSpec } from '../gen/LevelGenerator';
 import { Rng } from '../gen/Rng';
 import { SessionState } from '../meta/PlaySession';
 import { Area } from '../meta/Room';
-import { deal } from './Deck';
+import { makeRoute, RouteNode } from './Route';
 import { coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS, Modifier, RunConfig } from './Modifier';
 import { StopTally } from './Scorer';
 import { makeOffers, Offer, rerollCost } from './Shop';
@@ -47,6 +48,8 @@ export type RunStatus = 'map' | 'playing' | 'shop' | 'won' | 'lost';
 
 export interface StopResult {
   area: string;
+  /** The stop's badge, when it had one. */
+  tag?: string;
   stars: number;
   coins: number;
   lost: boolean;
@@ -60,8 +63,12 @@ export interface RunState {
   perk: string | null;
   /** Tools the shop can offer, fixed when the run starts. */
   pool: string[];
-  /** Area ids, one per stop; the last is the final stop. */
+  /** Area ids, one per stop; the last is the final stop. Stops not reached yet hold their row's first choice. */
   areas: string[];
+  /** The route: a row of stops to choose from for each stop of the run. Absent in runs from before 0.15. */
+  route?: RouteNode[][];
+  /** Which stop of each row was chosen, as far as the run has got. */
+  path?: number[];
   stop: number;
   coins: number;
   tools: Record<string, number>;
@@ -102,7 +109,8 @@ export class Run {
   static start(s: RunSetup): Run {
     const mods = modsOf(s.trinkets, s.perk);
     const config = foldConfig(mods);
-    const areas = deal(s.areas, config.stops + 1, Rng.fromString(`run:${s.seed}:deck`)).map((a) => a.id);
+    const route = makeRoute(s.areas, config.stops + 1, Rng.fromString(`run:${s.seed}:deck`), s.gentle);
+    const areas = route.map((row) => row[0]!.area);
     const tools: Record<string, number> = {};
     for (const [id, n] of Object.entries(config.startTools)) {
       const t = toolById(id);
@@ -115,6 +123,8 @@ export class Run {
       perk: s.perk,
       pool: s.pool.filter((id) => toolById(id)),
       areas,
+      route,
+      path: [0],
       stop: 0,
       coins: config.startCoins,
       tools,
@@ -145,6 +155,7 @@ export class Run {
       perk: s.perk && perkById(s.perk) ? s.perk : null,
       pool: (s.pool ?? []).filter((id) => toolById(id)),
       areas: s.areas,
+      ...routeOf(s, knownAreas),
       stop: Math.max(0, Math.min(s.stop, s.areas.length - 1)),
       coins: Math.max(0, s.coins ?? 0),
       tools: Object.fromEntries(Object.entries(s.tools ?? {}).filter(([id, n]) => toolById(id) && typeof n === 'number' && n > 0)),
@@ -199,6 +210,36 @@ export class Run {
     return this.state.areas[this.state.stop]!;
   }
 
+  /** Stops in a row of the route that the path so far can reach; one, the stop itself, without a route. */
+  choicesAt(stop = this.state.stop): number[] {
+    const route = this.state.route;
+    if (!route) return [0];
+    if (stop === 0) return route[0]!.map((_, i) => i);
+    const before = route[stop - 1]![this.state.path?.[stop - 1] ?? 0];
+    return before ? before.next : [0];
+  }
+
+  /** The stop chosen in a row (or the first it can reach), if the run has a route. */
+  nodeAt(stop = this.state.stop): RouteNode | null {
+    const route = this.state.route;
+    if (!route) return null;
+    return route[stop]?.[this.state.path?.[stop] ?? this.choicesAt(stop)[0]!] ?? null;
+  }
+
+  /** The badge on a stop. */
+  tagAt(stop = this.state.stop): StopTag {
+    return stopTag(this.nodeAt(stop)?.tag);
+  }
+
+  /** Picks the next stop from those the path can reach. */
+  choose(i: number): boolean {
+    const s = this.state;
+    if (s.status !== 'map' || !s.route || !this.choicesAt().includes(i)) return false;
+    (s.path ??= [])[s.stop] = i;
+    s.areas[s.stop] = s.route[s.stop]![i]!.area;
+    return true;
+  }
+
   held(id: string): number {
     return this.state.tools[id] ?? 0;
   }
@@ -208,7 +249,7 @@ export class Run {
     const n = this.stopCount - 1;
     const ramp = n > 1 ? Math.min(stop, n - 1) / (n - 1) : 0;
     const final = stop >= n;
-    const raw = Math.min(1, 0.05 + 0.5 * ramp + this.config.hardness + (final ? 0.12 : 0));
+    const raw = Math.min(1, Math.max(0, 0.05 + 0.5 * ramp + this.config.hardness + this.tagAt(stop).hardness + (final ? 0.12 : 0)));
     // A first run stays easy all the way through: the same climb, at half the height.
     const t = this.state.gentle ? Math.max(0, raw * 0.5) : raw;
     const p = curve.profileAt(t);
@@ -260,7 +301,7 @@ export class Run {
     let raw = BASE_PAY + t.stars + t.combos;
     if (this.held('neat_freak')) raw += 2 * t.combos - t.parks;
     if (this.held('sweet_tooth')) raw += Math.floor(t.sweets / SWEETS_PER_COIN);
-    raw = Math.max(1, raw);
+    raw = Math.max(1, raw * this.tagAt().pay);
     if (this.isFinal) raw *= this.config.finalPayout;
     return Math.round(raw * this.multiplier);
   }
@@ -270,7 +311,9 @@ export class Run {
     const coins = this.coinsFor(t);
     this.state.coins += coins;
     this.state.bestStreak = Math.max(this.state.bestStreak, t.bestStreak);
-    this.state.results.push({ area: this.area, stars: t.stars, coins, lost: false });
+    const tag = this.tagAt();
+    this.state.results.push({ area: this.area, stars: t.stars, coins, lost: false, ...(tag.id !== 'plain' ? { tag: tag.id } : {}) });
+    if (tag.id === 'helper') this.state.lives = Math.min(MAX_LIVES, this.state.lives + 1);
     this.afterStop();
     return coins;
   }
@@ -286,7 +329,7 @@ export class Run {
   /** A lost level spends a life if there is one; otherwise the run ends. */
   loseStop(): void {
     if (this.state.status !== 'playing') return;
-    this.state.results.push({ area: this.area, stars: 0, coins: 0, lost: true });
+    this.state.results.push({ area: this.area, stars: 0, coins: 0, lost: true, ...(this.tagAt().id !== 'plain' ? { tag: this.tagAt().id } : {}) });
     if (this.state.lives > 0) {
       this.state.lives--;
       this.afterStop();
@@ -350,12 +393,22 @@ export class Run {
     this.state.stop++;
     this.state.offers = [];
     this.state.status = 'map';
+    // The next stop starts as the first one the path can reach; the route screen can change it.
+    if (this.state.route) this.choose(this.choicesAt()[0]!);
+  }
+
+  /** Whether the stop just finished earns its Heirloom keepsake. */
+  get heirloomEarned(): boolean {
+    const last = this.state.results[this.state.results.length - 1];
+    return !!last && !last.lost && last.tag === 'heirloom' && last.stars >= 3;
   }
 
   private rollOffers(): Offer[] {
     const pool = TOOLS.filter((t) => this.state.pool.includes(t.id));
     const rng = Rng.fromString(`run:${this.state.seed}:shop:${this.state.stop}:${this.state.rerolls}`);
-    return makeOffers(pool, this.state.tools, this.config.shopOffers, this.state.stop, this.config.priceBump, rng);
+    const sale = this.tagAt().id === 'yard_sale';
+    const offers = this.config.shopOffers + (sale ? YARD_SALE.offers : 0);
+    return makeOffers(pool, this.state.tools, offers, this.state.stop, this.config.priceBump - (sale ? YARD_SALE.discount : 0), rng);
   }
 
   /** Total stars and coins across the stops played. */
@@ -368,4 +421,20 @@ export function modsOf(trinkets: readonly string[], perk: string | null): Modifi
   const mods = trinkets.map(trinketById).filter((m): m is Modifier => !!m);
   const p = perk ? perkById(perk) : undefined;
   return p ? [...mods, p] : mods;
+}
+
+/** A saved route, kept only when every row is well formed and the path stays on it. */
+function routeOf(s: Partial<RunState>, known: ReadonlySet<string>): Pick<RunState, 'route' | 'path'> {
+  const route = s.route;
+  const areas = s.areas ?? [];
+  if (!Array.isArray(route) || route.length !== areas.length) return {};
+  const ok = route.every(
+    (row, i) =>
+      Array.isArray(row) &&
+      row.length > 0 &&
+      row.every((n) => n && known.has(n.area) && Array.isArray(n.next) && n.next.every((k) => i + 1 < route.length && Number.isInteger(k) && k >= 0 && k < route[i + 1]!.length)),
+  );
+  if (!ok) return {};
+  const path = Array.isArray(s.path) ? s.path.filter((k, i) => Number.isInteger(k) && k >= 0 && k < route[i]!.length) : [];
+  return { route, path };
 }

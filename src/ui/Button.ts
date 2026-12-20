@@ -12,7 +12,7 @@ export const QUIET: ButtonStyle = { fill: '#fffaec', text: '#2a1d2c', size: 16 }
 
 export class Button {
   enabled = true;
-  private pressed = false;
+  protected pressed = false;
 
   constructor(
     public x: number,

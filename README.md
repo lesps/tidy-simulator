@@ -21,13 +21,15 @@ Play it at https://lesps.github.io/tidy-simulator/. On a phone, use Share > Add 
 
 ## Runs
 
-A run is a trip through the house: a handful of short stops dealt from the rooms you have, each a little harder, with a shop between them and a harder final stop.
+A run is a trip through the house: a handful of stops from the rooms you have, each a little harder, with a shop between them and a harder final stop.
+
+- **The route** (`src/run/Route.ts`): the run screen shows the whole trip as columns of stops, two or three to a column, the final stop alone at the end. You pick each next stop from those your path reaches, so you can plan toward a stop you want. Some stops carry a badge (`src/data/route.ts`): **Extra messy** (harder, pays ×1.5), **Light tidy** (easier, pays half), **Yard sale** (the shop after it has 2 more offers, each a coin cheaper), **Heirloom** (3 stars earns a bonus keepsake) and **Helping hand** (finishing gives a spare life, up to 2). A first run keeps Extra messy off the route and starts with two plain stops.
 
 - **Coins** come from each stop: 3, plus a coin per star and per combo (closing 4 baskets in a row without parking anything). Workload multiplies them by 1 + 0.2 per point. Shop prices start at 3 (Undo, Magnifier) up to 11 (Wider counter) and creep up a coin every two stops, so a shop usually affords one thing, not everything.
 - **Shop:** three offers between stops, weighted by rarity. Charges (Undo, Magnifier, Peek, Second chance) are used up; passives (Bigger tray, Wider counter, Neat freak, Sweet tooth) last the run. Tools only ever add options: board changes are applied after the level is made.
 - **House rules** are tradeoffs chosen before a run, as many as the house plan allows. Each adds workload (a work glove: harder) or takes it away (a cup of tea: easier). The run's total workload sets the coin multiplier (+20% a point) and lowers the 3-star target. In the code a house rule is a trinket and workload is `heat`.
 - **Giving up:** the run screen, and Settings while a run is going, have Give up this run (a second tap confirms). The run ends as not won; finds and keepsakes stay.
-- **Losing a stop** ends the run, unless Second wind gives a spare life. Second chance (a rare tool) empties the tray back onto the pile once, for no stars.
+- **Losing a stop** ends the run, unless Second wind or a Helping hand stop gave a spare life. Second chance (a rare tool) empties the tray back onto the pile once, for no stars.
 - **Keepsakes:** 3 stars at a stop earns that area's keepsake for each workload tier up to the run's workload (0, 2, 4, 6, 8), and finishing a run earns one. They buy nodes on the **house plan**: rooms for the deck, furniture styles, house rules, room for more house rules, shop tools and perks. Nothing on the plan makes levels easier.
 - **Rooms:** the Kitchen, then the Living room, Bedroom, Study, Bathroom, Craft room, Attic and Garage, bought on the house plan (3 to 6 keepsakes, rising). Each room has three areas with their own backdrop. Each room after the Kitchen adds a twist:
   - **Living room, category baskets:** some slots take any item of a kind, such as "something to read", marked "any" and cycling through what fits.
@@ -71,7 +73,7 @@ Every push to `main` runs the tests, builds, and deploys to GitHub Pages (`.gith
 | `src/core` | The rules, with no drawing: `Item`, `ItemCatalog`, `LayeredPile`, `Basket`, `BasketQueue`, `Tray`, `Level` |
 | `src/gen` | Level generation: `Rng`, `DifficultyCurve`, `LevelGenerator`, `PlayerModel`, `Grader` |
 | `src/meta` | `Room` and its `Area`s, `Meta` (house plan, trinkets, recipe box, keepsakes, records), `PlaySession` (undo, hints, Second chance), `Resume` (where the game was left), `Backup`, `Legacy` (old Kitchen stars into keepsakes), `Store` |
-| `src/run` | `Run` (a run as plain, saved state), `Modifier` (how trinkets and perks fold into the run and the level profile), `Deck`, `Shop`, `Scorer` (combos and coin tallies) |
+| `src/run` | `Run` (a run as plain, saved state), `Modifier` (how trinkets and perks fold into the run and the level profile), `Route` (the branching route), `Deck`, `Shop`, `Scorer` (combos and coin tallies) |
 | `src/render` | `AssetLoader` (the only code that knows where art lives), `Layout`, `BoardView`, `Fx` (sparkles, floating text), `Sfx` (sounds made with Web Audio), `Icons` (UI icons, with drawn stand-ins for missing art) |
 | `src/ui` | `App` (canvas, scaling, input, screens, picking up where it was left), `GameScreen` with a `PlayMode` (a run stop, or a demo), `HomeScreen`, `RunSetupScreen`, `RunScreen`, `HousePlanScreen`, `CollectionScreen`, `SettingsScreen`, `MenuScreen` (scrolling list base) |
 | `src/data` | Item catalog, rooms, trinkets, perks, tools, and the house plan |
