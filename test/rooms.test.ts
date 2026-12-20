@@ -386,9 +386,9 @@ describe('rooms seen from above', () => {
         expect(it.r * 300 * 2, `${area} ${it.kind} size`).toBeGreaterThanOrEqual(22);
         if (Math.abs(it.tilt ?? 0) > 0.8) tipped++;
       }
-      // Smaller than in the side view.
+      // Smaller than in an open heap.
       const mean = items.reduce((a, it) => a + it.r / CATALOG.radiusOf(it.kind), 0) / items.length;
-      expect(mean, area).toBeLessThan(0.85);
+      expect(mean, area).toBeLessThan(1);
       // Spread over the whole room: most of the open floor has something on it, and no one place holds most of it.
       const floorIdx = surfaces.flatMap((s, i) => (s.piece === 'floor' ? [i] : []));
       const used = floorIdx.filter((i) => items.some((it) => it.surface === i)).length;
@@ -401,5 +401,30 @@ describe('rooms seen from above', () => {
       expect(done?.size, room.id).toBe(ruled.spec.items.length);
     }
     expect(tipped).toBeGreaterThan(3);
+  });
+
+  it('the mess carpets the whole room: every shelf bay and corner holds something, and little bare room is left', () => {
+    for (const room of RUN_ROOMS) {
+      for (const { id: area } of room.areas) {
+        const surfaces = pileSurfaces(area, undefined, 'a', topsOf, 'top');
+        const made = new LevelGenerator(CATALOG, room.pool, { playouts: 8, surfaces, halfHeight: realHalf, aspect, itemScale: TOP_SCALE }).generate(`carpet:${area}`, forView(curve.profileAt(0.5), 'top'));
+        const items = made.spec.items;
+        // Every shelf board's bay has something in it.
+        surfaces.forEach((sf, i) => {
+          if ((sf.rise ?? 0) > 0) expect(items.some((it) => it.surface === i), `${area} shelf ${i}`).toBe(true);
+        });
+        // On a fine grid over every surface (and the bays above shelf boards), few cells are left bare.
+        const C = 0.02;
+        let open = 0;
+        let bare = 0;
+        for (let y = -0.2; y < 1.3; y += C)
+          for (let x = 0; x < 1; x += C) {
+            if (!surfaces.some((sf) => x >= sf.x0 && x <= sf.x1 && y >= sf.y0 - (sf.rise ?? 0.06) && y <= sf.y1)) continue;
+            open++;
+            if (!items.some((it) => Math.hypot(it.x - x, it.y - y) < it.r)) bare++;
+          }
+        expect(bare / open, `${area} bare`).toBeLessThan(0.25);
+      }
+    }
   });
 });

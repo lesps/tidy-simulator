@@ -11,11 +11,11 @@ import { Rng } from './Rng';
 import { Settler, Surface } from './Settle';
 
 /** Bump whenever generator output changes for the same seed. */
-export const GENERATOR_VERSION = 6;
+export const GENERATOR_VERSION = 7;
 /** Items in a furnished room are drawn this much smaller than in an open heap, so the furniture reads. */
 const ROOM_SCALE = 0.85;
 /** Seen from above, items are drawn smaller still, so a low carpet of them covers the room. */
-export const TOP_SCALE = 0.76;
+export const TOP_SCALE = 0.84;
 
 /** The pile area is 1 wide and this tall, in item-radius units. */
 export const PILE_HEIGHT = 1.2;

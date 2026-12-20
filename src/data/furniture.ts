@@ -354,19 +354,27 @@ function topSurfaces(areaId: string, style: StyleId, topsOf: (sprite: string) =>
     return TOP_BACK_SCALE + (1 - TOP_BACK_SCALE) * t;
   };
   const out: Surface[] = [];
-  const face = (piece: string, share: number, x0v: number, backV: number, x1v: number, frontV: number) => {
+  // `riseV` is how much of the picture above the back edge belongs to this face: a shelf's bay.
+  const face = (piece: string, share: number, x0v: number, backV: number, x1v: number, frontV: number, riseV = 0) => {
     const x0 = px(x0v);
     const x1 = px(x1v);
     const y0 = py(backV);
     const y1 = py(frontV);
     if (x1 <= x0 || y1 <= y0) return;
-    out.push({ x0, x1, y0, y1, piece, scale: scaleAt(frontV), scaleBack: scaleAt(backV), weight: (x1 - x0) * (y1 - y0) * share, scatter: TOP_SCATTER });
+    const rise = riseV / L.pileW;
+    out.push({ x0, x1, y0, y1, piece, scale: scaleAt(frontV), scaleBack: scaleAt(backV), weight: (x1 - x0) * (y1 - y0 + rise) * share, scatter: TOP_SCATTER, ...(rise > 0 ? { rise } : {}) });
   };
   const placed = topScene(areaId);
   for (const f of placed) {
     const shape = PIECES[f.piece]!.shape;
-    for (const [a, back, c, front] of topsOf(spriteId(f.piece, style)) ?? TOP_TOPS[shape])
-      face(f.piece, TOP_SHARE[shape], f.x + a * f.w, f.y + back * f.h, f.x + c * f.w, f.y + front * f.h);
+    // A shelf's boards are thin, but the bay above each one is what fills up with clutter.
+    let above = f.y;
+    for (const [a, back, c, front] of topsOf(spriteId(f.piece, style)) ?? TOP_TOPS[shape]) {
+      const backV = f.y + back * f.h;
+      const bay = backV - above;
+      face(f.piece, TOP_SHARE[shape], f.x + a * f.w, backV, f.x + c * f.w, f.y + front * f.h, shape === 'shelf' && bay >= 8 ? bay : 0);
+      above = f.y + front * f.h;
+    }
   }
   // The open floor: the play area cut into strips at each piece's top and bottom edge, each strip's
   // stretches clear of furniture, cut again into pieces no wider than a hand so it's spread evenly.
@@ -398,8 +406,8 @@ function topSurfaces(areaId: string, style: StyleId, topsOf: (sprite: string) =>
   return out;
 }
 
-/** Seen from above, a stop keeps the same number of baskets as before, so stops stay as short. Raise this for a denser carpet. */
-export const TOP_BASKETS = 1.35;
+/** Seen from above, a stop has this many times the baskets, so the clutter carpets the whole room. */
+export const TOP_BASKETS = 1.8;
 
 export function forView<P extends { baskets: number }>(profile: P, view: View): P {
   return view === 'top' ? { ...profile, baskets: Math.round(profile.baskets * TOP_BASKETS) } : profile;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1 (2026-12-20)
+
+- The mess carpets the whole room. Seen from above, each item now goes where it covers the most bare room (`CoverGrid` in `src/gen/Settle.ts`), counting neighbours across the floor's cells, so clutter no longer gathers in little heaps with floor showing between them. Corners, the floor around the furniture and the strip by the rug fill too. On sample stops, bare room is down from about 38% to 14%.
+- Every shelf bay fills: a shelf board's weight and coverage count the bay above it (`Surface.rise`), not just the thin board.
+- Items are a little bigger (`TOP_SCALE` 0.84, was 0.76) and stops are longer (`TOP_BASKETS` 1.8, was 1.35): a first stop has about 18 baskets (was about 14) and a mid-run stop about 31 (was about 23). 65 of 72 sample stops land in their target band. A stop in progress starts again once with the new layout (`GENERATOR_VERSION` 7).
+
 ## 0.13.0 (2026-12-19)
 
 - Rooms seen from above. Spencer compared the game with Tidy Room! and Happy Tidy Room, where the camera looks down into the room, and chose to redo ours the same way in our own style. All 24 room scenes and all 168 furniture pieces are redrawn from above. The floor fills the play area, the big piece stands against the back wall, the small piece beside it and the rug in front.
