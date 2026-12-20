@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0 (2026-12-20)
+
+- Balance pass: the shop was too generous once stops got longer (more baskets meant more combos). Measured with the casual-player model over whole runs: before, a stop paid about 7 coins and 88% of shop offers were affordable on arrival, about 7 buys a run; now about 5 coins a stop, 68% affordable, about 4 buys a run (roughly one a shop).
+  - A combo now takes 4 baskets in a row without parking (was 3).
+  - Prices: Undo and Magnifier 3 (were 2), Peek 4 (3), Neat freak and Sweet tooth 6 (4), Second chance 8 (6), Bigger tray 9 (6), Wider counter 11 (7). They still creep up a coin every two stops.
+  - Sweet tooth pays a coin for every 3 sweets (was every sweet; a kitchen stop has dozens now).
+  - Heat multiplies coins by 1 + 0.2 per point (was 0.25), so high heat pays well without flooding the shop.
+- Narrow counter is +3 heat (was +2): with two baskets on screen the model lost about twice as many stops as with Small tray, the other +2 trinket. The other trinkets' tradeoffs still match their heat.
+
 ## 0.13.2 (2026-12-20)
 
 - Picking a basket is a short tap. When two or more baskets want an item, a small card for each pops up right beside it, showing that basket's three slots with the one this item would fill ringed, in the same order as the baskets up top. Tap a card to put the item there; tap anywhere else to put it down. The baskets up top light up as before and still take a tap or a drag. Spencer found the reach from the room up to the baskets too far.

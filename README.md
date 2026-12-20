@@ -23,7 +23,7 @@ Play it at https://lesps.github.io/tidy-simulator/. On a phone, use Share > Add 
 
 A run is a trip through the house: a handful of short stops dealt from the rooms you have, each a little harder, with a shop between them and a harder final stop.
 
-- **Coins** come from each stop: 3, plus a coin per star and per combo (closing 3 baskets in a row without parking anything). Heat multiplies them.
+- **Coins** come from each stop: 3, plus a coin per star and per combo (closing 4 baskets in a row without parking anything). Heat multiplies them by 1 + 0.2 per point. Shop prices start at 3 (Undo, Magnifier) up to 11 (Wider counter) and creep up a coin every two stops, so a shop usually affords one thing, not everything.
 - **Shop:** three offers between stops, weighted by rarity. Charges (Undo, Magnifier, Peek, Second chance) are used up; passives (Bigger tray, Wider counter, Neat freak, Sweet tooth) last the run. Tools only ever add options: board changes are applied after the level is made.
 - **Trinkets** are tradeoffs worn before a run, as many as you have slots. Each has heat (+ harder, - easier). Total heat sets the coin multiplier (+25% per heat) and lowers the 3-star target.
 - **Giving up:** the run screen, and Settings while a run is going, have Give up this run (a second tap confirms). The run ends as not won; finds and keepsakes stay.

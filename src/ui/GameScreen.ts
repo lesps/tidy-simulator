@@ -4,7 +4,7 @@ import { BoardTarget, BoardView } from '../render/BoardView';
 import { Fx } from '../render/Fx';
 import { Icons } from '../render/Icons';
 import { Point, VIEW_H, VIEW_W } from '../render/Layout';
-import { Scorer } from '../run/Scorer';
+import { COMBO, Scorer } from '../run/Scorer';
 import type { App } from './App';
 import { CATEGORY } from '../core/Basket';
 import { easeBack, Motion } from '../render/Motion';
@@ -405,7 +405,7 @@ export class GameScreen implements Screen {
           });
           if (combo !== null && ev === events.filter((e) => e.type === 'basketClosed').at(-1)) {
             this.later(d + 0.1, () => {
-              fx.say(combo === 3 ? 'Combo!' : `Combo ×${combo}!`, { x: at.x, y: L.basketBaseY - 70 }, '#ffe08a', 20);
+              fx.say(combo === COMBO ? 'Combo!' : `Combo ×${combo}!`, { x: at.x, y: L.basketBaseY - 70 }, '#ffe08a', 20);
               sfx.combo(combo - 3);
             });
           }

@@ -30,7 +30,7 @@ export const TRINKETS: readonly Modifier[] = [
     id: 'narrow_counter',
     name: 'Narrow counter',
     blurb: 'One less basket on screen.',
-    heat: 2,
+    heat: 3,
     profile: (p) => ({ ...p, window: p.window - 1 }),
   },
   {

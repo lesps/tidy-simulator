@@ -90,6 +90,10 @@ export interface RunSetup {
 }
 
 const curve = new DifficultyCurve();
+/** Coins every finished stop pays before stars and combos. */
+export const BASE_PAY = 3;
+/** Sweet tooth pays a coin for this many sweets put away. */
+export const SWEETS_PER_COIN = 3;
 
 /** One trip through the house: a handful of stops that ramp up, a shop between each, then the final stop. */
 export class Run {
@@ -253,9 +257,9 @@ export class Run {
 
   /** Coins a finished stop pays. */
   coinsFor(t: StopTally): number {
-    let raw = 3 + t.stars + t.combos;
+    let raw = BASE_PAY + t.stars + t.combos;
     if (this.held('neat_freak')) raw += 2 * t.combos - t.parks;
-    if (this.held('sweet_tooth')) raw += t.sweets;
+    if (this.held('sweet_tooth')) raw += Math.floor(t.sweets / SWEETS_PER_COIN);
     raw = Math.max(1, raw);
     if (this.isFinal) raw *= this.config.finalPayout;
     return Math.round(raw * this.multiplier);

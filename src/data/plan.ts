@@ -52,7 +52,7 @@ export const PLAN: readonly PlanNode[] = [
   { id: 'slot_4', name: 'Fourth trinket slot', blurb: 'Wear four trinkets at once.', branch: 'Trinkets', cost: 6, requires: ['slot_3'], unlock: { type: 'slot' } },
   { id: 'trinket_deep_clean', name: 'Deep clean', blurb: 'Trinket: deeper piles, +1 heat.', branch: 'Trinkets', cost: 1, requires: [], unlock: { type: 'trinket', id: 'deep_clean' } },
   { id: 'trinket_look_alikes', name: 'Look-alikes', blurb: 'Trinket: more varieties, +1 heat.', branch: 'Trinkets', cost: 1, requires: [], unlock: { type: 'trinket', id: 'look_alikes' } },
-  { id: 'trinket_narrow_counter', name: 'Narrow counter', blurb: 'Trinket: one less basket, +2 heat.', branch: 'Trinkets', cost: 2, requires: ['trinket_deep_clean'], unlock: { type: 'trinket', id: 'narrow_counter' } },
+  { id: 'trinket_narrow_counter', name: 'Narrow counter', blurb: 'Trinket: one less basket, +3 heat.', branch: 'Trinkets', cost: 2, requires: ['trinket_deep_clean'], unlock: { type: 'trinket', id: 'narrow_counter' } },
   { id: 'trinket_bargain_hunter', name: 'Bargain hunter', blurb: 'Trinket: a 4th shop offer at higher prices.', branch: 'Trinkets', cost: 2, requires: [], unlock: { type: 'trinket', id: 'bargain_hunter' } },
   { id: 'trinket_second_wind', name: 'Second wind', blurb: 'Trinket: survive one lost level, -2 heat.', branch: 'Trinkets', cost: 2, requires: [], unlock: { type: 'trinket', id: 'second_wind' } },
   { id: 'tool_sweet_tooth', name: 'Sweet tooth', blurb: 'Shop tool: coins for sweets.', branch: 'Tools', cost: 1, requires: [], unlock: { type: 'tool', id: 'sweet_tooth' } },

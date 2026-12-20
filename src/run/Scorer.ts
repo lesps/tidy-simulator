@@ -2,7 +2,7 @@ import { TapEvent } from '../core/Level';
 import { isSweet } from '../data/tools';
 
 /** Baskets closed in a row, without parking anything, that make a combo. */
-export const COMBO = 3;
+export const COMBO = 4;
 
 /** What happened in one level, for coins, records and the recipe box. */
 export interface StopTally {

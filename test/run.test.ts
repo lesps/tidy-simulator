@@ -28,8 +28,8 @@ const AREAS = new Set([...KITCHEN.areas, ...LIVING_ROOM.areas].map((a) => a.id))
 
 describe('trinkets and heat', () => {
   it('sums heat, caps it at 8, and sets the coin multiplier from it', () => {
-    expect(heatOf([T('small_tray'), T('narrow_counter')])).toBe(4);
-    expect(coinMultiplier(4)).toBe(2);
+    expect(heatOf([T('small_tray'), T('narrow_counter')])).toBe(5);
+    expect(coinMultiplier(5)).toBe(2);
     expect(coinMultiplier(-3)).toBe(0.5);
     expect(heatOf([...TRINKETS, ...TRINKETS])).toBeLessThanOrEqual(8);
   });
@@ -105,21 +105,22 @@ describe('the shop', () => {
 });
 
 describe('scoring', () => {
-  it('pays a combo for 3 baskets closed in a row without parking', () => {
+  it('pays a combo for 4 baskets closed in a row without parking', () => {
     const s = new Scorer(() => 'blueberry_muffin');
     s.record([{ type: 'toBasket', itemId: 1, basketId: 0, slot: 0 }, { type: 'basketClosed', basketId: 0 }]);
     s.record([{ type: 'basketClosed', basketId: 1 }]);
-    expect(s.record([{ type: 'basketClosed', basketId: 2 }])).toBe(3);
+    expect(s.record([{ type: 'basketClosed', basketId: 2 }])).toBeNull();
+    expect(s.record([{ type: 'basketClosed', basketId: 4 }])).toBe(4);
     s.record([{ type: 'toTray', itemId: 9 }]);
     s.record([{ type: 'basketClosed', basketId: 3 }, { type: 'complete', stars: 2 }]);
-    expect(s.result()).toMatchObject({ combos: 1, bestStreak: 3, parks: 1, sweets: 1, stars: 2, kinds: ['blueberry_muffin'] });
+    expect(s.result()).toMatchObject({ combos: 1, bestStreak: 4, parks: 1, sweets: 1, stars: 2, kinds: ['blueberry_muffin'] });
   });
 
   it('picks up mid-level from a saved tally', () => {
     const s = new Scorer(() => 'x');
-    s.record([{ type: 'basketClosed', basketId: 0 }, { type: 'basketClosed', basketId: 1 }]);
+    s.record([{ type: 'basketClosed', basketId: 0 }, { type: 'basketClosed', basketId: 1 }, { type: 'basketClosed', basketId: 2 }]);
     const back = new Scorer(() => 'x', JSON.parse(JSON.stringify(s.toState())));
-    expect(back.record([{ type: 'basketClosed', basketId: 2 }])).toBe(3);
+    expect(back.record([{ type: 'basketClosed', basketId: 3 }])).toBe(4);
   });
 });
 
@@ -159,9 +160,10 @@ describe('a run', () => {
   it('pays 3 + stars + combos, times the heat multiplier, and passives add their bonus', () => {
     const r = start(['small_tray']);
     r.beginStop({ level: { trayCapacity: 4, window: 3, pile: [], parked: [], tray: [], baskets: [], overflows: 0, rescued: false }, undos: 0 });
-    expect(r.coinsFor(tally({ stars: 3, combos: 2 }))).toBe(Math.round(8 * 1.5));
+    expect(r.coinsFor(tally({ stars: 3, combos: 2 }))).toBe(Math.round(8 * 1.4));
     r.state.tools.sweet_tooth = 1;
-    expect(r.coinsFor(tally({ stars: 0, sweets: 4 }))).toBe(Math.round(7 * 1.5));
+    // Sweet tooth: a coin for every 3 sweets.
+    expect(r.coinsFor(tally({ stars: 0, sweets: 7 }))).toBe(Math.round(5 * 1.4));
   });
 
   it('buys, refuses what it can not afford or is maxed, and rerolls for coins', () => {

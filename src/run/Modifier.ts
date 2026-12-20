@@ -56,9 +56,9 @@ export function heatOf(mods: readonly Modifier[]): number {
   return Math.min(HEAT_CAP, h);
 }
 
-/** Coins earned are multiplied by this: 1 + a quarter per point of heat, never below a half. */
+/** Coins earned are multiplied by this: 1 + a fifth per point of heat, never below a half. */
 export function coinMultiplier(heat: number): number {
-  return Math.max(0.5, 1 + 0.25 * heat);
+  return Math.max(0.5, 1 + 0.2 * heat);
 }
 
 export function foldConfig(mods: readonly Modifier[], base: RunConfig = BASE_CONFIG): RunConfig {
