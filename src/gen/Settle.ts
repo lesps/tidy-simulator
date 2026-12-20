@@ -82,6 +82,12 @@ export class Settler {
   private bodies: Body[] = [];
   private counts: number[] = [];
   private density = 1;
+  /** For each placed body, the bodies it lies over, worked out once when it's placed. */
+  private underOf = new Map<number, Body[]>();
+  /** Bodies something lies over. */
+  private covered = new Set<number>();
+  /** The deepest anything is buried so far. */
+  private worst = 0;
   /** Seen from above: which cells of the room some picture already covers, to fill the room evenly. */
   private cover: CoverGrid | null = null;
 
@@ -110,6 +116,9 @@ export class Settler {
 
   place(kinds: string[], order: number[], radius: (kind: string) => number, k: SettleKnobs, rng: Rng): { items: ItemData[]; stacks: number[][] } | null {
     this.bodies = [];
+    this.underOf = new Map();
+    this.covered = new Set();
+    this.worst = 0;
     this.counts = this.surfaces.map(() => 0);
     this.density = k.density;
     this.cover = this.surfaces.some((s) => (s.scatter ?? 0) > 0) ? new CoverGrid(this.surfaces) : null;
@@ -126,13 +135,14 @@ export class Settler {
       const placed = z + 1;
       const due = this.surfaces.map((_, i) => (placed * weights[i]!) / total - this.counts[i]!);
       const bury = rng.chance(Math.min(0.95, 0.18 + k.coverage * 1.4));
-      let best: { b: Body; depth: number; score: number; stack?: number[] } | null = null;
+      let best: { b: Body; depth: number; score: number; stack?: number[]; lies: Body[] } | null = null;
       for (const c of this.candidates(base, due, open, bury, rng)) {
         const r = base * this.scaleAt(c.surface, c.ground);
         const b = this.settle(id, kind, z, r, c.x, c.ground, c.surface, rng, c.stack ? Math.min(k.stackMax, STACK_CAP) : 0);
         if (!b) continue;
-        const depth = this.depthWith(b);
-        const under = this.bodies.filter((o) => b.item.overlaps(o.item)).length;
+        const lies = this.bodies.filter((o) => b.item.overlaps(o.item));
+        const depth = this.depthWith(lies);
+        const under = lies.length;
         // Low, open and where it's due beats high, crowded and where there's plenty already. Burying
         // partly covers one or two things at a time, so the mess hides things all over rather than
         // gathering in a heap.
@@ -148,10 +158,13 @@ export class Settler {
             : c.due * 1.4 + room * 0.8 - rise * 4 + hides + rng.next() * 0.05;
         const fits = depth <= k.depthCap;
         const bestFits = best !== null && best.depth <= k.depthCap;
-        if (!best || (fits && !bestFits) || (fits === bestFits && (fits ? score > best.score : depth < best.depth))) best = { b, depth, score, stack: c.stack };
+        if (!best || (fits && !bestFits) || (fits === bestFits && (fits ? score > best.score : depth < best.depth))) best = { b, depth, score, stack: c.stack, lies };
       }
       if (!best) return null;
       this.bodies.push(best.b);
+      this.underOf.set(best.b.item.id, best.lies);
+      for (const o of best.lies) this.covered.add(o.item.id);
+      this.worst = best.depth;
       this.cover?.mark(best.b.item.x, best.b.item.y, best.b.item.r);
       this.counts[best.b.surface]!++;
       if (best.stack) {
@@ -164,7 +177,7 @@ export class Settler {
       }
     }
     // A crowded room may bury one item a layer deeper than asked; the grader still judges the result.
-    if (this.depthWith() > k.depthCap + 1) return null;
+    if (this.worst > k.depthCap + 1) return null;
     return {
       items: this.bodies.map((b) => b.item.toData()).sort((a, b) => a.id - b.id),
       stacks: stacks.filter((s) => s.length >= 2),
@@ -207,7 +220,7 @@ export class Settler {
     }
     if (bury && this.bodies.length > 0) {
       // Partly over something on its own: beside it, overlapping its edge, or just in front of it.
-      const loose = this.bodies.filter((o) => o.level === 0 && !this.bodies.some((p) => p.item.z > o.item.z && p.item.overlaps(o.item)));
+      const loose = this.bodies.filter((o) => o.level === 0 && !this.covered.has(o.item.id));
       const pool = loose.length ? loose : this.bodies;
       // Hide things where the room is still short of its share, so burying doesn't pull everything into one heap.
       const weights = pool.map((o) => Math.max(0.05, due[o.surface]!));
@@ -310,21 +323,23 @@ export class Settler {
     return body;
   }
 
-  /** The deepest any item would be buried with `extra` added: the longest chain of items lying over it. */
-  private depthWith(extra?: Body): number {
-    const all = extra ? [...this.bodies, extra] : [...this.bodies];
-    all.sort((a, b) => b.item.z - a.item.z);
-    const depth = new Map<number, number>();
-    let worst = 0;
-    for (let i = 0; i < all.length; i++) {
-      const x = all[i]!;
-      let d = 0;
-      for (let j = 0; j < i; j++) {
-        const o = all[j]!;
-        if (o.item.overlaps(x.item)) d = Math.max(d, depth.get(o.item.id)! + 1);
-      }
-      depth.set(x.item.id, d);
+  /**
+   * The deepest any item would be buried with one more body on top, lying over `lies`: the longest
+   * chain of items over anything. Only chains through the new body are new, and they run down
+   * through what each placed body was found to lie over when it was placed.
+   */
+  private depthWith(lies: Body[]): number {
+    if (lies.length === 0) return this.worst;
+    const dist = new Map<number, number>();
+    for (const o of lies) dist.set(o.item.id, 1);
+    let worst = this.worst;
+    // Bodies were placed bottom first, so walking them top first meets every chain in order.
+    for (let i = this.bodies.length - 1; i >= 0; i--) {
+      const b = this.bodies[i]!;
+      const d = dist.get(b.item.id);
+      if (d === undefined) continue;
       worst = Math.max(worst, d);
+      for (const u of this.underOf.get(b.item.id) ?? []) dist.set(u.item.id, Math.max(dist.get(u.item.id) ?? 0, d + 1));
     }
     return worst;
   }

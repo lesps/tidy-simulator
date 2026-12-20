@@ -1,6 +1,6 @@
 # Tidy Simulator
 
-A calm, ad-free tidying game. A room is covered in a pile of odds and ends; baskets at the top each ask for three things. Drag an item that nothing is resting on into the basket you choose, or onto the tray to set it aside. When the tray is full, the oldest item in it goes back on the pile and you lose a star. The third spill ends the level.
+A calm, ad-free tidying game. A room is covered in a pile of odds and ends; baskets at the top each ask for three things. Drag an item that nothing is drawn over (covered items are shaded, and covering follows each item's drawn outline) into the basket you choose, or onto the tray to set it aside. When the tray is full, the oldest item in it goes back on the pile and you lose a star. The third spill ends the level.
 
 The whole game is runs: short trips through the house, a few minutes a stop, that pick up exactly where they were left.
 

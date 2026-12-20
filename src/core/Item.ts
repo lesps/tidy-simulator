@@ -1,4 +1,6 @@
-/** Fraction of the summed radii two footprints must overlap before one blocks the other. */
+import { picturesOverlap } from './Shapes';
+
+/** For art that isn't in yet: the fraction of the summed radii two footprints must overlap before one blocks the other. */
 export const OVERLAP = 0.8;
 
 export interface ItemData {
@@ -58,7 +60,10 @@ export class Item implements ItemData {
     return it;
   }
 
+  /** Whether the two pictures overlap as drawn; a circle stands in for art that isn't in yet. */
   overlaps(other: Item): boolean {
+    const drawn = picturesOverlap(this, other);
+    if (drawn !== null) return drawn;
     const reach = (this.r + other.r) * OVERLAP;
     return (this.x - other.x) ** 2 + (this.y - other.y) ** 2 < reach * reach;
   }

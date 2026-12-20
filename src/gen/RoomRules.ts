@@ -1,6 +1,6 @@
 import { CATEGORY } from '../core/Basket';
 import { ContainerData, Level, Step } from '../core/Level';
-import { ItemData } from '../core/Item';
+import { Item, ItemData } from '../core/Item';
 import { ItemCatalog } from '../core/ItemCatalog';
 import { LevelSpec } from './LevelGenerator';
 import { Rng } from './Rng';
@@ -180,10 +180,7 @@ function centre(group: ItemData[]): { x: number; y: number } {
  * on nothing (so hiding them uncovers nothing), grouped with their nearest such neighbours.
  */
 function pickHidden(items: ItemData[], groups: number, size: number, rng: Rng, ok: (it: ItemData) => boolean): ItemData[][] {
-  const overlaps = (a: ItemData, b: ItemData) => {
-    const reach = (a.r + b.r) * 0.8;
-    return (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < reach * reach;
-  };
+  const overlaps = (a: ItemData, b: ItemData) => Item.from(a).overlaps(Item.from(b));
   const free = items.filter((it) => ok(it) && !it.hidden && !items.some((o) => o !== it && o.z < it.z && overlaps(it, o)));
   const out: ItemData[][] = [];
   const used = new Set<number>();

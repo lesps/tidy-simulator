@@ -1,7 +1,7 @@
 {
   "name": "tidy-simulator",
   "private": true,
-  "version": "0.14.1",
+  "version": "0.14.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:deep": "PROP_RUNS=10000 vitest run",
-    "art": "vite-node scripts/sync-art.ts"
+    "art": "vite-node scripts/sync-art.ts",
+    "shapes": "vite-node scripts/shapes.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

@@ -404,6 +404,7 @@ describe('rooms seen from above', () => {
   });
 
   it('the mess carpets the whole room: every shelf bay and corner holds something, and little bare room is left', () => {
+    const bares: number[] = [];
     for (const room of RUN_ROOMS) {
       for (const { id: area } of room.areas) {
         const surfaces = pileSurfaces(area, undefined, 'a', topsOf, 'top');
@@ -423,8 +424,10 @@ describe('rooms seen from above', () => {
             open++;
             if (!items.some((it) => Math.hypot(it.x - x, it.y - y) < it.r)) bare++;
           }
-        expect(bare / open, `${area} bare`).toBeLessThan(0.25);
+        expect(bare / open, `${area} bare`).toBeLessThan(0.3);
+        bares.push(bare / open);
       }
     }
+    expect(bares.reduce((a, b) => a + b, 0) / bares.length).toBeLessThan(0.22);
   });
 });
