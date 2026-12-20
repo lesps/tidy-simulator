@@ -147,7 +147,8 @@ export class GameScreen implements Screen {
       return;
     }
     if (this.hud.down(p)) return;
-    const target = this.board.targetAt(p);
+    // A press on a choice card beside a lifted item is only that choice, never a drag of what's under it.
+    const target = this.board.pickerAt(p) !== null ? null : this.board.targetAt(p);
     this.press = { at: p, t: this.now, target, shown: false, dragging: false };
     this.board.pressedId = target?.type === 'item' && this.level.pile.isFree(target.id) ? target.id : null;
   }
@@ -242,15 +243,17 @@ export class GameScreen implements Screen {
     else this.lift(id, dests);
   }
 
+  /** Picks an item up and shows, right beside it, a card for each basket that wants it. */
   private lift(id: number, baskets: number[]): void {
     this.board.lifted = id;
+    this.board.liftedAt = this.now;
     this.board.choices = new Set(baskets);
-    this.say(`${baskets.length} baskets want this. Tap the one to fill.`);
+    this.toast = null;
   }
 
   /** The tap after a lift. Returns true when it was used up choosing. */
   private chooseFor(id: number, t: BoardTarget | null, p: Point): boolean {
-    const basket = this.board.basketAt(p);
+    const basket = this.board.pickerAt(p) ?? this.board.basketAt(p);
     const fromPile = this.level.pile.get(id) !== undefined;
     const sameItem = t !== null && (t.type === 'item' || t.type === 'tray') && t.id === id;
     this.board.clearChoice();

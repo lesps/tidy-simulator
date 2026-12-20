@@ -388,5 +388,49 @@ describe('screens', () => {
       expect(got && pile.isFree(got.id), `tap between ${it.id} and ${under.id}`).toBe(true);
     }
   });
+  it('when two baskets want an item, the choice pops up right beside it, within a short thumb reach', async () => {
+    (globalThis as Record<string, unknown>).window ??= {};
+    const { app } = await boot();
+    app.startRun();
+    app.playStop();
+    await settle();
+    const g = screenOf(app);
+    frame(app, 30);
+    const board = g.board;
+    const twoWay = () => g.level.pile.freeItems().find((it: { id: number }) => g.level.destinations(it.id).length >= 2);
+    for (let i = 0; i < 60 && !twoWay() && !g.level.isComplete; i++) {
+      move(g);
+      frame(app, 12);
+    }
+    const it = twoWay();
+    expect(it, 'a stop with an item two baskets want').toBeDefined();
+    const dests: number[] = g.level.destinations(it.id);
+    const c = board.itemPoint(it);
+    const tap = (p: { x: number; y: number }) => {
+      g.pointerDown(p);
+      g.pointerUp(p);
+    };
+    tap(c);
+    expect(board.lifted).toBe(it.id);
+    const spots: { basket: number; x: number; y: number; w: number; h: number }[] = board.pickerSpots();
+    expect(spots.map((s) => s.basket).sort()).toEqual([...dests].sort());
+    for (const s of spots) {
+      // Close to the finger, well below the basket row, on screen, and big enough for a thumb.
+      expect(Math.hypot(s.x - c.x, s.y - c.y), `basket ${s.basket}`).toBeLessThan(140);
+      expect(s.y).toBeGreaterThan(board.layout.basketBaseY + 40);
+      expect(s.x - s.w / 2).toBeGreaterThanOrEqual(0);
+      expect(s.x + s.w / 2).toBeLessThanOrEqual(360);
+      expect(Math.min(s.w, s.h)).toBeGreaterThanOrEqual(40);
+    }
+    const pick = spots.find((s) => s.basket === dests[1])!;
+    const before = g.level.queue.visible().find((b: { id: number }) => b.id === dests[1]).filled.filter(Boolean).length;
+    tap({ x: pick.x, y: pick.y });
+    frame(app, 10);
+    expect(g.level.pile.get(it.id)).toBeUndefined();
+    const basket = g.level.queue.all?.().find?.((b: { id: number }) => b.id === dests[1]) ?? g.level.queue.visible().find((b: { id: number }) => b.id === dests[1]);
+    if (basket) expect(basket.filled.filter(Boolean).length).toBe(before + 1);
+    expect(board.lifted).toBeNull();
+    expect(board.pickerSpots()).toEqual([]);
+  });
 });
 

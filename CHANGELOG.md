@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.2 (2026-12-20)
+
+- Picking a basket is a short tap. When two or more baskets want an item, a small card for each pops up right beside it, showing that basket's three slots with the one this item would fill ringed, in the same order as the baskets up top. Tap a card to put the item there; tap anywhere else to put it down. The baskets up top light up as before and still take a tap or a drag. Spencer found the reach from the room up to the baskets too far.
+
 ## 0.13.1 (2026-12-20)
 
 - The mess carpets the whole room. Seen from above, each item now goes where it covers the most bare room (`CoverGrid` in `src/gen/Settle.ts`), counting neighbours across the floor's cells, so clutter no longer gathers in little heaps with floor showing between them. Corners, the floor around the furniture and the strip by the rug fill too. On sample stops, bare room is down from about 38% to 14%.

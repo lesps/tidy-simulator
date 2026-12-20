@@ -7,7 +7,7 @@ import { TIPPED_HALF } from '../gen/Settle';
 import { Basket, CATEGORY } from '../core/Basket';
 import { AssetLoader } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
-import { BoardLayout, Point } from './Layout';
+import { BoardLayout, Point, VIEW_W } from './Layout';
 import { easeBack, Motion } from './Motion';
 import { drawFurniture } from './Furniture';
 
@@ -19,6 +19,10 @@ const CONTAINER_SCALE = 1.15;
 const INTRO_DROP = 0.32;
 const INTRO_SPREAD = 0.55;
 const PUFF_LIFE = 0.35;
+/** A choice card beside a lifted item: wide enough for a basket's three slots, tall enough for a thumb. */
+const PICKER_W = 96;
+const PICKER_H = 48;
+const PICKER_GAP = 8;
 
 /** How high above its resting place an item is while it drops in: a fall, then one small bounce. */
 function dropOffset(t: number): number {
@@ -40,6 +44,15 @@ export type BoardTarget =
   | { type: 'container'; id: string; at: Point };
 
 /** An item following the player's finger. */
+/** One basket's choice card beside a lifted item, centred at x, y, in view pixels. */
+export interface PickerSpot {
+  basket: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface Drag {
   kind: string;
   at: Point;
@@ -61,6 +74,8 @@ export class BoardView {
   hintId: number | null = null;
   /** Item picked up by a tap, waiting for the player to choose a basket. */
   lifted: number | null = null;
+  /** When the item was lifted, for the choice cards' pop. */
+  liftedAt = 0;
   /** Baskets that would take the lifted or dragged item. */
   choices = new Set<number>();
   drag: Drag | null = null;
@@ -319,6 +334,31 @@ export class BoardView {
     return best;
   }
 
+  /**
+   * Seen beside the lifted item: one card per basket that wants it, in the baskets' order, so the
+   * choice is a short tap away from where the finger already is instead of a reach to the top.
+   */
+  pickerSpots(): PickerSpot[] {
+    if (this.lifted === null || this.choices.size < 2) return [];
+    const L = this.layout;
+    const item = this.level.pile.get(this.lifted);
+    const at = item ? this.itemPoint(item) : this.trayPoint(this.lifted);
+    const r = item ? this.itemSize(item) / 2 : L.trayItemSize / 2;
+    const ids = [...this.choices].sort((a, b) => this.basketTargetX(a) - this.basketTargetX(b));
+    const total = ids.length * PICKER_W + (ids.length - 1) * PICKER_GAP;
+    const cx = Math.min(VIEW_W - 6 - total / 2, Math.max(6 + total / 2, at.x));
+    // Above the item, unless that would run into the basket row; then below it.
+    const above = at.y - r - 14 - PICKER_H / 2;
+    const y = above - PICKER_H / 2 >= L.basketBaseY + 50 ? above : at.y + r + 14 + PICKER_H / 2;
+    return ids.map((basket, i) => ({ basket, x: cx - total / 2 + PICKER_W / 2 + i * (PICKER_W + PICKER_GAP), y, w: PICKER_W, h: PICKER_H }));
+  }
+
+  /** The basket whose card beside the lifted item is under a point, with a little margin. */
+  pickerAt(p: Point): number | null {
+    for (const s of this.pickerSpots()) if (Math.abs(p.x - s.x) <= s.w / 2 + PICKER_GAP / 2 && Math.abs(p.y - s.y) <= s.h / 2 + 8) return s.basket;
+    return null;
+  }
+
   overTray(p: Point): boolean {
     return Math.abs(p.y - this.layout.trayY) < 45;
   }
@@ -346,6 +386,7 @@ export class BoardView {
       this.assets.get(pf.id).draw(ctx, pf.at.x, pf.at.y - t * 10, 1.2 + t);
       ctx.globalAlpha = 1;
     }
+    this.drawPicker(ctx);
     if (this.drag) {
       const d = this.drag;
       const s = this.assets.get(d.kind);
@@ -539,6 +580,64 @@ export class BoardView {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('any', x, y + 0.5);
+  }
+
+  /** The cards beside a lifted item: each basket's slots, the one this item would fill ringed. */
+  private drawPicker(ctx: CanvasRenderingContext2D): void {
+    const spots = this.pickerSpots();
+    if (spots.length === 0) return;
+    const item = this.level.pile.get(this.lifted!);
+    const kind = item?.kind ?? this.level.tray.contents().find((e) => e.itemId === this.lifted)?.kind ?? '';
+    const at = item ? this.itemPoint(item) : this.trayPoint(this.lifted!);
+    const pop = this.calm ? 1 : easeBack(Math.min(1, (this.now - this.liftedAt) / 0.18));
+    const below = spots[0]!.y > at.y;
+    for (const sp of spots) {
+      const b = this.rowBaskets().find((x) => x.id === sp.basket);
+      if (!b) continue;
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+      ctx.scale(pop, pop);
+      ctx.fillStyle = 'rgba(60, 40, 20, 0.22)';
+      ctx.beginPath();
+      ctx.roundRect(-sp.w / 2 + 2, -sp.h / 2 + 4, sp.w, sp.h, 14);
+      ctx.fill();
+      ctx.fillStyle = '#fffaec';
+      ctx.strokeStyle = '#e0a526';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-sp.w / 2, -sp.h / 2, sp.w, sp.h, 14);
+      ctx.fill();
+      ctx.stroke();
+      const take = b.slotFor(kind);
+      const n = b.wants.length;
+      b.wants.forEach((_, s) => {
+        const x = (s - (n - 1) / 2) * 28;
+        if (s === take) {
+          ctx.fillStyle = 'rgba(255, 220, 110, 0.9)';
+          ctx.beginPath();
+          ctx.arc(x, 0, 14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const filled = b.filled[s];
+        ctx.globalAlpha = filled || s === take ? 1 : 0.55;
+        const sprite = this.assets.get(this.slotKind(b, s));
+        sprite.draw(ctx, x, 0, sprite.fit(24));
+        ctx.globalAlpha = 1;
+        if (filled) this.drawCheck(ctx, x + 8, 8);
+      });
+      ctx.restore();
+    }
+    // A small point toward the item from the card nearest it.
+    const near = spots.reduce((a, s) => (Math.abs(s.x - at.x) < Math.abs(a.x - at.x) ? s : a));
+    const px = Math.min(near.x + near.w / 2 - 16, Math.max(near.x - near.w / 2 + 16, at.x));
+    const edge = below ? near.y - near.h / 2 : near.y + near.h / 2;
+    const dir = below ? -1 : 1;
+    ctx.fillStyle = '#e0a526';
+    ctx.beginPath();
+    ctx.moveTo(px - 7, edge);
+    ctx.lineTo(px + 7, edge);
+    ctx.lineTo(px, edge + dir * 8);
+    ctx.fill();
   }
 
   private drawChoice(ctx: CanvasRenderingContext2D, x: number, y: number): void {
