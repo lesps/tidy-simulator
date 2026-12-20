@@ -14,8 +14,8 @@ const W = VIEW_W - 32;
 const ROW = 64;
 const LINE = 15;
 const GET_W = 66;
-const INTRO = 'Earn them with 3 stars at a run stop. Each stop gives more at higher heat, and finishing a run gives one.';
-const BRANCHES: PlanNode['branch'][] = ['Rooms', 'Furniture', 'Trinkets', 'Tools', 'Perks'];
+const INTRO = 'Earn them with 3 stars at a run stop. A heavier workload earns more, and finishing a run gives one.';
+const BRANCHES: PlanNode['branch'][] = ['Rooms', 'Furniture', 'House rules', 'Tools', 'Perks'];
 
 /** Spends keepsakes on new rooms, trinkets, slots, shop tools and perks. */
 export class HousePlanScreen extends MenuScreen {

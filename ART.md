@@ -8,9 +8,9 @@ Sprites come from the art folder's `manifest.json` (`npm run art -- <folder>`). 
 | `bg_kitchen`, `_blue`, `_butter` | Kitchen areas: Counter, Pantry, Breakfast table | yes |
 | `bg_living_room`, `_blue`, `_green` | Living room areas: Sofa, Bookshelf, Coffee table | yes |
 | `ui_basket`, `ui_basket_closed`, `ui_tray_slot`, `ui_star` | the board | yes |
-| `ui_coin`, `ui_heat`, `ui_cool`, `ui_trinket_slot` | coins, heat (+ and -), trinket slots | yes |
+| `ui_coin`, `ui_trinket_slot` | coins, house rule slots (workload shows with the `orange_work_glove` and `teacup` item sprites; `ui_heat` and `ui_cool` are no longer used) | yes |
 | `tool_<id>` | shop and tool list (ids in `src/data/tools.ts`) | yes |
-| `trinket_<id>` (`trinket_lookalikes` for Look-alikes) | run setup and house plan | yes |
+| `trinket_<id>` (`trinket_lookalikes` for Look-alikes) | house rule badges: run setup and house plan | yes |
 | `emblem_<room>` | run map and house plan room nodes | yes |
 | `ui_keepsake` | keepsakes on the plan and run end | yes |
 | `ui_lock` | locked plan nodes | yes |

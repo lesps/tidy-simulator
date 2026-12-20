@@ -1,7 +1,7 @@
 import { perkById } from '../data/perks';
 import { TRINKETS, trinketById } from '../data/trinkets';
 import { VIEW_W } from '../render/Layout';
-import { iconFor, Icons } from '../render/Icons';
+import { iconFor, Icons, signed, workloadIcon, workloadText } from '../render/Icons';
 import { coinMultiplier, foldConfig, heatOf } from '../run/Modifier';
 import { modsOf } from '../run/Run';
 import type { App } from './App';
@@ -30,13 +30,13 @@ export class RunSetupScreen extends MenuScreen {
     const buttons: Button[] = [];
     const items: Row[] = [];
     let y = 92;
-    items.push({ y, label: `Trinkets · ${m.data.equipped.length} of ${m.slots} worn` });
+    items.push({ y, label: `House rules · ${m.data.equipped.length} of ${m.slots} chosen` });
     y += 22;
     for (const id of m.trinkets) {
       const t = trinketById(id)!;
       const on = m.data.equipped.includes(id);
       items.push({ y, title: t.name, blurb: t.blurb, heat: t.heat, on, icon: iconFor('trinket', id) });
-      const b = new Button(W - 62, y + 15, 70, 32, on ? 'Take off' : 'Wear', () => {
+      const b = new Button(W - 62, y + 15, 70, 32, on ? 'Remove' : 'Add', () => {
         m.toggleTrinket(id);
         this.refresh();
       }, on ? QUIET : { fill: '#3c8545', text: '#fffdf7', size: 14 });
@@ -45,13 +45,13 @@ export class RunSetupScreen extends MenuScreen {
       y += ROW + 8;
     }
     if (m.slots < 4) {
-      items.push({ y, label: 'More trinket slots are on the house plan.' });
+      items.push({ y, label: 'Room for more house rules is on the house plan.' });
       y += 26;
     }
     const locked = TRINKETS.filter((t) => !m.trinkets.includes(t.id));
     if (locked.length) {
       y += 6;
-      items.push({ y, label: 'More trinkets to get on the house plan' });
+      items.push({ y, label: 'More house rules on the house plan' });
       y += 22;
       for (const t of locked) {
         items.push({ y, title: t.name, blurb: t.blurb, heat: t.heat, on: false, icon: iconFor('trinket', t.id), locked: true });
@@ -88,8 +88,8 @@ export class RunSetupScreen extends MenuScreen {
     const heat = heatOf(mods);
     const cfg = foldConfig(mods);
     card(ctx, X, 8, W, 66, '#fff3d6');
-    Icons.draw(ctx, this.app.assets, heat < 0 ? 'ui_cool' : 'ui_heat', X + 28, 32, 26);
-    Text.draw(ctx, `Heat ${heat}`, X + 50, 32, { size: 20, align: 'left' });
+    Icons.draw(ctx, this.app.assets, workloadIcon(heat), X + 28, 32, 26);
+    Text.draw(ctx, `Workload ${workloadText(heat)}`, X + 50, 32, { size: 20, align: 'left' });
     Icons.draw(ctx, this.app.assets, 'ui_coin', X + 176, 32, 22);
     Text.draw(ctx, `coins ×${coinMultiplier(heat).toFixed(2).replace(/0$/, '')}`, X + 194, 32, { size: 16, align: 'left' });
     const extra = [`${cfg.stops + 1} stops`];
@@ -108,8 +108,8 @@ export class RunSetupScreen extends MenuScreen {
       Text.draw(ctx, r.title, tx, r.y + 18, { size: 15, align: 'left' });
       if (r.heat !== null && r.heat !== 0) {
         const tw = Text.width(ctx, r.title, 15);
-        Icons.draw(ctx, this.app.assets, r.heat > 0 ? 'ui_heat' : 'ui_cool', tx + 12 + tw, r.y + 18, 14);
-        Text.draw(ctx, r.heat > 0 ? `+${r.heat}` : String(r.heat), tx + 22 + tw, r.y + 18, { size: 13, align: 'left', color: r.heat > 0 ? '#c4471f' : '#2a8586' });
+        Icons.draw(ctx, this.app.assets, workloadIcon(r.heat), tx + 12 + tw, r.y + 18, 14);
+        Text.draw(ctx, signed(r.heat), tx + 22 + tw, r.y + 18, { size: 13, align: 'left', color: r.heat > 0 ? '#c4471f' : '#2a8586' });
       }
       for (const [i, line] of Text.wrap(ctx, r.blurb, W - (tx - X) - 84, 12).slice(0, 2).entries())
         Text.draw(ctx, line, tx, r.y + 38 + i * 15, { size: 12, weight: 600, align: 'left', color: '#4a3a46' });
@@ -119,6 +119,6 @@ export class RunSetupScreen extends MenuScreen {
   }
 
   protected drawFooter(ctx: CanvasRenderingContext2D): void {
-    Text.draw(ctx, 'Higher heat pays more coins and earns rarer keepsakes.', VIEW_W / 2, this.bottom + 15, { size: 11, weight: 700, color: '#76462e' });
+    Text.draw(ctx, 'More workload pays more coins and earns rarer keepsakes.', VIEW_W / 2, this.bottom + 15, { size: 11, weight: 700, color: '#76462e' });
   }
 }

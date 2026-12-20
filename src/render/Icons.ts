@@ -7,6 +7,15 @@ import { AssetLoader } from './AssetLoader';
 /** Sprite ids that don't follow the plain `<kind>_<id>` pattern. */
 const ICON_IDS: Record<string, string> = { trinket_look_alikes: 'trinket_lookalikes' };
 
+/** Workload (heat in the code) is shown with a work glove, and a lighter one with a cup of tea. */
+export const workloadIcon = (workload: number) => (workload < 0 ? 'teacup' : 'orange_work_glove');
+
+/** A workload as players read it: 3, 0, or −1 with a proper minus. */
+export const workloadText = (workload: number) => (workload < 0 ? `−${-workload}` : String(workload));
+
+/** A change in workload: +2 or −1. */
+export const signed = (n: number) => (n > 0 ? `+${n}` : workloadText(n));
+
 export const iconFor = (kind: 'trinket' | 'tool' | 'emblem', id: string) => ICON_IDS[`${kind}_${id}`] ?? `${kind}_${id}`;
 
 export const Icons = {

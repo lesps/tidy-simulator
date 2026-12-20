@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.1 (2026-12-20)
+
+- Plainer, cozier words for the run setup. Spencer found heat unintuitive. Players now see:
+  - Heat is **workload**, shown with a work glove (a cup of tea when the rules make it lighter): "Workload 3 · coins ×1.6". The run screen spells out "Workload 3" instead of a bare number by a flame.
+  - Trinkets are **house rules**: "House rules · 1 of 2 chosen", with Add and Remove instead of Wear and Take off. The home button and the house plan branch say House rules; trinket slots are "Two house rules", "Three house rules" and so on.
+  - "Higher heat pays more coins" is "More workload pays more coins and earns rarer keepsakes"; "Try a hotter run" is "Try a heavier workload".
+  - Blurbs say what a rule does, not that it pays less (the teacup and the coins line show that): Quick tidy "2 fewer stops, each one messier", Cozy blanket "One more tray slot", Second wind "One lost stop is forgiven, and the run goes on".
+- The numbers are unchanged. A test keeps heat and trinket out of every screen and every rule, tool, perk and plan text.
+
 ## 0.14.0 (2026-12-20)
 
 - Balance pass: the shop was too generous once stops got longer (more baskets meant more combos). Measured with the casual-player model over whole runs: before, a stop paid about 7 coins and 88% of shop offers were affordable on arrival, about 7 buys a run; now about 5 coins a stop, 68% affordable, about 4 buys a run (roughly one a shop).

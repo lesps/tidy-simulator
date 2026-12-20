@@ -1,8 +1,9 @@
 import { Modifier } from '../run/Modifier';
 
 /**
- * Trinkets: tradeoffs equipped before a run, stacked as slots allow. Heat sums across them and
- * sets the coin multiplier. A new trinket is one entry here plus a house plan node.
+ * House rules (called trinkets in the code): tradeoffs set before a run, as many as slots allow.
+ * Their heat, shown to players as workload, sums and sets the coin multiplier. A new one is one
+ * entry here plus a house plan node.
  */
 export const TRINKETS: readonly Modifier[] = [
   {
@@ -15,7 +16,7 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'quick_tidy',
     name: 'Quick tidy',
-    blurb: '2 fewer stops, and each one is harder.',
+    blurb: '2 fewer stops, each one messier.',
     heat: 1,
     config: (c) => ({ ...c, stops: c.stops - 2, hardness: c.hardness + 0.12 }),
   },
@@ -57,14 +58,14 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'cozy_blanket',
     name: 'Cozy blanket',
-    blurb: 'One more tray slot. Fewer coins.',
+    blurb: 'One more tray slot.',
     heat: -1,
     profile: (p) => ({ ...p, trayCapacity: p.trayCapacity + 1 }),
   },
   {
     id: 'second_wind',
     name: 'Second wind',
-    blurb: 'The run survives one lost level. Fewer coins.',
+    blurb: 'One lost stop is forgiven, and the run goes on.',
     heat: -2,
     config: (c) => ({ ...c, lives: c.lives + 1 }),
   },

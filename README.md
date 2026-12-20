@@ -16,19 +16,19 @@ Play it at https://lesps.github.io/tidy-simulator/. On a phone, use Share > Add 
 - **Stars and losing:** 3 stars for no spills, 2 for one, 1 for two. A third spill ends the stop.
 - **Tray:** 5 slots, dropping to 4 on harder stops.
 - **Help:** Undo, Magnifier (lights up something a basket wants) and Peek come from the shop.
-- **Home:** one big button starts a run or carries on the one in progress. Below it: Trinkets (choose what to wear on the next run), the house plan, the recipe box, settings, and a picture of the house that opens the full view.
+- **Home:** one big button starts a run or carries on the one in progress. Below it: House rules (choose the rules for the next run), the house plan, the recipe box, settings, and a picture of the house that opens the full view.
 - **First run:** gentle: the stops climb at half the usual height, the first one shows two tips, and hints light up by themselves after a pause.
 
 ## Runs
 
 A run is a trip through the house: a handful of short stops dealt from the rooms you have, each a little harder, with a shop between them and a harder final stop.
 
-- **Coins** come from each stop: 3, plus a coin per star and per combo (closing 4 baskets in a row without parking anything). Heat multiplies them by 1 + 0.2 per point. Shop prices start at 3 (Undo, Magnifier) up to 11 (Wider counter) and creep up a coin every two stops, so a shop usually affords one thing, not everything.
+- **Coins** come from each stop: 3, plus a coin per star and per combo (closing 4 baskets in a row without parking anything). Workload multiplies them by 1 + 0.2 per point. Shop prices start at 3 (Undo, Magnifier) up to 11 (Wider counter) and creep up a coin every two stops, so a shop usually affords one thing, not everything.
 - **Shop:** three offers between stops, weighted by rarity. Charges (Undo, Magnifier, Peek, Second chance) are used up; passives (Bigger tray, Wider counter, Neat freak, Sweet tooth) last the run. Tools only ever add options: board changes are applied after the level is made.
-- **Trinkets** are tradeoffs worn before a run, as many as you have slots. Each has heat (+ harder, - easier). Total heat sets the coin multiplier (+25% per heat) and lowers the 3-star target.
+- **House rules** are tradeoffs chosen before a run, as many as the house plan allows. Each adds workload (a work glove: harder) or takes it away (a cup of tea: easier). The run's total workload sets the coin multiplier (+20% a point) and lowers the 3-star target. In the code a house rule is a trinket and workload is `heat`.
 - **Giving up:** the run screen, and Settings while a run is going, have Give up this run (a second tap confirms). The run ends as not won; finds and keepsakes stay.
 - **Losing a stop** ends the run, unless Second wind gives a spare life. Second chance (a rare tool) empties the tray back onto the pile once, for no stars.
-- **Keepsakes:** 3 stars at a stop earns that area's keepsake for each heat tier up to the run's heat (0, 2, 4, 6, 8), and finishing a run earns one. They buy nodes on the **house plan**: rooms for the deck, furniture styles, trinkets, trinket slots, shop tools and perks. Nothing on the plan makes levels easier.
+- **Keepsakes:** 3 stars at a stop earns that area's keepsake for each workload tier up to the run's workload (0, 2, 4, 6, 8), and finishing a run earns one. They buy nodes on the **house plan**: rooms for the deck, furniture styles, house rules, room for more house rules, shop tools and perks. Nothing on the plan makes levels easier.
 - **Rooms:** the Kitchen, then the Living room, Bedroom, Study, Bathroom, Craft room, Attic and Garage, bought on the house plan (3 to 6 keepsakes, rising). Each room has three areas with their own backdrop. Each room after the Kitchen adds a twist:
   - **Living room, category baskets:** some slots take any item of a kind, such as "something to read", marked "any" and cycling through what fits.
   - **Bedroom, pairs:** some baskets want a pair, both halves of one sock, shoe or earring.
@@ -38,8 +38,8 @@ A run is a trip through the house: a handful of short stops dealt from the rooms
   - **Attic, chest and key:** putting the key in its basket opens the chest, and more items come out.
   - **Garage, boxes:** some baskets are boxes, packed straight from the pile, never from the tray.
 - **Feel:** items drop into the pile when a level starts, tumble a little as they fly, and pop into their basket slot; baskets dip as they fill and sparkle as they close; a spill shakes the board; a finished level gets confetti and its stars pop in one at a time. Every effect is short, nothing waits on one, a tap on the end card shows it all at once, and the phone's reduce-motion setting turns the movement off. On Android a light buzz goes with landings, closes and spills while sound is on.
-- **Trinkets:** four to start (Long lease, Quick tidy, Small tray, Cozy blanket); the other five are on the house plan, and the run setup lists them as locked.
-- **Your house:** a cutaway house where every room shows its real backdrop and furniture in the style picked for it, with a little clutter until every area has a keepsake. Keepsakes earned show as small charms in the room. The home screen is the house on the art's sky and lawn (`ui_title_bg`) under the logo, with a coral Play button, Trinkets and House plan beside it, and Recipes and Settings in the top corners. Rooms not opened yet show drawn curtains. Tapping a room you have opens its furniture: its first style to start, two more bought on the house plan (2 and 3 keepsakes, after the room itself), each named by its art (Kitchen: Classic, Cottage, Retro diner). Looks only; a style shows as coming soon until its art is in.
+- **House rules:** four to start (Long lease, Quick tidy, Small tray, Cozy blanket); the other five are on the house plan, and the run setup lists them as locked.
+- **Your house:** a cutaway house where every room shows its real backdrop and furniture in the style picked for it, with a little clutter until every area has a keepsake. Keepsakes earned show as small charms in the room. The home screen is the house on the art's sky and lawn (`ui_title_bg`) under the logo, with a coral Play button, House rules and House plan beside it, and Recipes and Settings in the top corners. Rooms not opened yet show drawn curtains. Tapping a room you have opens its furniture: its first style to start, two more bought on the house plan (2 and 3 keepsakes, after the room itself), each named by its art (Kitchen: Classic, Cottage, Retro diner). Looks only; a style shows as coming soon until its art is in.
 - **Recipe box:** every item you put away is collected, room by room.
 
 ## Saves and backups

@@ -21,7 +21,7 @@ export interface PlanNode {
   id: string;
   name: string;
   blurb: string;
-  branch: 'Rooms' | 'Furniture' | 'Trinkets' | 'Tools' | 'Perks';
+  branch: 'Rooms' | 'Furniture' | 'House rules' | 'Tools' | 'Perks';
   cost: number;
   requires: string[];
   feat?: Feat;
@@ -47,14 +47,14 @@ export const PLAN: readonly PlanNode[] = [
       unlock: { type: 'style', room: r.id, style: st.id },
     })),
   ),
-  { id: 'slot_2', name: 'Second trinket slot', blurb: 'Wear two trinkets at once.', branch: 'Trinkets', cost: 2, requires: [], unlock: { type: 'slot' } },
-  { id: 'slot_3', name: 'Third trinket slot', blurb: 'Wear three trinkets at once.', branch: 'Trinkets', cost: 4, requires: ['slot_2'], unlock: { type: 'slot' } },
-  { id: 'slot_4', name: 'Fourth trinket slot', blurb: 'Wear four trinkets at once.', branch: 'Trinkets', cost: 6, requires: ['slot_3'], unlock: { type: 'slot' } },
-  { id: 'trinket_deep_clean', name: 'Deep clean', blurb: 'Trinket: deeper piles, +1 heat.', branch: 'Trinkets', cost: 1, requires: [], unlock: { type: 'trinket', id: 'deep_clean' } },
-  { id: 'trinket_look_alikes', name: 'Look-alikes', blurb: 'Trinket: more varieties, +1 heat.', branch: 'Trinkets', cost: 1, requires: [], unlock: { type: 'trinket', id: 'look_alikes' } },
-  { id: 'trinket_narrow_counter', name: 'Narrow counter', blurb: 'Trinket: one less basket, +3 heat.', branch: 'Trinkets', cost: 2, requires: ['trinket_deep_clean'], unlock: { type: 'trinket', id: 'narrow_counter' } },
-  { id: 'trinket_bargain_hunter', name: 'Bargain hunter', blurb: 'Trinket: a 4th shop offer at higher prices.', branch: 'Trinkets', cost: 2, requires: [], unlock: { type: 'trinket', id: 'bargain_hunter' } },
-  { id: 'trinket_second_wind', name: 'Second wind', blurb: 'Trinket: survive one lost level, -2 heat.', branch: 'Trinkets', cost: 2, requires: [], unlock: { type: 'trinket', id: 'second_wind' } },
+  { id: 'slot_2', name: 'Two house rules', blurb: 'Set two house rules for a run.', branch: 'House rules', cost: 2, requires: [], unlock: { type: 'slot' } },
+  { id: 'slot_3', name: 'Three house rules', blurb: 'Set three house rules for a run.', branch: 'House rules', cost: 4, requires: ['slot_2'], unlock: { type: 'slot' } },
+  { id: 'slot_4', name: 'Four house rules', blurb: 'Set four house rules for a run.', branch: 'House rules', cost: 6, requires: ['slot_3'], unlock: { type: 'slot' } },
+  { id: 'trinket_deep_clean', name: 'Deep clean', blurb: 'House rule: deeper piles. +1 workload.', branch: 'House rules', cost: 1, requires: [], unlock: { type: 'trinket', id: 'deep_clean' } },
+  { id: 'trinket_look_alikes', name: 'Look-alikes', blurb: 'House rule: more look-alikes. +1 workload.', branch: 'House rules', cost: 1, requires: [], unlock: { type: 'trinket', id: 'look_alikes' } },
+  { id: 'trinket_narrow_counter', name: 'Narrow counter', blurb: 'House rule: one less basket. +3 workload.', branch: 'House rules', cost: 2, requires: ['trinket_deep_clean'], unlock: { type: 'trinket', id: 'narrow_counter' } },
+  { id: 'trinket_bargain_hunter', name: 'Bargain hunter', blurb: 'House rule: a 4th shop offer at higher prices.', branch: 'House rules', cost: 2, requires: [], unlock: { type: 'trinket', id: 'bargain_hunter' } },
+  { id: 'trinket_second_wind', name: 'Second wind', blurb: 'House rule: one lost stop is forgiven. -2 workload.', branch: 'House rules', cost: 2, requires: [], unlock: { type: 'trinket', id: 'second_wind' } },
   { id: 'tool_sweet_tooth', name: 'Sweet tooth', blurb: 'Shop tool: coins for sweets.', branch: 'Tools', cost: 1, requires: [], unlock: { type: 'tool', id: 'sweet_tooth' } },
   { id: 'tool_wider_counter', name: 'Wider counter', blurb: 'Shop tool: one more basket on screen.', branch: 'Tools', cost: 3, requires: [], unlock: { type: 'tool', id: 'wider_counter' } },
   { id: 'tool_neat_freak', name: 'Neat freak', blurb: 'Shop tool: big coins for combos.', branch: 'Tools', cost: 2, requires: [], feat: { stat: 'bestStreak', min: 5, label: 'Close 5 baskets in a row' }, unlock: { type: 'tool', id: 'neat_freak' } },

@@ -1,5 +1,5 @@
 import { toolById } from '../data/tools';
-import { iconFor, Icons } from '../render/Icons';
+import { iconFor, Icons, workloadIcon, workloadText } from '../render/Icons';
 import { Point, VIEW_W } from '../render/Layout';
 import { Run } from '../run/Run';
 import type { App } from './App';
@@ -100,11 +100,12 @@ export class RunScreen extends MenuScreen {
     card(ctx, X, 8, W, 50, '#fff3d6');
     Icons.draw(ctx, a, 'ui_coin', X + 24, 33, 24);
     Text.draw(ctx, String(s.coins), X + 42, 33, { size: 20, align: 'left' });
-    Icons.draw(ctx, a, 'ui_heat', X + 118, 33, 22);
-    Text.draw(ctx, `${r.heat}`, X + 134, 33, { size: 18, align: 'left' });
+    // Workload says its name, so a glove beside a number isn't a puzzle.
+    Icons.draw(ctx, a, workloadIcon(r.heat), X + 100, 33, 20);
+    Text.draw(ctx, `Workload ${workloadText(r.heat)}`, X + 114, 33, { size: 14, align: 'left' });
     if (s.lives > 0) {
-      Icons.draw(ctx, a, 'ui_life', X + 190, 33, 22);
-      Text.draw(ctx, `${s.lives}`, X + 206, 33, { size: 18, align: 'left' });
+      Icons.draw(ctx, a, 'ui_life', X + 222, 33, 20);
+      Text.draw(ctx, `${s.lives}`, X + 236, 33, { size: 16, align: 'left' });
     }
     Text.draw(ctx, `×${r.multiplier.toFixed(2).replace(/0$/, '')} coins`, W + X - 12, 33, { size: 12, weight: 700, color: '#76462e', align: 'right' });
     // The route: one dot per stop.
@@ -207,7 +208,7 @@ export class RunEndScreen implements Screen {
     Text.draw(ctx, won ? 'The house is tidy!' : 'Run over', VIEW_W / 2, 140, { size: 26 });
     const cleared = s.results.filter((x) => !x.lost).length;
     const t = r.totals;
-    const lines = [`${cleared} of ${r.stopCount} stops tidied`, `${t.stars} stars`, `${t.coins} coins earned`, `Heat ${r.heat}`];
+    const lines = [`${cleared} of ${r.stopCount} stops tidied`, `${t.stars} stars`, `${t.coins} coins earned`, `Workload ${workloadText(r.heat)}`];
     lines.forEach((l, i) => Text.draw(ctx, l, VIEW_W / 2, 200 + i * 30, { size: 16, weight: 700 }));
     if (this.bonus > 0) {
       Icons.draw(ctx, this.app.assets, 'ui_keepsake', VIEW_W / 2 - 104, 340, 24);
@@ -216,7 +217,7 @@ export class RunEndScreen implements Screen {
     const m = this.app.meta;
     const pts = m.points;
     Text.draw(ctx, pts > 0 ? `${pts} keepsake${pts === 1 ? '' : 's'} to spend on the house plan` : 'Get 3 stars at a stop to earn keepsakes.', VIEW_W / 2, 390, { size: 13, weight: 700, color: '#76462e' });
-    Text.draw(ctx, won ? 'Try a hotter run for rarer keepsakes.' : 'Your finds and keepsakes are kept.', VIEW_W / 2, 416, { size: 13, weight: 600, color: '#76462e' });
+    Text.draw(ctx, won ? 'Try a heavier workload for rarer keepsakes.' : 'Your finds and keepsakes are kept.', VIEW_W / 2, 416, { size: 13, weight: 600, color: '#76462e' });
     this.buttons.draw(ctx);
   }
 

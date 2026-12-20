@@ -88,7 +88,7 @@ export class HomeScreen implements Screen {
     const play = new PlayButton((VIEW_W - PLAY.w) / 2, PLAY.y, PLAY.w, PLAY.h, runLabel, () => (run ? app.openRun() : app.startRun()));
     this.buttons = new ButtonGroup([
       play,
-      new RoundButton(40, 596, 44, 'Trinkets', 'ui_trinket_slot', app, () => app.openSetup()),
+      new RoundButton(40, 596, 44, 'House rules', 'ui_trinket_slot', app, () => app.openSetup()),
       new RoundButton(320, 596, 44, 'House plan', 'ui_house', app, () => app.openPlan(), app.meta.points),
       new RoundButton(22, 22, 28, '', 'ui_recipe_box', app, () => app.openBox()),
       new RoundButton(338, 22, 28, '', 'ui_settings', app, () => app.openSettings()),
