@@ -13,7 +13,7 @@ const ROW = 68;
 const X = 16;
 const W = VIEW_W - 32;
 
-type Row = { y: number; title: string; blurb: string; heat: number | null; on: boolean; icon: string | null; locked?: boolean } | { y: number; label: string };
+type Row = { y: number; title: string; blurb: string; heat: number | null; on: boolean; icon: string | null; locked?: boolean; wide?: boolean } | { y: number; label: string };
 
 /** Picks trinkets and a perk before a run, showing what they add up to. */
 export class RunSetupScreen extends MenuScreen {
@@ -60,6 +60,24 @@ export class RunSetupScreen extends MenuScreen {
         y += ROW + 8;
       }
     }
+    if (m.data.spring > 0) {
+      y += 10;
+      items.push({ y, label: 'Spring cleaning · extra workload for this run' });
+      y += 22;
+      items.push({ y, title: m.data.springOn > 0 ? `Spring cleaning ${m.data.springOn}` : 'No spring cleaning', blurb: `+${m.data.springOn} workload, up to ${m.data.spring}. More pays more and earns rarer keepsakes.`, heat: null, on: m.data.springOn > 0, icon: null, wide: true });
+      const less = new Button(W - 98, y + 15, 44, 32, '−', () => {
+        m.setSpring(m.data.springOn - 1);
+        this.refresh();
+      }, QUIET);
+      less.enabled = m.data.springOn > 0;
+      const more = new Button(W - 46, y + 15, 44, 32, '+', () => {
+        m.setSpring(m.data.springOn + 1);
+        this.refresh();
+      }, QUIET);
+      more.enabled = m.data.springOn < m.data.spring;
+      buttons.push(less, more);
+      y += ROW + 8;
+    }
     if (m.perks.length) {
       y += 10;
       items.push({ y, label: 'Perk · pick one' });
@@ -84,7 +102,7 @@ export class RunSetupScreen extends MenuScreen {
 
   protected drawContent(ctx: CanvasRenderingContext2D): void {
     const m = this.app.meta;
-    const mods = modsOf(m.data.equipped, m.data.perk);
+    const mods = modsOf(m.data.equipped, m.data.perk, m.data.springOn);
     const heat = heatOf(mods);
     const cfg = foldConfig(mods);
     card(ctx, X, 8, W, 66, '#fff3d6');
@@ -111,7 +129,7 @@ export class RunSetupScreen extends MenuScreen {
         Icons.draw(ctx, this.app.assets, workloadIcon(r.heat), tx + 12 + tw, r.y + 18, 14);
         Text.draw(ctx, signed(r.heat), tx + 22 + tw, r.y + 18, { size: 13, align: 'left', color: r.heat > 0 ? '#c4471f' : '#2a8586' });
       }
-      for (const [i, line] of Text.wrap(ctx, r.blurb, W - (tx - X) - 84, 12).slice(0, 2).entries())
+      for (const [i, line] of Text.wrap(ctx, r.blurb, W - (tx - X) - (r.wide ? 112 : 84), 12).slice(0, 2).entries())
         Text.draw(ctx, line, tx, r.y + 38 + i * 15, { size: 12, weight: 600, align: 'left', color: '#4a3a46' });
       if (r.locked) Icons.draw(ctx, this.app.assets, 'ui_lock', X + 40, r.y + ROW / 2 + 10, 14);
       ctx.globalAlpha = 1;

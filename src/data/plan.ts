@@ -8,6 +8,7 @@ export type Unlock =
   | { type: 'trinket'; id: string }
   | { type: 'slot' }
   | { type: 'perk'; id: string }
+  | { type: 'spring' }
   | { type: 'style'; room: string; style: string };
 
 /** A record a feat node needs before it can be bought. */
@@ -21,7 +22,7 @@ export interface PlanNode {
   id: string;
   name: string;
   blurb: string;
-  branch: 'Rooms' | 'Furniture' | 'House rules' | 'Tools' | 'Perks';
+  branch: 'Rooms' | 'Furniture' | 'House rules' | 'Tools' | 'Perks' | 'Spring cleaning';
   cost: number;
   requires: string[];
   feat?: Feat;
@@ -67,3 +68,21 @@ export const PLAN: readonly PlanNode[] = [
 ];
 
 export const planById = (id: string) => PLAN.find((n) => n.id === id);
+
+/** Spring cleaning never runs out: each level is one more point of workload any run can take on, a keepsake dearer than the last. */
+export const SPRING_BASE = 3;
+export const springCost = (level: number) => SPRING_BASE + level;
+export const SPRING_PREFIX = 'spring_';
+
+export function springNode(bought: number): PlanNode {
+  const level = bought + 1;
+  return {
+    id: `${SPRING_PREFIX}${level}`,
+    name: `Spring cleaning ${level}`,
+    blurb: bought === 0 ? 'Runs can take on a point of workload beyond the house rules: harder stops, more coins, and keepsakes past workload 8.' : `One more point of workload for runs, ${level} in all.`,
+    branch: 'Spring cleaning',
+    cost: springCost(bought),
+    requires: [],
+    unlock: { type: 'spring' },
+  };
+}

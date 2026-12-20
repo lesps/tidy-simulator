@@ -51,9 +51,18 @@ export interface Modifier {
   profile?(p: DifficultyProfile): DifficultyProfile;
 }
 
+/** Total heat: the house rules' (capped at HEAT_CAP), plus spring cleaning's on top. */
 export function heatOf(mods: readonly Modifier[]): number {
-  const h = mods.reduce((sum, m) => sum + m.heat, 0);
-  return Math.min(HEAT_CAP, h);
+  const spring = mods.find((m) => m.id === SPRING_ID)?.heat ?? 0;
+  const h = mods.reduce((sum, m) => sum + m.heat, 0) - spring;
+  return Math.min(HEAT_CAP, h) + spring;
+}
+
+export const SPRING_ID = 'spring_cleaning';
+
+/** Spring cleaning as a modifier: its level in workload, and a little more mess per level. */
+export function springModifier(level: number): Modifier {
+  return { id: SPRING_ID, name: 'Spring cleaning', blurb: `Spring cleaning ${level}.`, heat: level, config: (c) => ({ ...c, hardness: c.hardness + 0.02 * level }) };
 }
 
 /** Coins earned are multiplied by this: 1 + a fifth per point of heat, never below a half. */

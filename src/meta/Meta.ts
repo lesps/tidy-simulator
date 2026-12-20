@@ -1,7 +1,7 @@
 import { DEFAULT_STYLE, STYLES, StyleId } from '../data/furniture';
 import { RUN_ROOMS } from '../data/rooms';
 import { PERKS } from '../data/perks';
-import { PLAN, planById, PlanNode } from '../data/plan';
+import { PLAN, planById, PlanNode, SPRING_PREFIX, springCost, springNode } from '../data/plan';
 import { STARTER_TOOLS, TOOLS } from '../data/tools';
 import { STARTER_TRINKETS, TRINKETS } from '../data/trinkets';
 import { keepsakesForStars } from './Legacy';
@@ -37,14 +37,17 @@ export interface MetaData {
   sound: boolean;
   /** Room id -> the furniture style picked for it; rooms not listed use Classic. */
   furniture: Record<string, string>;
+  /** Spring cleaning levels bought, and the level picked for the next run. */
+  spring: number;
+  springOn: number;
   /** When a backup was last exported, in ms. */
   lastExport: number | null;
 }
 
 export type BuyCheck = 'ok' | 'bought' | 'locked' | 'feat' | 'soon' | 'points';
 
-/** Heat tiers for keepsakes: 3 stars at heat 4 earns the 0, 2 and 4 keepsakes for that area. */
-export const HEAT_TIERS = [0, 2, 4, 6, 8];
+/** Workload (heat) tiers for keepsakes: 3 stars at workload 4 earns the 0, 2 and 4 keepsakes for that area; spring cleaning takes them past 8. */
+export const heatTiers = (heat: number) => Array.from({ length: Math.max(0, Math.floor(heat / 2)) + 1 }, (_, i) => i * 2);
 
 export function emptyMeta(): MetaData {
   return {
@@ -58,6 +61,8 @@ export function emptyMeta(): MetaData {
     fromStars: 0,
     records: { runs: 0, runsWon: 0, bestHeat: -99, bestStreak: 0, bestCoins: 0 },
     sound: true,
+    spring: 0,
+    springOn: 0,
     lastExport: null,
     furniture: {},
   };
@@ -114,6 +119,8 @@ export class Meta {
       sound: r.sound !== false,
       lastExport: typeof r.lastExport === 'number' ? r.lastExport : null,
       furniture: cleanStyles(r.furniture),
+      spring: Math.max(0, Math.floor(num(r.spring, 0))),
+      springOn: Math.max(0, Math.min(Math.floor(num(r.springOn, 0)), Math.floor(num(r.spring, 0)))),
     };
   }
 
@@ -129,6 +136,7 @@ export class Meta {
       bonusKeepsakes: Math.max(x.bonusKeepsakes, y.bonusKeepsakes),
       furniture: { ...y.furniture, ...x.furniture },
       fromStars: Math.max(x.fromStars, y.fromStars),
+      spring: Math.max(x.spring, y.spring),
       records: {
         runs: Math.max(x.records.runs, y.records.runs),
         runsWon: Math.max(x.records.runsWon, y.records.runsWon),
@@ -160,7 +168,20 @@ export class Meta {
   }
 
   get spent(): number {
-    return this.data.bought.reduce((s, id) => s + (planById(id)?.cost ?? 0), 0);
+    let spring = 0;
+    for (let i = 0; i < this.data.spring; i++) spring += springCost(i);
+    return this.data.bought.reduce((s, id) => s + (planById(id)?.cost ?? 0), 0) + spring;
+  }
+
+  /** The next spring cleaning level to buy. */
+  get springNode(): PlanNode {
+    return springNode(this.data.spring);
+  }
+
+  /** Picks the spring cleaning level for the next run, from none up to what's bought. */
+  setSpring(level: number): void {
+    this.data.springOn = Math.max(0, Math.min(this.data.spring, Math.floor(level)));
+    this.save();
   }
 
   /** Keepsakes free to spend on the plan. */
@@ -173,6 +194,7 @@ export class Meta {
   }
 
   check(node: PlanNode): BuyCheck {
+    if (node.unlock.type === 'spring') return node.id !== this.springNode.id ? 'bought' : this.points < node.cost ? 'points' : 'ok';
     if (this.isBought(node.id)) return 'bought';
     if (node.unlock.type === 'room' && !this.roomReady(node.unlock.id)) return 'soon';
     if (node.unlock.type === 'style' && !this.styleReady(node.unlock.room, node.unlock.style)) return 'soon';
@@ -183,6 +205,13 @@ export class Meta {
   }
 
   buy(id: string): boolean {
+    if (id.startsWith(SPRING_PREFIX)) {
+      if (id !== this.springNode.id || this.check(this.springNode) !== 'ok') return false;
+      this.data.spring++;
+      this.data.springOn = this.data.spring;
+      this.save();
+      return true;
+    }
     const node = planById(id);
     if (!node || this.check(node) !== 'ok') return false;
     this.data.bought.push(id);
@@ -287,7 +316,7 @@ export class Meta {
   /** 3 stars at an area earns its keepsakes up to the run's heat tier. Returns how many are new. */
   awardKeepsakes(areaId: string, stars: number, heat: number): number {
     if (stars < 3) return 0;
-    const ids = HEAT_TIERS.filter((t) => t <= heat).map((t) => `${areaId}@${t}`);
+    const ids = heatTiers(heat).map((t) => `${areaId}@${t}`);
     const fresh = ids.filter((id) => !this.data.keepsakes.includes(id));
     if (fresh.length === 0) return 0;
     this.data.keepsakes.push(...fresh);
@@ -334,6 +363,6 @@ export class Meta {
 
   /** All plan nodes, for the plan screen. */
   get plan(): readonly PlanNode[] {
-    return PLAN;
+    return [...PLAN, this.springNode];
   }
 }

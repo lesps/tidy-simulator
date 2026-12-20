@@ -234,7 +234,7 @@ export class App {
     const areas = meta.rooms.flatMap((id) => RUN_ROOMS.find((r) => r.id === id)?.areas ?? []);
     const seed = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
     const gentle = this.firstRun;
-    this.run = Run.start({ seed, trinkets: meta.data.equipped, perk: meta.data.perk, areas, pool: meta.tools, gentle });
+    this.run = Run.start({ seed, trinkets: meta.data.equipped, perk: meta.data.perk, areas, pool: meta.tools, gentle, spring: gentle ? 0 : meta.data.springOn });
     this.saveRun();
     this.openRun();
   }

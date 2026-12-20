@@ -2,7 +2,7 @@ import { roomPieces, spriteId, StyleId } from '../data/furniture';
 import { planById, PlanNode } from '../data/plan';
 import { RUN_ROOMS } from '../data/rooms';
 import { BuyCheck } from '../meta/Meta';
-import { iconFor, Icons } from '../render/Icons';
+import { iconFor, Icons, workloadIcon } from '../render/Icons';
 import { VIEW_W } from '../render/Layout';
 import type { App } from './App';
 import { Button, QUIET } from './Button';
@@ -15,7 +15,7 @@ const ROW = 64;
 const LINE = 15;
 const GET_W = 66;
 const INTRO = 'Earn them with 3 stars at a run stop. A heavier workload earns more, and finishing a run gives one.';
-const BRANCHES: PlanNode['branch'][] = ['Rooms', 'Furniture', 'House rules', 'Tools', 'Perks'];
+const BRANCHES: PlanNode['branch'][] = ['Rooms', 'Furniture', 'House rules', 'Tools', 'Perks', 'Spring cleaning'];
 
 /** Spends keepsakes on new rooms, trinkets, slots, shop tools and perks. */
 export class HousePlanScreen extends MenuScreen {
@@ -67,7 +67,7 @@ export class HousePlanScreen extends MenuScreen {
 
   private iconOf(n: PlanNode): string | null {
     const u = n.unlock;
-    return u.type === 'room' ? iconFor('emblem', u.id) : u.type === 'style' ? iconFor('emblem', u.room) : u.type === 'trinket' ? iconFor('trinket', u.id) : u.type === 'tool' ? iconFor('tool', u.id) : u.type === 'slot' ? 'ui_trinket_slot' : null;
+    return u.type === 'room' ? iconFor('emblem', u.id) : u.type === 'style' ? iconFor('emblem', u.room) : u.type === 'trinket' ? iconFor('trinket', u.id) : u.type === 'tool' ? iconFor('tool', u.id) : u.type === 'slot' ? 'ui_trinket_slot' : u.type === 'spring' ? workloadIcon(1) : null;
   }
 
   protected layout(): void {

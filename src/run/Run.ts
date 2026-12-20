@@ -8,7 +8,7 @@ import { Rng } from '../gen/Rng';
 import { SessionState } from '../meta/PlaySession';
 import { Area } from '../meta/Room';
 import { makeRoute, RouteNode } from './Route';
-import { coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS, Modifier, RunConfig } from './Modifier';
+import { coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS, Modifier, RunConfig, springModifier } from './Modifier';
 import { StopTally } from './Scorer';
 import { makeOffers, Offer, rerollCost } from './Shop';
 
@@ -69,6 +69,8 @@ export interface RunState {
   route?: RouteNode[][];
   /** Which stop of each row was chosen, as far as the run has got. */
   path?: number[];
+  /** Spring cleaning level the run was started at: workload on top of the house rules. */
+  spring?: number;
   /** One tool at this shop is free (an Heirloom stop with 3 stars); gone once it's bought or the shop is left. */
   freebie?: boolean;
   stop: number;
@@ -96,6 +98,8 @@ export interface RunSetup {
   perk: string | null;
   areas: readonly Area[];
   pool: string[];
+  /** Spring cleaning level, 0 or absent for none. */
+  spring?: number;
 }
 
 const curve = new DifficultyCurve();
@@ -109,7 +113,7 @@ export class Run {
   private constructor(readonly state: RunState) {}
 
   static start(s: RunSetup): Run {
-    const mods = modsOf(s.trinkets, s.perk);
+    const mods = modsOf(s.trinkets, s.perk, s.spring ?? 0);
     const config = foldConfig(mods);
     const route = makeRoute(s.areas, config.stops + 1, Rng.fromString(`run:${s.seed}:deck`), s.gentle);
     const areas = route.map((row) => row[0]!.area);
@@ -127,6 +131,7 @@ export class Run {
       areas,
       route,
       path: [0],
+      ...(s.spring ? { spring: s.spring } : {}),
       stop: 0,
       coins: config.startCoins,
       tools,
@@ -159,6 +164,7 @@ export class Run {
       areas: s.areas,
       ...routeOf(s, knownAreas),
       ...(s.freebie === true ? { freebie: true } : {}),
+      ...(typeof s.spring === 'number' && s.spring > 0 ? { spring: Math.floor(s.spring) } : {}),
       stop: Math.max(0, Math.min(s.stop, s.areas.length - 1)),
       coins: Math.max(0, s.coins ?? 0),
       tools: Object.fromEntries(Object.entries(s.tools ?? {}).filter(([id, n]) => toolById(id) && typeof n === 'number' && n > 0)),
@@ -182,7 +188,7 @@ export class Run {
   }
 
   get mods(): Modifier[] {
-    return modsOf(this.state.trinkets, this.state.perk);
+    return modsOf(this.state.trinkets, this.state.perk, this.state.spring ?? 0);
   }
 
   get config(): RunConfig {
@@ -449,10 +455,10 @@ export class Run {
   }
 }
 
-export function modsOf(trinkets: readonly string[], perk: string | null): Modifier[] {
+export function modsOf(trinkets: readonly string[], perk: string | null, spring = 0): Modifier[] {
   const mods = trinkets.map(trinketById).filter((m): m is Modifier => !!m);
   const p = perk ? perkById(perk) : undefined;
-  return p ? [...mods, p] : mods;
+  return [...mods, ...(p ? [p] : []), ...(spring > 0 ? [springModifier(spring)] : [])];
 }
 
 /** A saved route, kept only when every row is well formed and the path stays on it. */

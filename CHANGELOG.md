@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0 (2026-12-20)
+
+- Spring cleaning, a keepsake sink that never runs out. Spencer pointed out that keepsakes pile up once the house plan is bought. Each Spring cleaning level on the house plan costs a keepsake more than the last (3, 4, 5, ...) and lets runs take on one more point of workload beyond the house rules' cap of 8, with a little more mess per level. Pick the level for each run on Plan your run (− and +), from none to what you've bought. The extra workload pays coins like any other, and keepsake tiers carry on past 8 (10, 12, ...), so harder runs keep earning.
+
 ## 0.16.0 (2026-12-20)
 
 - Tools that combo, the second part of going deeper on runs. Six new passives in four builds: Clean streak (a Magnifier for every combo), Sorting tray (parking keeps your streak), Pack rat (+1 coin for every 2 items from the tray into a basket), Matching set (+3 coins per basket filled from one family), Elbow grease (Extra messy stops pay double) and Overtime (+1 coin a stop per point of workload). They pair with Neat freak, Sweet tooth, Bigger tray, the Look-alikes and harder house rules, and the Extra messy badge; a shop offer says "Goes with ..." when your run already has its partner. Pack rat, Matching set and Elbow grease are in the shop from the start; the other three are on the house plan. Icons are coming from the art side; lettered stand-ins until then.

@@ -570,3 +570,42 @@ describe('tools that combo', () => {
     for (const t of TOOLS) for (const p of t.pairs ?? []) expect(known.has(p), `${t.id} -> ${p}`).toBe(true);
   });
 });
+
+describe('spring cleaning', () => {
+  it('is bought with keepsakes, a level at a time, each a keepsake dearer, and never runs out', () => {
+    const m = new Meta(new MemoryStore());
+    m.data.bonusKeepsakes = 200;
+    const before = m.points;
+    for (let i = 0; i < 12; i++) {
+      const node = m.springNode;
+      expect(node.cost).toBe(3 + i);
+      expect(m.check(node)).toBe('ok');
+      expect(m.buy(node.id)).toBe(true);
+    }
+    expect(m.data.spring).toBe(12);
+    expect(before - m.points).toBe([...Array(12).keys()].reduce((s, i) => s + 3 + i, 0));
+    expect(m.plan.some((n) => n.id === m.springNode.id)).toBe(true);
+    m.data.bonusKeepsakes = 0;
+    expect(m.check(m.springNode)).toBe('points');
+    // Chosen per run, up to what's bought; it survives a reload.
+    m.setSpring(5);
+    expect(m.data.springOn).toBe(5);
+    m.setSpring(99);
+    expect(m.data.springOn).toBe(12);
+    const back = new Meta(new MemoryStore());
+    back.data = Meta.clean(JSON.parse(JSON.stringify(m.data)));
+    expect(back.data.spring).toBe(12);
+  });
+
+  it('adds workload on top of the house rules: harder stops, more coins, and keepsakes past workload 8', () => {
+    const base = Run.start({ seed: 's', trinkets: ['small_tray', 'narrow_counter', 'quick_tidy', 'deep_clean', 'look_alikes'], perk: null, areas: KITCHEN.areas, pool: [] });
+    const spring = Run.start({ seed: 's', trinkets: ['small_tray', 'narrow_counter', 'quick_tidy', 'deep_clean', 'look_alikes'], perk: null, areas: KITCHEN.areas, pool: [], spring: 4 });
+    expect(base.heat).toBe(8);
+    expect(spring.heat).toBe(12);
+    expect(spring.multiplier).toBeCloseTo(coinMultiplier(12));
+    expect(spring.profileFor(1).t).toBeGreaterThan(base.profileFor(1).t);
+    expect(Run.fromState(spring.toState(), AREAS)!.heat).toBe(12);
+    const m = new Meta(new MemoryStore());
+    expect(m.awardKeepsakes('kitchen:counter', 3, 12)).toBe(7);
+  });
+});
