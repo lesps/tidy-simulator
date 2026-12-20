@@ -4,7 +4,7 @@
 
 - Covering follows what's drawn. Spencer asked for tight overlap boxes. Before, every item was a circle and something counted as covered when two circles overlapped by a fifth: a knife lying beside another knife "covered" it with nothing drawn over it, and two bungee cords whose ends visibly crossed didn't block each other. Now each item's outline comes from its art (a 16 by 16 grid per sprite, `src/data/shapes.json`, rebuilt with `npm run shapes`), turned and mirrored as drawn, and an item is covered exactly when a later item's picture lies over its picture. Shaded items are now always really under something.
 - Taps are unchanged: still finger-sized, and still going to the uncovered item nearby.
-- Placement works out how deep things are buried as it goes instead of from scratch for every spot it tries, so the slowest stop is made faster than before (about 1.6 s in tests, was 1.7 s) even with the finer test. 64 of 72 sample stops land at their target difficulty (65 before). A stop in progress keeps its layout; only what covers what is worked out afresh.
+- Placement works out how deep things are buried as it goes instead of from scratch for every spot it tries, so stops are made about as fast as before (slowest about 1.7 s in tests) even with the finer test. A stack only grows where the new picture really lies over the one on top. 64 of 72 sample stops land at their target difficulty (65 before). A stop in progress keeps its layout; only what covers what is worked out afresh.
 
 ## 0.14.1 (2026-12-20)
 
