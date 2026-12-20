@@ -11,6 +11,8 @@ import { applyRule, replay } from '../src/gen/RoomRules';
 import { AREA_FURNITURE, PIECES, STYLES, forView, pileSurfaces, sceneFurniture, topScene } from '../src/data/furniture';
 import { PILE_HEIGHT, TOP_SCALE } from '../src/gen/LevelGenerator';
 import { ItemData } from '../src/core/Item';
+import { TOOLS } from '../src/data/tools';
+import { STOP_TAGS } from '../src/data/route';
 
 const manifest = JSON.parse(readFileSync('public/art/manifest.json', 'utf8')) as {
   items: Record<string, unknown>;
@@ -50,6 +52,11 @@ describe('rooms', () => {
       for (const a of room.areas) expect(art(`keepsake_${a.id.split(':')[1]}`), a.id).toBe(true);
       expect(slots[room.id], room.id).toBeTruthy();
     }
+  });
+
+  it('every shop tool and route badge has its art', () => {
+    for (const t of TOOLS) expect(art(t.icon), t.icon).toBe(true);
+    for (const t of STOP_TAGS) if (t.icon) expect(art(t.icon), t.icon).toBe(true);
   });
 
   it('every room but the Kitchen is a house plan node, and later rooms cost more', () => {

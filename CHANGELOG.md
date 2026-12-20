@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.1 (2026-12-20)
+
+- Art for the route badges (Extra messy, Light tidy, Yard sale, Heirloom, Helping hand) and the six combo tools (Clean streak, Sorting tray, Pack rat, Matching set, Elbow grease, Overtime), replacing the lettered stand-ins.
+- A badged stop on the route overview is now drawn as its badge, a little larger than a plain stop, so the badge reads at phone size; the stop you're on gets a gold ring.
+- A test checks that every shop tool and route badge has its art.
+
 ## 0.17.0 (2026-12-20)
 
 - Spring cleaning, a keepsake sink that never runs out. Spencer pointed out that keepsakes pile up once the house plan is bought. Each Spring cleaning level on the house plan costs a keepsake more than the last (3, 4, 5, ...) and lets runs take on one more point of workload beyond the house rules' cap of 8, with a little more mess per level. Pick the level for each run on Plan your run (− and +), from none to what you've bought. The extra workload pays coins like any other, and keepsake tiers carry on past 8 (10, 12, ...), so harder runs keep earning.

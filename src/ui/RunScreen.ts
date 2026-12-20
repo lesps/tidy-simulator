@@ -208,9 +208,9 @@ export class RunScreen extends MenuScreen {
     else note = tag.blurb;
     let tx = X + 56;
     if (tag.id !== 'plain') {
-      Icons.draw(ctx, a, tag.icon, tx + 8, y + 48, 18);
-      Text.draw(ctx, tag.name, tx + 20, y + 48, { size: 12, align: 'left', color: tag.hardness > 0 ? '#b8462b' : '#3c8545' });
-      tx += 26 + Text.width(ctx, tag.name, 12);
+      Icons.draw(ctx, a, tag.icon, tx + 9, y + 48, 20);
+      Text.draw(ctx, tag.name, tx + 22, y + 48, { size: 12, align: 'left', color: tag.hardness > 0 ? '#b8462b' : '#3c8545' });
+      tx += 28 + Text.width(ctx, tag.name, 12);
     }
     Text.draw(ctx, note, tx, y + 48, { size: 12, weight: 600, align: 'left', color: '#4a3a46', maxW: X + W - 10 - tx });
   }
@@ -252,17 +252,19 @@ export class RunScreen extends MenuScreen {
         const final = c === n - 1;
         const passed = c < s.stop && !res;
         ctx.globalAlpha = passed || (c === s.stop && s.status === 'map' && !reach.has(j)) ? 0.35 : 1;
-        const rad = final ? 12 : here ? 11 : 9;
+        const tag = stopTag(node.tag);
+        // A badged stop is drawn as its badge, big enough to read, with a gold ring when you're on it.
+        const badge = !res && tag.id !== 'plain';
+        const rad = final ? 12 : badge ? (here ? 14 : 13) : here ? 11 : 9;
         ctx.fillStyle = res ? (res.lost ? '#c9a9a0' : '#3c8545') : here ? '#f2b631' : '#fffdf7';
-        ctx.strokeStyle = '#2a1d2c';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = badge && here ? '#f2b631' : '#2a1d2c';
+        ctx.lineWidth = badge && here ? 3 : 2;
         ctx.beginPath();
         ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
         ctx.fill();
+        if (badge) Icons.draw(ctx, a, tag.icon, p.x, p.y, rad * 2 - 2);
         ctx.stroke();
-        const tag = stopTag(node.tag);
         if (res && !res.lost) Text.draw(ctx, String(res.stars), p.x, p.y + 1, { size: 10, color: '#fffdf7' });
-        else if (tag.id !== 'plain') Icons.draw(ctx, a, tag.icon, p.x, p.y, rad * 1.6);
         ctx.globalAlpha = 1;
         if (final) Text.draw(ctx, 'final', p.x, p.y + 22, { size: 10, weight: 700, color: '#76462e' });
       }),

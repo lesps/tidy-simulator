@@ -20194,6 +20194,215 @@
      0.594
     ]
    ]
+  },
+  "tag_messy": {
+   "file": "ui/tag_messy.png",
+   "fileHD": "ui/tag_messy@4x.png",
+   "hdScale": 4,
+   "name": "Extra messy",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    16.0,
+    16.0
+   ],
+   "bbox": [
+    0,
+    0,
+    31,
+    31
+   ],
+   "group": "route"
+  },
+  "tag_light": {
+   "file": "ui/tag_light.png",
+   "fileHD": "ui/tag_light@4x.png",
+   "hdScale": 4,
+   "name": "Light tidy",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    16.0,
+    16.0
+   ],
+   "bbox": [
+    0,
+    0,
+    31,
+    31
+   ],
+   "group": "route"
+  },
+  "tag_yard_sale": {
+   "file": "ui/tag_yard_sale.png",
+   "fileHD": "ui/tag_yard_sale@4x.png",
+   "hdScale": 4,
+   "name": "Yard sale",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    16.0,
+    16.0
+   ],
+   "bbox": [
+    0,
+    0,
+    31,
+    31
+   ],
+   "group": "route"
+  },
+  "tag_heirloom": {
+   "file": "ui/tag_heirloom.png",
+   "fileHD": "ui/tag_heirloom@4x.png",
+   "hdScale": 4,
+   "name": "Heirloom",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    16.0,
+    16.0
+   ],
+   "bbox": [
+    0,
+    0,
+    31,
+    31
+   ],
+   "group": "route"
+  },
+  "tag_helper": {
+   "file": "ui/tag_helper.png",
+   "fileHD": "ui/tag_helper@4x.png",
+   "hdScale": 4,
+   "name": "Helping hand",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    16.0,
+    16.0
+   ],
+   "bbox": [
+    0,
+    0,
+    31,
+    31
+   ],
+   "group": "route"
+  },
+  "tool_clean_streak": {
+   "file": "ui/tool_clean_streak.png",
+   "fileHD": "ui/tool_clean_streak@4x.png",
+   "hdScale": 4,
+   "name": "Clean streak",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    17.0,
+    16.5
+   ],
+   "bbox": [
+    3,
+    3,
+    30,
+    29
+   ],
+   "group": "tools"
+  },
+  "tool_sorting_tray": {
+   "file": "ui/tool_sorting_tray.png",
+   "fileHD": "ui/tool_sorting_tray@4x.png",
+   "hdScale": 4,
+   "name": "Sorting tray",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    15.5,
+    18.0
+   ],
+   "bbox": [
+    1,
+    9,
+    29,
+    26
+   ],
+   "group": "tools"
+  },
+  "tool_pack_rat": {
+   "file": "ui/tool_pack_rat.png",
+   "fileHD": "ui/tool_pack_rat@4x.png",
+   "hdScale": 4,
+   "name": "Pack rat",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    16.0,
+    17.0
+   ],
+   "bbox": [
+    3,
+    6,
+    28,
+    27
+   ],
+   "group": "tools"
+  },
+  "tool_matching_set": {
+   "file": "ui/tool_matching_set.png",
+   "fileHD": "ui/tool_matching_set@4x.png",
+   "hdScale": 4,
+   "name": "Matching set",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    16.0,
+    19.0
+   ],
+   "bbox": [
+    0,
+    9,
+    31,
+    28
+   ],
+   "group": "tools"
+  },
+  "tool_elbow_grease": {
+   "file": "ui/tool_elbow_grease.png",
+   "fileHD": "ui/tool_elbow_grease@4x.png",
+   "hdScale": 4,
+   "name": "Elbow grease",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    16.0,
+    19.5
+   ],
+   "bbox": [
+    1,
+    8,
+    30,
+    30
+   ],
+   "group": "tools"
+  },
+  "tool_overtime": {
+   "file": "ui/tool_overtime.png",
+   "fileHD": "ui/tool_overtime@4x.png",
+   "hdScale": 4,
+   "name": "Overtime",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    17.5,
+    17.0
+   ],
+   "bbox": [
+    3,
+    2,
+    31,
+    31
+   ],
+   "group": "tools"
   }
  }
 }
