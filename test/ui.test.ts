@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 // A canvas that draws nothing, so screens can run in tests without a browser.
 const ctx: Record<string | symbol, unknown> = new Proxy(
@@ -132,7 +132,7 @@ describe('screens', () => {
     const { app, store } = await boot();
     app.openSetup();
     frame(app);
-    expect(pressLabel(screenOf(app).rows, /^Wear$/)).toBe(true);
+    expect(pressLabel(screenOf(app).rows, /^Add$/)).toBe(true);
     frame(app);
     expect(app.meta.data.equipped.length).toBe(1);
     pressLabel(screenOf(app).footer, /Start the run/);
@@ -391,7 +391,12 @@ describe('screens', () => {
   it('when two baskets want an item, the choice pops up right beside it, within a short thumb reach', async () => {
     (globalThis as Record<string, unknown>).window ??= {};
     const { app } = await boot();
+    // A fixed run, so the stop surely has an item two baskets want.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_766_000_000_000);
+    const rnd = vi.spyOn(Math, 'random').mockReturnValue(0.42);
     app.startRun();
+    now.mockRestore();
+    rnd.mockRestore();
     app.playStop();
     await settle();
     const g = screenOf(app);
