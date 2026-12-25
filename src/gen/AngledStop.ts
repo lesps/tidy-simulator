@@ -237,6 +237,8 @@ export interface AngledTarget {
 export interface AngledArt {
   /** The room's backdrop: a file wider and taller than the room by its bleed (left, top). */
   background?: { id: string; bleed: [number, number] };
+  /** How wide the room is, when it isn't 640. */
+  width?: number;
   pieces: {
     name: string;
     X: number;
@@ -256,7 +258,7 @@ export interface AngledArt {
 export const SQUASHED = new Set(['cutter_star', 'cutter_heart', 'cutter_gingerbread', 'cutter_fluted', 'oven_mitt', 'rolling_pin', 'wooden_spoon', 'whisk', 'spoon', 'fork', 'knife', 'spatula', 'ladle', 'bread_baguette', 'banana']);
 
 /** How far an angled room may run on below the tray, for the player to drag up into reach. */
-export const STRIP = 120;
+export const STRIP = 130;
 
 /** What sits in a bag, a crate or on a piece's lower shelf goes before the piece's front. */
 const LOW = new Set(['inside', 'shelf', 'lower', 'under']);
@@ -334,7 +336,41 @@ export function buildTargetStop(
   opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined } = {},
 ): SceneStop {
   const c = targetComposition(target, art);
-  const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: 640, below: STRIP });
+  const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: art.width ?? 640, below: STRIP });
   if (art.background) stop.spec.backdrop = { sprite: art.background.id, x: -art.background.bleed[0], y: -art.background.bleed[1] };
   return stop;
+}
+
+/** The art side's furniture set, room plans and their slots, as synced. */
+export interface AngledSet {
+  set: Record<string, { size: { w: number; d: number; h: number }; pad: number; base: number; container: boolean; surfaces: Record<string, [number, number, number, number, number]>; layers: { layer: 'body' | 'front'; id: string; w: number; h: number }[] }>;
+  plans: Record<string, { name: string; backWall: number; room: { id: string; topLeft: [number, number] }; pieces: Record<string, { x: number; y: number }> }>;
+  slots: Record<string, AngledTarget['slots']>;
+}
+
+/**
+ * One room plan as an area to build from, cut to a window of the plan `width` wide from `x0`: its pieces
+ * placed from the set, its backdrop, and the slots whose things lie in the window and in reach.
+ */
+export function planArea(data: AngledSet, key: string, x0 = 0, width = 640, lowest = CAMERA.floorY + 20): { target: AngledTarget; art: AngledArt } {
+  const plan = data.plans[key]!;
+  const pieces = Object.entries(plan.pieces).map(([name, at]) => {
+    const p = data.set[name]!;
+    const body = p.layers[0]!;
+    return {
+      name,
+      X: at.x,
+      Y: at.y,
+      d: p.size.d,
+      split: p.container,
+      x: at.x + CAMERA.dx * at.y - p.pad - x0,
+      y: CAMERA.floorY - CAMERA.dy * at.y - p.base,
+      w: body.w,
+      hpx: body.h,
+      layers: p.layers.map((l) => ({ layer: l.layer, id: l.id })),
+      surfaces: p.surfaces,
+    };
+  });
+  const slots = data.slots[key]!.filter((s) => s.screen[0] >= x0 + 6 && s.screen[0] <= x0 + width - 6 && s.screen[1] <= lowest).map((s) => ({ ...s, screen: [s.screen[0] - x0, s.screen[1]] as [number, number] }));
+  return { target: { slots }, art: { pieces, width, background: { id: plan.room.id, bleed: [-plan.room.topLeft[0] + x0, -plan.room.topLeft[1]] } } };
 }

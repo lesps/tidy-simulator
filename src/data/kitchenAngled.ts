@@ -3,12 +3,13 @@
  * box furniture drawn from the art sketch's numbers, three room plans, and the current Kitchen scenes
  * moved onto whatever surface fits them.
  */
-import type { AngledArea, AngledArt, AngledTarget, SceneFile } from '../gen/AngledStop';
+import type { AngledArea, AngledArt, AngledSet, AngledTarget, SceneFile } from '../gen/AngledStop';
 import { registerMask } from '../core/Occlusion';
 import scenes from './scenes/kitchen-scenes.json';
 import target from './scenes/kitchen-angled-target.json';
 import art from './scenes/kitchen-angled-art.json';
 import oldSizes from './scenes/kitchen-sizes.json';
+import setData from './scenes/kitchen-angled-set.json';
 
 const WHITE: [string, string, string] = ['#fffbf4', '#ece6dc', '#cfc7bd'];
 const HONEY: [string, string, string] = ['#f0c993', '#d29a62', '#a66d3f'];
@@ -49,5 +50,16 @@ export const ANGLED_SIZES: Record<string, number> = (() => {
   const seen = new Map<string, number[]>();
   for (const s of KITCHEN_TARGET.slots) seen.set(s.id, [...(seen.get(s.id) ?? []), s.px]);
   for (const [k, v] of seen) out[k] = v.sort((a, b) => a - b)[Math.floor(v.length / 2)]!;
+  return out;
+})();
+
+/** The art side's Kitchen furniture set and room plans. */
+export const KITCHEN_SET = setData as unknown as AngledSet;
+for (const p of Object.values(KITCHEN_SET.set)) for (const l of p.layers as { id: string; w: number; h: number; mask?: string }[]) if (l.mask) registerMask(l.id, l.w, l.h, l.mask);
+
+/** One size per kind in the plans: the size the art drew it. */
+export const PLAN_SIZES: Record<string, number> = (() => {
+  const out: Record<string, number> = { ...ANGLED_SIZES };
+  for (const slots of Object.values(KITCHEN_SET.slots)) for (const s of slots) out[s.id] = s.px;
   return out;
 })();

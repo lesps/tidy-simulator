@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../src/data/catalog';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { drawKey, project, standInLayers, surfacesOf, thingKey, type Piece } from '../src/gen/Angled';
-import { buildAngledStop, buildTargetStop, compose, targetComposition } from '../src/gen/AngledStop';
-import { ANGLED_SIZES, KITCHEN_ANGLED, KITCHEN_ANGLED_ART, KITCHEN_TARGET } from '../src/data/kitchenAngled';
+import { buildAngledStop, buildTargetStop, compose, planArea, targetComposition } from '../src/gen/AngledStop';
+import { ANGLED_SIZES, KITCHEN_ANGLED, KITCHEN_ANGLED_ART, KITCHEN_SET, KITCHEN_TARGET, PLAN_SIZES } from '../src/data/kitchenAngled';
 import { replay } from '../src/gen/RoomRules';
 import { Rng } from '../src/gen/Rng';
 import { Level } from '../src/core/Level';
@@ -161,5 +161,19 @@ describe('how bare an angled stop looks', () => {
     expect(gentle.spec.items.length).toBe(hard.spec.items.length);
     const floor = (s: typeof gentle) => bareness(s.spec.items, s.spec.furniture ?? [], KITCHEN_ANGLED_ART).find((b) => b.id === 'floor')!;
     expect(Math.abs(floor(gentle).bare - floor(hard).bare)).toBeLessThan(0.05);
+  }, 120000);
+});
+
+describe("the art side's room plans", () => {
+  it('builds a smaller room from a plan, as full as it, in the band at most stops', () => {
+    const { target, art: a } = planArea(KITCHEN_SET, 'a', 40, 480, 580);
+    const runs = [0.2, 0.8].map((t) => buildTargetStop(target, a, CATALOG, curve.profileAt(t), art, `plan:${t}`, { playouts: 16, sizes: PLAN_SIZES, poseOf: (k) => KITCHEN_INTENT.pose[k] }));
+    for (const s of runs) {
+      expect(s.spec.width).toBe(480);
+      expect(replay(s.spec, s.witness)).not.toBeNull();
+      expect(s.spec.items.every((it) => 30 + it.x * 300 < 480)).toBe(true);
+    }
+    expect(runs[0]!.spec.items.length).toBe(runs[1]!.spec.items.length);
+    expect(runs.filter((s) => s.inBand).length).toBeGreaterThanOrEqual(1);
   }, 120000);
 });

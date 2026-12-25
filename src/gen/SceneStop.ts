@@ -270,7 +270,7 @@ function fill(
   slots: readonly ComposedSlot[],
   catalog: ItemCatalog,
   artOf: (kind: string) => SpriteArt,
-  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; angled?: FurnitureData[]; below?: number },
+  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; angled?: FurnitureData[]; below?: number; width?: number },
   rng: Rng,
 ): { items: Item[]; kept: ComposedSlot[] } {
   // One size per kind, whatever slot it fills; the kind drawn in a slot keeps the size it was drawn at.
@@ -317,7 +317,7 @@ function fill(
   const boxes = new Map(placed.map((p) => [p, drawnBox(p.it, artOf(p.it.kind))]));
   const inRoom = (p: (typeof placed)[number]) => {
     const d = boxes.get(p)!;
-    return d.left >= ROOM_BOX.left && d.right <= ROOM_BOX.right && d.top >= ROOM_BOX.top && d.bottom <= ROOM_BOX.bottom + (opts.below ?? 0);
+    return d.left >= ROOM_BOX.left && d.right <= (opts.width ?? ROOM_BOX.right) && d.top >= ROOM_BOX.top && d.bottom <= ROOM_BOX.bottom + (opts.below ?? 0);
   };
   // What a thing on an upper layer rests on: lower things its base lands on.
   const restsOn = (p: (typeof placed)[number]) => {
