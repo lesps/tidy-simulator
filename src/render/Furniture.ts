@@ -18,6 +18,15 @@ export function parseSprite(sprite: string): { piece: string; style: string } {
 }
 
 /** Draws one piece into its box: the art when it's in, otherwise a simple stand-in of the right shape. */
+/** A bag's or crate's front, drawn again over the things inside it. */
+export function drawFurnitureFront(ctx: CanvasRenderingContext2D, assets: AssetLoader, f: FurnitureData): void {
+  if (f.front === undefined || !assets.has(f.sprite)) return;
+  const s = assets.get(f.sprite);
+  const k = f.w / s.w;
+  const sy = f.front * s.h;
+  s.drawSlice(ctx, 0, sy, s.w, s.h - sy, f.x, f.y + sy * k, f.w, (s.h - sy) * k);
+}
+
 export function drawFurniture(ctx: CanvasRenderingContext2D, assets: AssetLoader, f: FurnitureData): void {
   if (assets.has(f.sprite)) {
     const s = assets.get(f.sprite);

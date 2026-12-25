@@ -9,7 +9,7 @@ import { AssetLoader } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
 import { BoardLayout, Point, VIEW_W } from './Layout';
 import { easeBack, Motion } from './Motion';
-import { drawFurniture } from './Furniture';
+import { drawFurniture, drawFurnitureFront } from './Furniture';
 
 const CLOSE_HOLD = 0.45;
 const CLOSE_LEAVE = 0.3;
@@ -517,7 +517,18 @@ export class BoardView {
       if (c.kind === 'chest' && !c.open) this.assets.get('ui_lock_badge').draw(ctx, at.x + 26, at.y - 22, 1.2);
     }
     const all = pile.items();
+    // A bag's or crate's front goes over what's inside it, before anything in front of it is drawn.
+    const fronts = this.level.furniture.filter((f) => f.front !== undefined && (f.frontZ ?? -1) >= 0).sort((a, b) => a.frontZ! - b.frontZ!);
+    const frontsUpTo = (z: number) => {
+      while (fronts.length && fronts[0]!.frontZ! < z) {
+        ctx.save();
+        ctx.translate(-this.cam, 0);
+        drawFurnitureFront(ctx, this.assets, fronts.shift()!);
+        ctx.restore();
+      }
+    };
     all.forEach((it, rank) => {
+      frontsUpTo(it.z);
       if (it.hidden || this.hidden.has(`p${it.id}`)) return;
       const base = this.itemPoint(it);
       const reach = this.layout.radiusPx(it.r) * 1.6;
@@ -554,6 +565,7 @@ export class BoardView {
       if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, r);
       ctx.globalAlpha = 1;
     });
+    frontsUpTo(Infinity);
   }
 
   /**

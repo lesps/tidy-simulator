@@ -29,6 +29,12 @@ export interface FurnitureData {
   h: number;
   /** Seen from above (the overhead art); a stand-in is drawn to match. */
   top?: boolean;
+  /**
+   * A bag or crate: how far down its art (0 to 1) its front starts, drawn again over the things inside
+   * it, which are those drawn before `frontZ`.
+   */
+  front?: number;
+  frontZ?: number;
 }
 
 /** One step of a perfect run: tap an item, or open a drawer by its id. */

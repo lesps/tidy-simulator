@@ -33,6 +33,14 @@ export interface ComposedSlot {
   /** Draw order where the artist set it; otherwise by layer, then front over back. */
   z?: number | null;
   required?: boolean;
+  /** In a bag or crate: drawn before its front, so it sits inside, and turned less. */
+  inside?: boolean;
+  /** On a shelf board: the room up to the board above, so nothing taller goes there. */
+  maxPx?: number;
+  /** The slot's own id in its scene, which another slot's `twin` names. */
+  slot?: string;
+  /** Another slot's id that takes the same kind. */
+  twin?: string;
 }
 
 export interface ComposedScene {
@@ -142,7 +150,7 @@ export function buildSceneStop(
       items: items.map((it) => it.toData()),
       baskets: built.baskets,
       stacks: [],
-      furniture: area.furniture.map(([sprite, x, y]) => ({ sprite, x, y, ...(opts.furniture?.(sprite) ?? { w: 0, h: 0 }), top: true }) as FurnitureData),
+      furniture: furnish(area, items, kept, opts.furniture),
       width: 640,
     };
     const grade = grader.grade(Level.fromSpec(spec), r.fork('grade'));
@@ -162,6 +170,19 @@ export function buildSceneStop(
   }
   if (!best) throw new Error(`could not build a stop from scenes for ${seed}`);
   return best;
+}
+
+/**
+ * The area's furniture. A bag or crate (one the art gives a front for) has its front drawn again over
+ * the things inside it: those from `inside` slots within its width, all drawn before `frontZ`.
+ */
+function furnish(area: ComposedArea, items: readonly Item[], slots: readonly ComposedSlot[], size?: (sprite: string) => { w: number; h: number }): FurnitureData[] {
+  return area.furniture.map(([sprite, x, y, front]) => {
+    const f: FurnitureData = { sprite, x, y, ...(size?.(sprite) ?? { w: 0, h: 0 }), top: true };
+    if (front === null || front === undefined) return f;
+    const inside = items.filter((it, i) => slots[i]!.inside && PILE_X + it.x * PILE_W >= x && PILE_X + it.x * PILE_W <= x + f.w);
+    return { ...f, front, frontZ: inside.length ? Math.max(...inside.map((it) => it.z)) + 0.5 : -1 };
+  });
 }
 
 /** The slots a stop fills: all the required ones and most of the rest. */
@@ -214,7 +235,9 @@ function fill(
   opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined },
   rng: Rng,
 ): { items: Item[]; kept: ComposedSlot[] } {
-  const sizeOf = (kind: string, s: ComposedSlot) => opts.sizes?.[kind] ?? s.size;
+  // One size per kind, whatever slot it fills; the kind drawn in a slot keeps the size it was drawn at.
+  const sizeOf = (kind: string, s: ComposedSlot) => (kind === s.fill ? s.size : opts.sizes?.[kind] ?? s.size);
+  const twinOf = new Map<string, string>();
   const placed: { s: ComposedSlot; it: Item }[] = [];
   for (const s of slots) {
     // A swap keeps the drawing's look: the same pose as the kind drawn there (or as the slot, where the
@@ -225,18 +248,25 @@ function fill(
       const ratio = sizeOf(k, s) / s.size;
       const same =
         pose === undefined || (drawnPose !== undefined ? poseClass(pose) === poseClass(drawnPose) : poseClass(pose) === poseClass(s.pose) || (Math.abs(s.lean) >= 60 && pose === 'stand'));
-      return same && ratio > 0.6 && ratio < 1.5;
+      // On a shelf, nothing taller than the room up to the board above.
+      const art = artOf(k);
+      const b = art.bbox;
+      const tall = b ? (sizeOf(k, s) * (b[3]! - b[1]!)) / Math.max(b[2]! - b[0]!, b[3]! - b[1]!) : sizeOf(k, s);
+      return same && ratio > 0.6 && ratio < 1.5 && (s.maxPx === undefined || tall <= s.maxPx);
     };
     const kinds = kindsFor(s.kinds, catalog).filter(fits);
     if (!kinds.length) continue;
-    const kind = kinds.includes(s.fill) && rng.chance(KEEP_DRAWN) ? s.fill : rng.pick(kinds);
+    const twin = s.slot ? twinOf.get(s.slot) : undefined;
+    const kind = twin && kinds.includes(twin) ? twin : kinds.includes(s.fill) && rng.chance(KEEP_DRAWN) ? s.fill : rng.pick(kinds);
+    if (s.twin) twinOf.set(s.twin, kind);
     const art = artOf(kind);
     const r = pxToRadius(art, sizeOf(kind, s));
     const base = (s.y - PILE_Y) / PILE_W;
     const hh = halfHeight(art, r);
     const y = s.anchor === 'base' ? base - hh : base;
     const it = new Item(0, kind, (s.x - PILE_X) / PILE_W, y, 0, r);
-    const lean = s.lean + (rng.next() - 0.5) * 6;
+    // Things in a bag or crate barely turn; anything else a little either way.
+    const lean = s.lean + (rng.next() - 0.5) * (s.inside ? 4 : 6);
     if (Math.abs(lean) > 0.5) it.tilt = (lean * Math.PI) / 180;
     if (s.flip) it.flip = true;
     // Its shadow sits where it meets what's under it: under a standing thing's base, under the middle of one lying down.
