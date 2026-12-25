@@ -18,9 +18,11 @@ export const across = (row: number, width: number) => (width === 1 ? 0.5 : row /
  * the end. Each stop leads to the one or two nearest it in the next row, and every stop can be
  * reached, so the path is chosen one stop at a time but can be planned ahead.
  */
-export function makeRoute(areas: readonly Area[], stops: number, rng: Rng, gentle = false): RouteNode[][] {
-  const widths = Array.from({ length: stops }, (_, i) => (i === stops - 1 ? 1 : gentle && i === 0 ? 2 : rng.chance(0.55) ? 3 : 2));
-  const dealt = deal(areas, widths.reduce((a, b) => a + b, 0), rng);
+export function makeRoute(areas: readonly Area[], stops: number, rng: Rng, gentle = false, big?: { area: string; at: number }): RouteNode[][] {
+  const widths = Array.from({ length: stops }, (_, i) => (i === stops - 1 ? 1 : gentle && i === 0 ? 2 : big?.at === i ? 2 : rng.chance(0.55) ? 3 : 2));
+  // The big room has its own row: two ways into it, with different badges. Every other row deals the short stops.
+  const short = big ? areas.filter((a) => a.id !== big.area) : areas;
+  const dealt = deal(short, widths.reduce((a, b, i) => a + (big?.at === i ? 0 : b), 0), rng);
   const tags = STOP_TAGS.filter((t) => !(gentle && t.hard));
   const route: RouteNode[][] = [];
   let at = 0;
@@ -35,10 +37,10 @@ export function makeRoute(areas: readonly Area[], stops: number, rng: Rng, gentl
         tag = pickWeighted(open, rng).id;
         used.add(tag);
       }
-      row.push({ area: dealt[at++]!.id, tag, next: [] });
+      row.push({ area: big?.at === i ? big.area : dealt[at++]!.id, tag, next: [] });
     }
     // Two stops side by side are never the same room.
-    for (let j = 1; j < row.length; j++) if (row[j]!.area === row[j - 1]!.area) row[j]!.area = (areas.find((a) => a.id !== row[j - 1]!.area) ?? areas[0]!).id;
+    if (big?.at !== i) for (let j = 1; j < row.length; j++) if (row[j]!.area === row[j - 1]!.area) row[j]!.area = (short.find((a) => a.id !== row[j - 1]!.area) ?? short[0]!).id;
     route.push(row);
   }
   for (let i = 0; i + 1 < stops; i++) link(route[i]!, route[i + 1]!, rng);

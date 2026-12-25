@@ -23,6 +23,8 @@ beforeAll(() => {
   Object.assign(globalThis, {
     document: { createElement: el, addEventListener() {}, visibilityState: 'visible', body: { append() {} } },
     matchMedia: () => ({ matches: false }),
+    // Runs of short stops, as before the big Kitchen; its own test below plays it.
+    location: { search: '?flat' },
   });
 });
 
@@ -542,3 +544,48 @@ describe('screens', () => {
   });
 });
 
+
+describe('the big Kitchen on screen', () => {
+  it('breaks for the shop a third of the way in, and goes back into the room where it was left', async () => {
+    (globalThis as Record<string, unknown>).location = { search: '' };
+    try {
+      const { app } = await boot();
+      app.startRun();
+      const run = app.run!;
+      expect(run.state.big).toBe('kitchen:counter');
+      expect(run.stopCount).toBe(3);
+      // Straight to the big room, the middle stop.
+      run.state.stop = 1;
+      run.state.path = [0, 0];
+      run.state.areas[1] = 'kitchen:counter';
+      app.playStop();
+      await settle();
+      frame(app, 2);
+      let g = screenOf(app);
+      expect(g.level.search).toBe(true);
+      expect(g.level.parts.length).toBe(2);
+      for (let m = 0; m < 700 && !g.overlay; m++) {
+        move(g);
+        frame(app, 3);
+      }
+      frame(app, 12);
+      expect(g.overlay).toBeTruthy();
+      expect(g.level.partsDone).toBe(1);
+      expect(run.state.midway).toBe(true);
+      g.ending.actions[0].run();
+      await settle();
+      const shop = screenOf(app);
+      expect(shop.constructor.name).toBe('RunScreen');
+      expect(pressLabel(shop.footer, /Back to the Kitchen/)).toBe(true);
+      await settle();
+      frame(app, 2);
+      g = screenOf(app);
+      expect(g.constructor.name).toBe('GameScreen');
+      expect(g.level.partsDone).toBe(1);
+      expect(g.overlay).toBeFalsy();
+      expect(run.state.stop).toBe(1);
+    } finally {
+      (globalThis as Record<string, unknown>).location = { search: '?flat' };
+    }
+  }, 180000);
+});

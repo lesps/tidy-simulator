@@ -68,3 +68,41 @@ describe('the big room, for searching', () => {
     for (const id of w.slice(0, 6)) expect(at(id)[0]).toBeLessThan(360);
   });
 });
+
+describe("a long stop's parts", () => {
+  it('breaks into thirds as baskets fill, once each, and keeps count through a save', () => {
+    const { target, art: a } = planArea(KITCHEN_SET, 'c', ...BIG_ROOM);
+    const stop = buildTargetStop(target, a, CATALOG, curve.profileAt(0.5), art, 'parts', { playouts: 8, sizes: PLAN_SIZES, poseOf: (k) => KITCHEN_INTENT.pose[k] });
+    const n = stop.spec.baskets.length;
+    expect(stop.spec.parts).toEqual([Math.round(n / 3), Math.round((2 * n) / 3)]);
+    let lv = Level.fromSpec(stop.spec);
+    const parts: number[] = [];
+    stop.witness.forEach((id, i) => {
+      const dests = lv.destinations(id);
+      for (const e of lv.place(id, dests.length ? { basket: dests[0]! } : 'tray')) if (e.type === 'partDone') parts.push(e.part);
+      if (i === 100) lv = Level.fromState(JSON.parse(JSON.stringify(lv.toState())));
+    });
+    expect(lv.isComplete).toBe(true);
+    expect(parts).toEqual([1, 2]);
+    expect(lv.partsDone).toBe(2);
+  }, 60000);
+});
+
+describe('spills in a long stop', () => {
+  it('start over at each break for losing, while stars count them all', () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ id: i, kind: i < 6 ? 'apple' : 'pear', x: (i % 6) * 0.15, y: Math.floor(i / 6) * 0.5, z: i, r: 0.04 }));
+    const lv = Level.fromSpec({ trayCapacity: 1, window: 1, items, baskets: [['apple', 'apple', 'apple'], ['pear', 'pear', 'pear'], ['apple', 'apple', 'apple'], ['pear', 'pear', 'pear']], parts: [1] });
+    // Two spills in the first part: pears into a full tray.
+    lv.place(6, 'tray');
+    lv.place(7, 'tray');
+    lv.place(8, 'tray');
+    expect(lv.overflows).toBe(2);
+    expect(lv.spillsLeft).toBe(1);
+    for (const id of [0, 1, 2]) lv.place(id, { basket: 0 });
+    expect(lv.partsDone).toBe(1);
+    expect(lv.spillsLeft).toBe(3);
+    expect(lv.isFailed).toBe(false);
+    expect(Level.fromState(JSON.parse(JSON.stringify(lv.toState()))).spillsLeft).toBe(3);
+    expect(lv.stars).toBe(1);
+  });
+});

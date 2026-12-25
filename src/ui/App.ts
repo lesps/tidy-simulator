@@ -6,7 +6,10 @@ import { KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES } from '../data/kitchenAngled';
 import { BIG_ROOM, buildTargetStop, planArea, planFor, type AngledArea } from '../gen/AngledStop';
 
 /** The angled camera, on only for a look while it's built: `?angled` in the address. */
-const ANGLED_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).has('angled');
+/** The area played as the big angled room. */
+const BIG_AREA = 'kitchen:counter';
+/** The Kitchen counter is the big angled room; `?flat` in the address plays it the old way. */
+const angledOn = () => !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('flat'));
 import { RUN_ROOMS } from '../data/rooms';
 import { DifficultyCurve } from '../gen/DifficultyCurve';
 import { GENERATOR_VERSION, LevelGenerator, TOP_SCALE } from '../gen/LevelGenerator';
@@ -242,7 +245,8 @@ export class App {
     const areas = meta.rooms.flatMap((id) => RUN_ROOMS.find((r) => r.id === id)?.areas ?? []);
     const seed = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
     const gentle = this.firstRun;
-    this.run = Run.start({ seed, trinkets: meta.data.equipped, perk: meta.data.perk, areas, pool: meta.tools, gentle, spring: gentle ? 0 : meta.data.springOn });
+    const big = angledOn() && areas.some((a) => a.id === BIG_AREA) ? BIG_AREA : undefined;
+    this.run = Run.start({ seed, trinkets: meta.data.equipped, perk: meta.data.perk, areas, pool: meta.tools, gentle, spring: gentle ? 0 : meta.data.springOn, big });
     this.saveRun();
     this.openRun();
   }
@@ -303,12 +307,9 @@ export class App {
   }
 
   /** How much bigger items are drawn in a wide room: less in one built from scenes, so its furniture fills up. */
-  /**
-   * The angled camera's area for an area id, while it's being built: only with `?angled` in the address,
-   * and only the Kitchen so far. Stops already made keep the camera they were made with.
-   */
+  /** The angled camera's area for an area id: the Kitchen counter, unless `?flat` is in the address. Stops already made keep the camera they were made with. */
   private angledOf(areaId: string): AngledArea | null {
-    if (!ANGLED_ON || areaId !== 'kitchen:counter') return null;
+    if (!angledOn() || areaId !== BIG_AREA) return null;
     return KITCHEN_ANGLED;
   }
 

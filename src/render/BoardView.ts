@@ -7,7 +7,7 @@ import { TIPPED_HALF } from '../gen/Settle';
 import { Basket, CATEGORY } from '../core/Basket';
 import { AssetLoader } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
-import { BoardLayout, Point, VIEW_W } from './Layout';
+import { BoardLayout, FRAME_H, Point, VIEW_W } from './Layout';
 import { easeBack, Motion } from './Motion';
 import { furnitureOver } from '../core/Occlusion';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
@@ -602,7 +602,8 @@ export class BoardView {
       if (it.hidden || this.hidden.has(`p${it.id}`)) return;
       const base = this.itemPoint(it);
       const reach = this.layout.radiusPx(it.r) * 1.6;
-      if (base.x + reach < 0 || base.x - reach > VIEW_W) return;
+      // Only what's on screen is drawn: a big room has hundreds of things off it.
+      if (base.x + reach < 0 || base.x - reach > VIEW_W || base.y + reach < 0 || base.y - reach * 1.5 > FRAME_H) return;
       const x = base.x + this.wiggleOffset(it.id);
       const sprite = this.assets.get(it.look ?? it.kind);
       const intro = this.introFor(rank, all.length);

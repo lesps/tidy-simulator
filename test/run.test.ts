@@ -12,7 +12,7 @@ import { Rng } from '../src/gen/Rng';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { deal } from '../src/run/Deck';
 import { coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS } from '../src/run/Modifier';
-import { migrateRun, Run, RUN_VERSION } from '../src/run/Run';
+import { BASE_PAY, BIG_UNITS, migrateRun, Run, RUN_VERSION } from '../src/run/Run';
 import { Scorer } from '../src/run/Scorer';
 import { makeRoute } from '../src/run/Route';
 import { MAX_LIVES } from '../src/data/route';
@@ -619,5 +619,75 @@ describe('spring cleaning', () => {
     expect(Run.fromState(spring.toState(), AREAS)!.heat).toBe(12);
     const m = new Meta(new MemoryStore());
     expect(m.awardKeepsakes('kitchen:counter', 3, 12)).toBe(7);
+  });
+});
+
+describe('a run with a big room', () => {
+  const areas = RUN_ROOMS.slice(0, 3).flatMap((r) => r.areas);
+  const start = (extra: Partial<Parameters<typeof Run.start>[0]> = {}) =>
+    Run.start({ seed: 'big', trinkets: [], perk: null, areas, pool: TOOLS.map((t) => t.id), big: 'kitchen:counter', ...extra });
+
+  it('has three stops: short ones either side of two ways into the big room', () => {
+    const r = start();
+    const route = r.state.route!;
+    expect(route.length).toBe(3);
+    expect(route[1]!.length).toBe(2);
+    expect(route[1]!.every((n) => n.area === 'kitchen:counter')).toBe(true);
+    expect(route[1]![0]!.tag === 'plain' && route[1]![1]!.tag === 'plain').toBe(false);
+    for (const i of [0, 2]) expect(route[i]!.every((n) => n.area !== 'kitchen:counter')).toBe(true);
+    // Longer and shorter runs keep the big room near the middle.
+    expect(start({ trinkets: ['long_lease'] }).state.route!.length).toBe(6);
+    expect(start({ trinkets: ['quick_tidy'] }).state.route!.length).toBe(2);
+  });
+
+  it('opens the shop at the big room\'s breaks, goes back to it, and pays about as much as the stops it stands for', () => {
+    const r = start();
+    const tally = (combos: number, stars = 0) => ({ stars, combos, bestStreak: 4, parks: 3, sweets: 0, kinds: [] });
+    r.beginStop({} as never);
+    r.finishStop(tally(0, 3));
+    r.leaveShop();
+    expect(r.isBig).toBe(true);
+    r.beginStop({ level: {} } as never);
+    const before = r.state.coins;
+    const a = r.breakStop(tally(1));
+    expect(r.state.status).toBe('shop');
+    expect(r.state.midway).toBe(true);
+    expect(r.state.offers.length).toBeGreaterThan(0);
+    r.leaveShop();
+    expect(r.state.status).toBe('playing');
+    expect(r.state.stop).toBe(1);
+    const b = r.breakStop(tally(1));
+    r.leaveShop();
+    // The end pays only what came after the last break: no combo paid twice.
+    const c = r.finishStop(tally(2, 3));
+    expect(r.state.results[1]!.coins).toBe(a + b + c);
+    expect(r.state.coins - before).toBe(a + b + c);
+    // Three breaks' worth plus one more base: like the four short stops it stands for.
+    const p = r.state.results[1]!.tag === 'messy' ? 1.5 : r.state.results[1]!.tag === 'light' ? 0.5 : 1;
+    expect(a + b + c).toBe(Math.round((BASE_PAY + 1) * p) + Math.round(BASE_PAY * p) + Math.round((BASE_PAY + 3 + 1) * p) + BASE_PAY);
+    expect(r.state.status).toBe('shop');
+    expect(r.state.midway).toBeUndefined();
+  });
+
+  it('reads back a run saved partway through the big room', () => {
+    const r = start();
+    r.beginStop({} as never);
+    r.finishStop({ stars: 3, combos: 0, bestStreak: 0, parks: 0, sweets: 0, kinds: [] });
+    r.leaveShop();
+    r.beginStop({ level: {} } as never);
+    r.breakStop({ stars: 0, combos: 1, bestStreak: 4, parks: 0, sweets: 0, kinds: [] });
+    const back = Run.fromState(JSON.parse(JSON.stringify(r.toState())), new Set(areas.map((a) => a.id)))!;
+    expect(back.state.midway).toBe(true);
+    expect(back.state.breaks).toBe(1);
+    expect(back.state.big).toBe('kitchen:counter');
+  });
+});
+
+describe('keepsakes from a big room', () => {
+  it('3 stars there earn as many keepsakes as the short stops it stands for, once each, and the room still reads as tidied', () => {
+    const m = new Meta(new MemoryStore());
+    expect(m.awardKeepsakes('kitchen:counter', 3, 0, BIG_UNITS)).toBe(BIG_UNITS);
+    expect(m.awardKeepsakes('kitchen:counter', 3, 0, BIG_UNITS)).toBe(0);
+    expect(m.hasKeepsake('kitchen:counter')).toBe(true);
   });
 });

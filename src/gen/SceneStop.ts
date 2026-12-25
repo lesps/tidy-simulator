@@ -2,6 +2,7 @@ import { hiddenByFurniture } from '../core/Occlusion';
 import { Item, ItemData } from '../core/Item';
 import { ItemCatalog } from '../core/ItemCatalog';
 import { FurnitureData, Level, ROOM_W } from '../core/Level';
+import { LIMITS } from '../run/Modifier';
 import { LayeredPile } from '../core/Pile';
 import { DifficultyProfile } from './DifficultyCurve';
 import { Grade, Grader } from './Grader';
@@ -95,6 +96,10 @@ const PILE_Y = 150;
 const PILE_W = 300;
 /** How many tries a stop gets to land in its difficulty band. */
 const ATTEMPTS = 24;
+/** Baskets on show in a room for searching: as many as fit across the screen. */
+const SEARCH_WINDOW = 4;
+/** Tray slots a room for searching may add, in all, when grading says it is still too hard. */
+const SEARCH_TRAY_EXTRA = 2;
 /** Tries before a long stop settles for one just outside its band. */
 const SEARCH_ATTEMPTS = 6;
 /** How far outside the band counts as within grading noise for a long stop. */
@@ -158,16 +163,14 @@ export function buildSceneStop(
   const slots = area.scenes.flatMap((s) => s.slots).filter((s) => kindsFor(s.kinds, catalog).length > 0);
   const [lo, hi] = profile.targetBand;
   let outOfOrder = profile.outOfOrder;
-  // A room bigger than the screen shows a basket more from the start: more to look for at once.
-  let window = profile.window + (opts.search ? 1 : 0);
+  // A room bigger than the screen shows a basket more from the start (as many as fit across): more to look for at once.
+  const maxWindow = opts.search ? SEARCH_WINDOW : profile.window + (opts.angled ? 1 : 0);
+  let window = opts.search ? Math.min(SEARCH_WINDOW, profile.window + 1) : profile.window;
   let traySlack = profile.traySlack;
   // Still too hard with everything else eased, in a room that long: one more tray slot.
   let trayExtra = 0;
   // A long gentle stop starts where its easing always ends up, which saves building it several times.
-  if (opts.search && profile.t < 0.3) {
-    window++;
-    trayExtra = 1;
-  }
+  if (opts.search && profile.t < 0.3) trayExtra = 1;
   // Still too hard with everything eased: a shorter stop, a tenth fewer things at a time.
   let thin = 1;
   let best: SceneStop | null = null;
@@ -190,7 +193,8 @@ export function buildSceneStop(
       stacks: [],
       furniture: opts.angled ? layersAmong(opts.angled, kept) : furnish(area, items, kept, opts.furniture),
       width: opts.width ?? 640,
-      ...(opts.search ? { search: true } : {}),
+      // A long stop for searching breaks into thirds, with the shop open between them.
+      ...(opts.search ? { search: true, parts: [Math.round(built.baskets.length / 3), Math.round((2 * built.baskets.length) / 3)] } : {}),
     };
     // The room runs on under the tray only as far as something lies there.
     if (opts.below) {
@@ -211,9 +215,9 @@ export function buildSceneStop(
       if (outOfOrder < 0.9) outOfOrder = Math.min(0.9, outOfOrder + 0.1);
       else if (traySlack > 0) traySlack--;
       else if (window > 2) window--;
-    } else if (window < profile.window + (opts.angled ? 1 : 0) + (opts.search ? 1 : 0)) window++;
+    } else if (window < maxWindow) window++;
     else if (traySlack < profile.traySlack + (opts.angled ? 2 : 0)) traySlack++;
-    else if (opts.search && trayExtra < 1) trayExtra++;
+    else if (opts.search && trayExtra < SEARCH_TRAY_EXTRA && profile.trayCapacity + trayExtra < LIMITS.trayMax) trayExtra++;
     else if (outOfOrder > 0) outOfOrder = Math.max(0, outOfOrder - 0.1);
     else if (!opts.angled && thin > 0.6) thin -= 0.1;
   }

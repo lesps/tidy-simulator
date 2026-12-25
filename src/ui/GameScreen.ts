@@ -112,6 +112,8 @@ export class GameScreen implements Screen {
     this.hud = new ButtonGroup([new Button(10, 8, 44, 32, '‹', () => this.leave(), QUIET), ...this.toolButtons.values()]);
     // A level picked up already lost or won goes straight to its ending card.
     if (this.level.isFailed) this.lose();
+    // One picked up past a break it hasn't taken takes it now.
+    else if (this.mode.partDone && this.level.partsDone > (this.mode.breaksTaken ?? 0)) this.takeBreak(this.level.partsDone);
     this.persist();
   }
 
@@ -145,7 +147,7 @@ export class GameScreen implements Screen {
       } else if (fresh && this.board.maxCam > 0 && !this.panned) {
         // A room wider than the screen says so once, at the start.
         this.tipsShown = 1;
-        this.toast = { text: 'Swipe sideways to see the rest of the room.', until: now + 4 };
+        this.toast = { text: this.level.search ? 'Drag to look around the room. Tap a thing to put it away.' : 'Swipe sideways to see the rest of the room.', until: now + 4 };
       }
     }
     if (this.press && !this.press.shown && now - this.press.t > LONG_PRESS) this.showName(this.press);
@@ -154,8 +156,8 @@ export class GameScreen implements Screen {
     if (this.autoplay && !this.doneAt && now > this.nextAuto) this.autoTap();
     if (this.doneAt !== null && !this.overlay && now > this.doneAt && !this.board.busy) {
       // A tidied room shows itself, empty and furnished, before the card.
-      if (!this.lost && !this.autoplay && this.revealAt === null) this.reveal();
-      if (this.lost || this.autoplay || now > this.revealAt! + this.revealFor) this.openOverlay();
+      if (!this.lost && !this.autoplay && !this.breakPart && this.revealAt === null) this.reveal();
+      if (this.lost || this.autoplay || this.breakPart || now > this.revealAt! + this.revealFor) this.openOverlay();
     }
     for (const [tool, b] of this.toolButtons) {
       const left = tool === 'undo' ? this.session.undos : this.mode.left(tool);
@@ -516,8 +518,9 @@ export class GameScreen implements Screen {
           fx.puff({ x: VIEW_W / 2, y: L.trayY }, 10);
           this.shakeUntil = this.now + 0.3;
           Motion.buzz(40, sfx.enabled);
-          const left = MAX_OVERFLOWS - this.level.overflows;
-          if (left > 0) this.say(left === 1 ? 'Tray spilled! One more spill ends the level.' : `Tray spilled! ${left} more spills end the level.`);
+          const left = this.level.spillsLeft;
+          const before = this.level.parts.length && this.level.partsDone < this.level.parts.length ? ' before the next break' : '';
+          if (left > 0) this.say(left === 1 ? `Tray spilled! One more spill${before} ends the stop.` : `Tray spilled! ${left} more spills${before} end the stop.`);
           break;
         }
         case 'dusted': {
@@ -553,6 +556,9 @@ export class GameScreen implements Screen {
         }
         case 'complete':
           this.finish(ev.stars);
+          break;
+        case 'partDone':
+          this.takeBreak(ev.part);
           break;
         case 'failed':
           this.lose();
@@ -674,6 +680,18 @@ export class GameScreen implements Screen {
     if (id === null && asked) this.toast = { text: drawer ? 'Nothing on top fits a basket. Try opening a drawer.' : 'Nothing on top fits a basket. Park something in the tray.', until: this.now + 2.4 };
   }
 
+  /** A part of a long stop is done: a card, then the shop, then back here. */
+  private takeBreak(part: number): void {
+    if (this.autoplay || !this.mode.partDone) return;
+    this.persist();
+    this.breakPart = part;
+    this.doneAt = this.now + 0.5;
+    this.ending = this.mode.partDone(this.scorer.result());
+  }
+
+  /** The part of a long stop just done, while its card shows. */
+  private breakPart = 0;
+
   private finish(stars: number): void {
     this.doneAt = this.now + 0.4;
     this.app.sfx.win();
@@ -732,7 +750,7 @@ export class GameScreen implements Screen {
     else quiet.forEach((a, i) => buttons.push(new Button(70 + i * 115, y, 105, 36, a.label, a.run, QUIET)));
     this.overlay = new ButtonGroup(buttons);
     this.overlayAt = this.now;
-    if (!this.lost && !this.autoplay && !Motion.reduced) this.fx.confetti(VIEW_W);
+    if (!this.lost && !this.autoplay && !this.breakPart && !Motion.reduced) this.fx.confetti(VIEW_W);
     this.overlayBottom = Math.max(...buttons.map((b) => b.y + b.h)) + 22;
   }
 
@@ -876,6 +894,17 @@ export class GameScreen implements Screen {
       this.overlay!.draw(ctx);
       return;
     }
+    if (this.breakPart) {
+      const parts = this.level.parts.length + 1;
+      Text.draw(ctx, this.breakPart === parts - 1 ? 'Nearly there!' : 'A good start!', VIEW_W / 2, 230, { size: 28 });
+      Text.draw(ctx, `${this.breakPart} of ${parts} parts of the room tidied.`, VIEW_W / 2, 272, { size: 14, weight: 600 });
+      const spills = this.level.overflows;
+      Text.draw(ctx, spills === 0 ? 'Not a single spill yet.' : spills === 1 ? 'The tray has spilled once. The next part starts with three to spare.' : `The tray has spilled ${spills} times. The next part starts with three to spare.`, VIEW_W / 2, 296, { size: 13, weight: 600, color: '#76462e', maxW: VIEW_W - 100 });
+      let y = 330;
+      for (const l of lines) y = Text.para(ctx, l, VIEW_W / 2, y, VIEW_W - 110, { size: 13 }) + 4;
+      this.overlay!.draw(ctx);
+      return;
+    }
     const stars = this.level.stars;
     Text.draw(ctx, stars === 3 ? 'Spotless!' : 'All tidy!', VIEW_W / 2, 230, { size: 28 });
     const star = this.app.assets.get('ui_star');
@@ -893,7 +922,8 @@ export class GameScreen implements Screen {
       }
     }
     ctx.globalAlpha = 1;
-    const note = this.level.rescued ? 'Saved by a Second chance.' : stars === 3 ? 'Not a single spill.' : stars === 2 ? 'The tray spilled once.' : 'The tray spilled twice.';
+    const spilt = this.level.overflows;
+    const note = this.level.rescued ? 'Saved by a Second chance.' : spilt === 0 ? 'Not a single spill.' : spilt === 1 ? 'The tray spilled once.' : spilt === 2 ? 'The tray spilled twice.' : `The tray spilled ${spilt} times.`;
     Text.draw(ctx, note, VIEW_W / 2, 345, { size: 14, weight: 600 });
     lines.forEach((l, i) => {
       if (i === 0 && l.startsWith('+')) {
