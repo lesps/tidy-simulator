@@ -6,9 +6,9 @@ import { Tray, TrayEntry } from './Tray';
 
 export type TapEvent =
   | { type: 'blocked'; itemId: number; blockers: number[] }
-  | { type: 'toBasket'; itemId: number; basketId: number; slot: number }
+  | { type: 'toBasket'; itemId: number; basketId: number; slot: number; count?: number }
   | { type: 'toTray'; itemId: number }
-  | { type: 'trayToBasket'; itemId: number; basketId: number; slot: number }
+  | { type: 'trayToBasket'; itemId: number; basketId: number; slot: number; count?: number }
   | { type: 'basketClosed'; basketId: number }
   | { type: 'overflow'; itemId: number }
   | { type: 'complete'; stars: number }
@@ -281,6 +281,11 @@ export class Level {
     return this.pile.get(itemId)?.kind ?? this.parked.get(itemId)?.kind;
   }
 
+  /** How many of its kind a thing holds: more than one for a bundle. */
+  countOf(itemId: number): number {
+    return (this.pile.get(itemId) ?? this.parked.get(itemId))?.count ?? 1;
+  }
+
   /** Ids of baskets on screen that have room for this item, left to right. Boxes don't take tray items. */
   destinations(itemId: number): number[] {
     const kind = this.kindOf(itemId);
@@ -288,7 +293,7 @@ export class Level {
     const inTray = this.parked.has(itemId);
     return this.queue
       .visible()
-      .filter((b) => b.slotFor(kind) >= 0 && !(inTray && b.box))
+      .filter((b) => b.fits(kind, this.countOf(itemId)) && !(inTray && b.box))
       .map((b) => b.id);
   }
 
@@ -349,7 +354,8 @@ export class Level {
 
     const kind = this.kindOf(itemId)!;
     const basket = this.queue.visible().find((b) => b.id === dest.basket);
-    if (!basket || basket.slotFor(kind) < 0) return [];
+    const count = this.countOf(itemId);
+    if (!basket || !basket.fits(kind, count)) return [];
     if (inTray && basket.box) return [{ type: 'refused', itemId, reason: 'box' }];
     let item: Item | undefined;
     if (inTray) {
@@ -357,8 +363,8 @@ export class Level {
       item = this.parked.get(itemId);
       this.parked.delete(itemId);
     } else item = this.pile.remove(itemId);
-    const slot = basket.fill(kind);
-    const events: TapEvent[] = [{ type: inTray ? 'trayToBasket' : 'toBasket', itemId, basketId: basket.id, slot }];
+    const slot = basket.fill(kind, count);
+    const events: TapEvent[] = [{ type: inTray ? 'trayToBasket' : 'toBasket', itemId, basketId: basket.id, slot, ...(count > 1 ? { count } : {}) }];
     this.landed(item, events);
     if (basket.isFull) {
       events.push({ type: 'basketClosed', basketId: basket.id });
@@ -379,7 +385,7 @@ export class Level {
       this.overflowCount++;
       events.push({ type: 'overflow', itemId: oldest.itemId });
     }
-    this.tray.add(itemId, item.kind);
+    this.tray.add(itemId, item.kind, item.count ?? 1);
     this.parked.set(itemId, item);
     events.push({ type: 'toTray', itemId });
     if (this.isFailed) events.push({ type: 'failed' });
@@ -396,12 +402,12 @@ export class Level {
     while (moved) {
       moved = false;
       for (const entry of this.tray.contents()) {
-        const placed = this.queue.accept(entry.kind, true);
+        const placed = this.queue.accept(entry.kind, true, entry.count ?? 1);
         if (!placed) continue;
         this.tray.remove(entry.itemId);
         const item = this.parked.get(entry.itemId);
         this.parked.delete(entry.itemId);
-        events.push({ type: 'trayToBasket', itemId: entry.itemId, basketId: placed.basket.id, slot: placed.slot });
+        events.push({ type: 'trayToBasket', itemId: entry.itemId, basketId: placed.basket.id, slot: placed.slot, ...((entry.count ?? 1) > 1 ? { count: entry.count } : {}) });
         this.landed(item, events);
         if (placed.closed) events.push({ type: 'basketClosed', basketId: placed.basket.id });
         moved = true;

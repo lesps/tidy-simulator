@@ -28,6 +28,10 @@ export interface ItemData {
   surface?: number;
   /** Lying flat at the angled camera: drawn this tall after its lean (the floor's 0.72). Covering and taps follow it. */
   squash?: number;
+  /** A bundle, like a stack of plates: picked up as one thing, it fills this many slots of its kind at once. */
+  count?: number;
+  /** The sprite drawn for it, when it isn't its kind's own (a bundle's stack). */
+  look?: string;
 }
 
 export class Item implements ItemData {
@@ -40,6 +44,8 @@ export class Item implements ItemData {
   ground?: number;
   surface?: number;
   squash?: number;
+  count?: number;
+  look?: string;
 
   constructor(
     readonly id: number,
@@ -61,6 +67,8 @@ export class Item implements ItemData {
     if (d.ground !== undefined) it.ground = d.ground;
     if (d.surface !== undefined) it.surface = d.surface;
     if (d.squash) it.squash = d.squash;
+    if (d.count && d.count > 1) it.count = d.count;
+    if (d.look) it.look = d.look;
     return it;
   }
 
@@ -92,6 +100,8 @@ export class Item implements ItemData {
     if (this.ground !== undefined) d.ground = this.ground;
     if (this.surface !== undefined) d.surface = this.surface;
     if (this.squash) d.squash = this.squash;
+    if (this.count) d.count = this.count;
+    if (this.look) d.look = this.look;
     return d;
   }
 }

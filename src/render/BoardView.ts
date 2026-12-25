@@ -435,7 +435,7 @@ export class BoardView {
       const dy = (p.y - c.y) / (it.squash ?? 1);
       const lx = (dx * Math.cos(t) - dy * Math.sin(t)) * (it.flip ? -1 : 1);
       const ly = dx * Math.sin(t) + dy * Math.cos(t);
-      if (!this.assets.get(it.kind).hitsLocal(lx / scale, ly / scale)) continue;
+      if (!this.assets.get(it.look ?? it.kind).hitsLocal(lx / scale, ly / scale)) continue;
       // A covered thing's edge peeking out next to something that can be picked up: the finger meant that one.
       if (!pile.isFree(it.id)) return item(nearestFree() ?? it);
       return item(it);
@@ -595,7 +595,7 @@ export class BoardView {
       const reach = this.layout.radiusPx(it.r) * 1.6;
       if (base.x + reach < 0 || base.x - reach > VIEW_W) return;
       const x = base.x + this.wiggleOffset(it.id);
-      const sprite = this.assets.get(it.kind);
+      const sprite = this.assets.get(it.look ?? it.kind);
       const intro = this.introFor(rank, all.length);
       const pressed = this.pressedId === it.id;
       const scale = this.itemScale(it) * (pressed ? 1.08 : 1);
@@ -624,6 +624,7 @@ export class BoardView {
         dust.draw(ctx, x, c.y, (r * 2.1) / dust.w);
       }
       if (it.fragile) this.assets.get('ui_fragile_badge').draw(ctx, x + r * 0.7, c.y - r * 0.7, 1);
+      if (it.count) this.drawCount(ctx, it.count, x + r * 0.75, c.y - r * 0.55);
       if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, r);
       ctx.globalAlpha = 1;
     });
@@ -647,6 +648,19 @@ export class BoardView {
     ctx.beginPath();
     ctx.ellipse(x + 1.5, at - 1, r * (standing ? 0.82 : 0.6), r * (standing ? 0.2 : 0.14), 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  /** A bundle's badge: how many it holds, so a stack reads as several at once. */
+  private drawCount(ctx: CanvasRenderingContext2D, n: number, x: number, y: number): void {
+    ctx.fillStyle = 'rgba(42, 29, 44, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(x - 11, y - 7, 22, 14, 7);
+    ctx.fill();
+    ctx.fillStyle = '#fffdf7';
+    ctx.font = '800 10px ui-rounded, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`×${n}`, x, y + 0.5);
   }
 
   private drawShadow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {

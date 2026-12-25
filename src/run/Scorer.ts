@@ -61,7 +61,8 @@ export class Scorer {
         if (ev.type === 'trayToBasket') this.tally.fromTray = (this.tally.fromTray ?? 0) + 1;
         const kind = this.kindOf(ev.itemId);
         if (kind) {
-          if (isSweet(kind)) this.tally.sweets++;
+          // A bundle of sweets counts every one in it; for everything else it's one thing, one move.
+          if (isSweet(kind)) this.tally.sweets += ev.count ?? 1;
           if (!this.tally.kinds.includes(kind)) this.tally.kinds.push(kind);
         }
       } else if (ev.type === 'basketClosed') {

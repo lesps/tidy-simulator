@@ -46,6 +46,10 @@ export interface ComposedSlot {
   squash?: number;
   /** The slot it rests on, where the artist set it: it stays only while that one does. */
   on?: string;
+  /** A bundle: picked up as one thing that fills this many slots. */
+  count?: number;
+  /** The sprite drawn for a bundle. */
+  look?: string;
 }
 
 export interface ComposedScene {
@@ -304,6 +308,8 @@ function fill(
     if (Math.abs(lean) > 0.5) it.tilt = (lean * Math.PI) / 180;
     if (s.flip) it.flip = true;
     if (s.squash) it.squash = s.squash;
+    if (s.count && s.count > 1) it.count = s.count;
+    if (s.look) it.look = s.look;
     // Its shadow sits where it meets what's under it: under a standing thing's base, under the middle of one lying down.
     it.ground = s.anchor === 'base' ? base : Math.min(drawnBox(it, art).bottom - 2, (PILE_Y + y * PILE_W) + hh * PILE_W * 0.3) / PILE_W - PILE_Y / PILE_W;
     placed.push({ s, it });
@@ -331,8 +337,9 @@ function fill(
   // Whole baskets: drop spare things from the top layers first.
   const spare = rng.shuffle(keep.filter((p) => !p.s.required && !keep.some((o) => o !== p && (o.s.on !== undefined ? o.s.on === p.s.slot : o.s.layer > p.s.layer && restsOn(o).includes(p)))));
   spare.sort((a, b) => b.s.layer - a.s.layer);
-  while (keep.length % 3 !== 0 && spare.length) keep.splice(keep.indexOf(spare.shift()!), 1);
-  while (keep.length % 3 !== 0) keep.pop();
+  const units = () => keep.reduce((a, p) => a + (p.it.count ?? 1), 0);
+  while (units() % 3 !== 0 && spare.length) keep.splice(keep.indexOf(spare.shift()!), 1);
+  while (units() % 3 !== 0) keep.pop();
   const order = keep.map((p, i) => ({ i, key: p.s.z ?? p.s.layer * 1000 + p.s.y })).sort((a, b) => a.key - b.key);
   const zOf = new Map(order.map((o, rank) => [o.i, rank]));
   const items = keep.map((p, i) => {
@@ -362,27 +369,31 @@ function basketsFor(items: readonly Item[], k: DifficultyProfile, rng: Rng): { b
   const baskets: { kinds: string[]; parked: number }[] = [];
   const budget = k.trayCapacity - k.traySlack;
   let tray = 0;
+  // A bundle fills as many slots as it holds, all in one basket.
+  const n = (it: Item) => it.count ?? 1;
   const open = () => baskets.filter((b) => b.kinds.length < 3);
   const shown = () => open().slice(0, k.window);
+  const roomFor = (b: { kinds: string[] }, it: Item) => 3 - b.kinds.length >= n(it);
   // Room still to fill in the open baskets: never more than the things still to come.
   const short = () => open().reduce((a, b) => a + 3 - b.kinds.length, 0);
+  const units = order.map(n);
   order.forEach((it, at) => {
-    const left = order.length - at;
+    const left = units.slice(at).reduce((a, b) => a + b, 0);
     // Baskets on show to take things, as long as the things still to come can fill them.
     while (shown().length < k.window && short() + 3 <= left) baskets.push({ kinds: [], parked: 0 });
-    const behind = open().slice(k.window).filter((b) => b.kinds.length < 3);
+    const behind = open().slice(k.window).filter((b) => roomFor(b, it));
     const dig = tray < budget && rng.chance(Math.min(0.95, k.outOfOrder)) && (behind.length > 0 || short() + 3 <= left);
     let target = dig ? behind.find(() => rng.chance(0.6)) ?? (short() + 3 <= left ? undefined : behind[0]) : undefined;
     if (dig) {
       // Wanted by a basket that isn't on show yet: into the tray until it is.
       if (!target) baskets.push((target = { kinds: [], parked: 0 }));
-      target.kinds.push(it.kind);
+      for (let c = 0; c < n(it); c++) target.kinds.push(it.kind);
       target.parked++;
       tray++;
     } else {
-      target = shown().find((x) => x.kinds.length < 3) ?? open().find((x) => x.kinds.length < 3);
+      target = shown().find((x) => roomFor(x, it)) ?? open().find((x) => roomFor(x, it));
       if (!target) baskets.push((target = { kinds: [], parked: 0 }));
-      target.kinds.push(it.kind);
+      for (let c = 0; c < n(it); c++) target.kinds.push(it.kind);
     }
     // Baskets that fill slide out; what was parked for the ones sliding in leaves the tray.
     for (const b of shown()) {

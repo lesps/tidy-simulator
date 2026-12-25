@@ -1,6 +1,8 @@
 export interface TrayEntry {
   itemId: number;
   kind: string;
+  /** A bundle: how many of its kind it holds. One tray slot all the same. */
+  count?: number;
 }
 
 export class Tray {
@@ -21,8 +23,8 @@ export class Tray {
     return this.entries;
   }
 
-  add(itemId: number, kind: string): void {
-    this.entries.push({ itemId, kind });
+  add(itemId: number, kind: string, count = 1): void {
+    this.entries.push(count > 1 ? { itemId, kind, count } : { itemId, kind });
   }
 
   shiftOldest(): TrayEntry | undefined {

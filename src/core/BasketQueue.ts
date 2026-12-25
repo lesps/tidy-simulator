@@ -26,15 +26,15 @@ export class BasketQueue {
     return this.open().slice(this.window, this.window + count);
   }
 
-  wants(kind: string): boolean {
-    return this.visible().some((b) => b.slotFor(kind) >= 0);
+  wants(kind: string, count = 1): boolean {
+    return this.visible().some((b) => b.fits(kind, count));
   }
 
-  /** Fills the first basket on screen with room; tray items skip boxes. */
-  accept(kind: string, fromTray = false): Accepted | null {
+  /** Fills the first basket on screen with room (for all of a bundle); tray items skip boxes. */
+  accept(kind: string, fromTray = false, count = 1): Accepted | null {
     for (const basket of this.visible()) {
       if (fromTray && basket.box) continue;
-      const slot = basket.fill(kind);
+      const slot = basket.fill(kind, count);
       if (slot >= 0) return { basket, slot, closed: basket.isFull };
     }
     return null;

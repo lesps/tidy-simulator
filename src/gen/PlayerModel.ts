@@ -26,14 +26,14 @@ export class PlayerModel {
 
   choose(level: Level, rng: Rng): number {
     const free = level.pile.freeItems();
-    const useful = free.filter((it) => level.queue.wants(it.kind));
+    const useful = free.filter((it) => level.queue.wants(it.kind, it.count ?? 1));
     const miss = Math.min(0.25, this.baseMiss + this.missPerFreeItem * free.length);
     if (useful.length > 0 && !rng.chance(miss)) return rng.pick(useful).id;
 
-    const digCands = useful.length === free.length ? free : free.filter((it) => !level.queue.wants(it.kind));
+    const digCands = useful.length === free.length ? free : free.filter((it) => !level.queue.wants(it.kind, it.count ?? 1));
     const onTopOfWanted = new Set<number>();
     for (const under of level.pile.items()) {
-      if (level.queue.wants(under.kind)) for (const b of level.pile.blockersOf(under.id)) onTopOfWanted.add(b.id);
+      if (level.queue.wants(under.kind, under.count ?? 1)) for (const b of level.pile.blockersOf(under.id)) onTopOfWanted.add(b.id);
     }
     const weights = digCands.map((it) => Math.exp(this.digScore(level, it.kind, onTopOfWanted.has(it.id)) / this.temperature));
     let roll = rng.next() * weights.reduce((a, b) => a + b, 0);
