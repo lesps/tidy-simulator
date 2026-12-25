@@ -109,7 +109,14 @@ export function buildSceneStop(
   profile: DifficultyProfile,
   artOf: (kind: string) => SpriteArt,
   seed: string,
-  opts: { playouts?: number; furniture?: (sprite: string) => { w: number; h: number } } = {},
+  opts: {
+    playouts?: number;
+    furniture?: (sprite: string) => { w: number; h: number };
+    /** Each kind's real longest side in room px: one size everywhere, whatever slot it fills. */
+    sizes?: Record<string, number>;
+    /** Each kind's natural pose, so a slot only takes things that lie the way its drawing does. */
+    poseOf?: (kind: string) => string | undefined;
+  } = {},
 ): SceneStop {
   const rng = Rng.fromString(`v${GENERATOR_VERSION}:${seed}`);
   const grader = new Grader(opts.playouts ?? 160);
@@ -123,8 +130,8 @@ export function buildSceneStop(
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const r = rng.fork(`attempt${attempt}`);
     // A miss keeps the same harder or easier settings and tries other fillings.
-    const kept = keepSlots(slots, profile.t, r);
-    const items = fill(kept, catalog, artOf, r);
+    const { items, kept } = fill(keepSlots(slots, profile.t, r), catalog, artOf, opts, r);
+    if (items.length < 6) continue;
     const built = basketsFor(items, { ...profile, outOfOrder, window, traySlack }, r);
     if (!built) continue;
     const spec: LevelSpec = {
@@ -157,34 +164,110 @@ export function buildSceneStop(
   return best;
 }
 
-/** The slots a stop fills: all the required ones, most of the rest, and a count that makes whole baskets. */
+/** The slots a stop fills: all the required ones and most of the rest. */
 function keepSlots(slots: readonly ComposedSlot[], t: number, rng: Rng): ComposedSlot[] {
   const share = KEEP_LOW + (1 - KEEP_LOW) * t;
-  const kept = slots.filter((s) => s.required || rng.chance(share));
-  const spare = rng.shuffle(kept.filter((s) => !s.required && s.layer > 0));
-  while (kept.length % 3 !== 0 && spare.length) kept.splice(kept.indexOf(spare.pop()!), 1);
-  while (kept.length % 3 !== 0) kept.pop();
-  return kept;
+  return slots.filter((s) => s.required || rng.chance(share));
 }
 
-/** Fills each slot with a kind it accepts, sized and posed as drawn, and draws higher layers over lower ones. */
-function fill(slots: readonly ComposedSlot[], catalog: ItemCatalog, artOf: (kind: string) => SpriteArt, rng: Rng): Item[] {
-  const order = slots.map((s, i) => ({ s, i, key: s.z ?? s.layer * 1000 + s.y })).sort((a, b) => a.key - b.key);
-  const zOf = new Map(order.map((o, rank) => [o.i, rank]));
-  return slots.map((s, i) => {
-    const kinds = kindsFor(s.kinds, catalog);
-    const kind = catalog.has(s.fill) && kinds.includes(s.fill) && rng.chance(KEEP_DRAWN) ? s.fill : rng.pick(kinds);
+/** What may hold something resting on it. */
+export const HOLDERS = ['plate', 'saucer', 'dish_towel', 'cutting_board', 'mixing_bowl', 'bowl', 'frying_pan', 'saucepan', 'cake_stand', 'oven_mitt'];
+
+/** Plates and cookies both lie flat; standing and round things stand; long things lie along. */
+export function poseClass(pose: string | undefined): string | undefined {
+  return pose === 'disc' ? 'flat' : pose;
+}
+
+/**
+ * The reachable room, in frame px: the whole width the view scrolls over, from a little below the
+ * baskets (which end at about 140) to just above the tray (which starts at about 582).
+ */
+export const ROOM_BOX = { left: 0, right: 640, top: 145, bottom: 580 };
+
+/** An item's picture as drawn, in frame px: its art's box turned by its lean. */
+export function drawnBox(it: Item, art: SpriteArt): { left: number; right: number; top: number; bottom: number } {
+  const b = art.bbox ?? [0, 0, (art.w ?? 32) - 1, (art.h ?? 32) - 1];
+  const fp = art.footprintRadius ?? Math.max(b[2]! - b[0]!, b[3]! - b[1]!) / 2;
+  const k = (it.r * PILE_W) / fp;
+  const [ax, ay] = (art as { anchor?: number[] }).anchor ?? [((art.w ?? 32) / 2), ((art.h ?? 32) / 2)];
+  const t = it.tilt ?? 0;
+  const pts = [[b[0]!, b[1]!], [b[2]!, b[1]!], [b[0]!, b[3]!], [b[2]!, b[3]!]].map(([x, y]) => {
+    const dx = (x! - ax!) * k * (it.flip ? -1 : 1);
+    const dy = (y! - ay!) * k;
+    return [PILE_X + it.x * PILE_W + dx * Math.cos(t) - dy * Math.sin(t), PILE_Y + it.y * PILE_W + dx * Math.sin(t) + dy * Math.cos(t)];
+  });
+  const xs = pts.map((p) => p[0]!);
+  const ys = pts.map((p) => p[1]!);
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+/**
+ * Fills each slot with a kind it accepts that lies the way the slot does and is about its size, at that
+ * kind's one real size, posed as drawn. Then it drops what doesn't belong: anything resting on a thing
+ * that can't hold it, and anything outside the reachable room or under the baskets, tray or buttons,
+ * and enough spare things on top to make whole baskets. Higher layers are drawn over lower ones.
+ */
+function fill(
+  slots: readonly ComposedSlot[],
+  catalog: ItemCatalog,
+  artOf: (kind: string) => SpriteArt,
+  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined },
+  rng: Rng,
+): { items: Item[]; kept: ComposedSlot[] } {
+  const sizeOf = (kind: string, s: ComposedSlot) => opts.sizes?.[kind] ?? s.size;
+  const placed: { s: ComposedSlot; it: Item }[] = [];
+  for (const s of slots) {
+    // A swap keeps the drawing's look: the same pose as the kind drawn there (or as the slot, where the
+    // drawing isn't a kind, with a jar on its side counted as lying), and about the same size.
+    const drawnPose = catalog.has(s.fill) ? opts.poseOf?.(s.fill) : undefined;
+    const fits = (k: string) => {
+      const pose = opts.poseOf?.(k);
+      const ratio = sizeOf(k, s) / s.size;
+      const same =
+        pose === undefined || (drawnPose !== undefined ? poseClass(pose) === poseClass(drawnPose) : poseClass(pose) === poseClass(s.pose) || (Math.abs(s.lean) >= 60 && pose === 'stand'));
+      return same && ratio > 0.6 && ratio < 1.5;
+    };
+    const kinds = kindsFor(s.kinds, catalog).filter(fits);
+    if (!kinds.length) continue;
+    const kind = kinds.includes(s.fill) && rng.chance(KEEP_DRAWN) ? s.fill : rng.pick(kinds);
     const art = artOf(kind);
-    const r = pxToRadius(art, s.size);
+    const r = pxToRadius(art, sizeOf(kind, s));
     const base = (s.y - PILE_Y) / PILE_W;
-    const y = s.anchor === 'base' ? base - halfHeight(art, r) : base;
-    const it = new Item(i, kind, (s.x - PILE_X) / PILE_W, y, zOf.get(i)!, r);
+    const hh = halfHeight(art, r);
+    const y = s.anchor === 'base' ? base - hh : base;
+    const it = new Item(0, kind, (s.x - PILE_X) / PILE_W, y, 0, r);
     const lean = s.lean + (rng.next() - 0.5) * 6;
     if (Math.abs(lean) > 0.5) it.tilt = (lean * Math.PI) / 180;
     if (s.flip) it.flip = true;
-    it.ground = s.anchor === 'base' ? base : y + halfHeight(art, r) * 0.5;
-    return it;
+    // Its shadow sits where it meets what's under it: under a standing thing's base, under the middle of one lying down.
+    it.ground = s.anchor === 'base' ? base : Math.min(drawnBox(it, art).bottom - 2, (PILE_Y + y * PILE_W) + hh * PILE_W * 0.3) / PILE_W - PILE_Y / PILE_W;
+    placed.push({ s, it });
+  }
+  const boxes = new Map(placed.map((p) => [p, drawnBox(p.it, artOf(p.it.kind))]));
+  const inRoom = (p: (typeof placed)[number]) => {
+    const d = boxes.get(p)!;
+    return d.left >= ROOM_BOX.left && d.right <= ROOM_BOX.right && d.top >= ROOM_BOX.top && d.bottom <= ROOM_BOX.bottom;
+  };
+  // What a thing on an upper layer rests on: lower things its base lands on.
+  const restsOn = (p: (typeof placed)[number]) => {
+    const base = boxes.get(p)!.bottom;
+    const x = PILE_X + p.it.x * PILE_W;
+    return placed.filter((o) => o.s.layer < p.s.layer && Math.abs(PILE_X + o.it.x * PILE_W - x) < boxes.get(o)!.right - boxes.get(o)!.left && base > boxes.get(o)!.top && base < boxes.get(o)!.bottom + 4);
+  };
+  let keep = placed.filter(inRoom);
+  for (let pass = 0; pass < 3; pass++) keep = keep.filter((p) => p.s.layer < 2 || restsOn(p).filter((o) => keep.includes(o)).every((o) => HOLDERS.includes(o.it.kind)));
+  // Whole baskets: drop spare things from the top layers first.
+  const spare = rng.shuffle(keep.filter((p) => !p.s.required && !keep.some((o) => o !== p && o.s.layer > p.s.layer && restsOn(o).includes(p))));
+  spare.sort((a, b) => b.s.layer - a.s.layer);
+  while (keep.length % 3 !== 0 && spare.length) keep.splice(keep.indexOf(spare.shift()!), 1);
+  while (keep.length % 3 !== 0) keep.pop();
+  const order = keep.map((p, i) => ({ i, key: p.s.z ?? p.s.layer * 1000 + p.s.y })).sort((a, b) => a.key - b.key);
+  const zOf = new Map(order.map((o, rank) => [o.i, rank]));
+  const items = keep.map((p, i) => {
+    const d = p.it.toData();
+    return Item.from({ ...d, id: i, z: zOf.get(i)! });
   });
+  return { items, kept: keep.map((p) => p.s) };
 }
 
 /**
