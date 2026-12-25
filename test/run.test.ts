@@ -545,14 +545,26 @@ describe('tools that combo', () => {
     expect(r.coinsFor(t)).toBe(Math.round((7 + 2) * 1.4));
     r.state.tools.matching_set = 1;
     expect(r.coinsFor(t)).toBe(Math.round((7 + 2 + 6) * 1.4));
+    // Overtime's coin per point of workload comes on top, after the workload bonus, so it grows evenly.
     r.state.tools.overtime = 1;
-    expect(r.coinsFor(t)).toBe(Math.round((7 + 2 + 6 + 2) * 1.4));
+    expect(r.coinsFor(t)).toBe(Math.round((7 + 2 + 6) * 1.4) + 2);
     const messy = start();
     messy.state.route![0]![messy.state.path![0]!]!.tag = 'messy';
     play(messy);
     const once = messy.coinsFor(tally({ stars: 3 }));
     messy.state.tools.elbow_grease = 1;
     expect(messy.coinsFor(tally({ stars: 3 }))).toBe(Math.round((once / 1.5) * 2));
+  });
+
+  it('Overtime pays one coin a stop per point of workload, however high spring cleaning takes it', () => {
+    for (const spring of [0, 4, 12]) {
+      const r = plainStop(Run.start({ seed: 's1', trinkets: ['small_tray', 'narrow_counter'], perk: null, areas: KITCHEN.areas, pool: TOOLS.map((t) => t.id), spring }));
+      play(r);
+      const t = tally({ stars: 3, combos: 1 } as never);
+      const without = r.coinsFor(t);
+      r.state.tools.overtime = 1;
+      expect(r.coinsFor(t) - without, `spring ${spring}`).toBe(Math.max(0, r.heat));
+    }
   });
 
   it('a gained charge stops at what a run can hold, and the shop knows what a tool goes with', () => {

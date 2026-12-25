@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.2 (2026-12-25)
+
+- Overtime fixed, as Spencer asked. Its coin per point of workload was added before the workload bonus multiplied the stop's pay, so it grew with the square of workload and the Mess build earned about twice any other at spring cleaning level 12. Now it's added after the bonus: exactly one coin a stop per point of workload, as its card says. In the build simulation the Mess build ends up about 10 to 20% ahead of the Tray build instead of twice.
+- The Kitchen's item families are named as the art names them (cookie cutters, jelly moulds), and 18 new Living room items in shape-varied families (radios, board games, knits, vases) plus a tipped floor lamp and a magazine basket join the Living room.
+
 ## 0.18.1 (2026-12-25)
 
 - Harder stops in the wide Kitchen often lost their furniture layout and came out as a loose heap (up to 19 of 30 sample stops in the Pantry). The clutter now gets a second round of spots on every surface before giving up, and items in a wide room are sized by the room rather than grown further to fill its floor (about 15% bigger than on one screen, on average); 0 of 90 hard sample stops fall back. A settled room left more than 40% bare is made again.

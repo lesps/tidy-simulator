@@ -312,11 +312,11 @@ export class Run {
     if (this.held('sweet_tooth')) raw += Math.floor(t.sweets / SWEETS_PER_COIN);
     if (this.held('pack_rat')) raw += Math.floor((t.fromTray ?? 0) / 2);
     if (this.held('matching_set')) raw += 3 * (t.sets ?? 0);
-    if (this.held('overtime')) raw += Math.max(0, this.heat);
     const tag = this.tagAt();
     raw = Math.max(1, raw * (tag.id === 'messy' && this.held('elbow_grease') ? 2 : tag.pay));
     if (this.isFinal) raw *= this.config.finalPayout;
-    return Math.round(raw * this.multiplier);
+    // Overtime's coin per point of workload comes after the workload bonus, so it grows evenly with workload.
+    return Math.round(raw * this.multiplier) + (this.held('overtime') ? Math.max(0, this.heat) : 0);
   }
 
   finishStop(t: StopTally): number {
