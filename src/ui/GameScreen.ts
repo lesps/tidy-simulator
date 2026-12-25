@@ -3,7 +3,7 @@ import { PlaySession } from '../meta/PlaySession';
 import { BoardTarget, BoardView } from '../render/BoardView';
 import { Fx } from '../render/Fx';
 import { Icons } from '../render/Icons';
-import { Point, VIEW_H, VIEW_W } from '../render/Layout';
+import { Insets, Point, ROOM_EXTRA, VIEW_H, VIEW_W } from '../render/Layout';
 import { COMBO, Scorer } from '../run/Scorer';
 import type { App } from './App';
 import { CATEGORY } from '../core/Basket';
@@ -31,16 +31,23 @@ interface Press {
   shown: boolean;
   dragging: boolean;
   /** Set once the press turned into a sideways pan of a wide room: where the view started, and the finger's speed. */
-  pan?: { from: number; lastX: number; lastT: number; v: number };
+  pan?: { from: number; lastX: number; lastT: number; v: number; fromY: number; vertical: boolean; lastY: number; vy: number };
 }
 
 type Movable = Extract<BoardTarget, { id: number }>;
+
+/** How tall a band of floor is carried on below a 640-tall backdrop. */
+const FLOOR_BAND = 80;
+const FRAME_TOTAL = VIEW_H + ROOM_EXTRA;
 
 const TOOL_LABEL: Record<ToolId, string> = { undo: 'Undo', magnifier: 'Hint', peek: 'Peek' };
 const PEEK_TIME = 3;
 
 /** Plays one level: turns taps into rule calls and rule events into animation. What the level is for comes from its mode. */
 export class GameScreen implements Screen {
+  /** Uses the whole frame, its room drawn out to the screen's edges. */
+  readonly tall = true;
+  bleed?: Insets;
   private readonly board: BoardView;
   private readonly hud: ButtonGroup;
   private readonly toolButtons = new Map<ToolId, Button>();
@@ -73,6 +80,7 @@ export class GameScreen implements Screen {
     this.board = new BoardView(app.assets, this.session.level);
     // A wide room opens where it was left, or in the middle, with mess out of sight on both sides.
     this.board.camX = this.session.camX ?? this.board.maxCam / 2;
+    this.board.camY = this.session.camY ?? 0;
     for (const b of this.session.level.queue.baskets) {
       for (const kind of b.wants) {
         const traits = app.catalog.has(kind) ? (app.catalog.get(kind).traits ?? []) : [];
@@ -98,12 +106,14 @@ export class GameScreen implements Screen {
     const w = n === 3 ? 104 : 110;
     const xs = n === 3 ? [12, 128, 244] : [16, VIEW_W - 126];
     mode.bar.forEach((tool, i) => {
-      const b = new Button(xs[i]!, 600, w, 32, TOOL_LABEL[tool], () => this.useTool(tool), QUIET);
+      const b = new Button(xs[i]!, 600 + ROOM_EXTRA, w, 32, TOOL_LABEL[tool], () => this.useTool(tool), QUIET);
       this.toolButtons.set(tool, b);
     });
     this.hud = new ButtonGroup([new Button(10, 8, 44, 32, '‹', () => this.leave(), QUIET), ...this.toolButtons.values()]);
     // A level picked up already lost or won goes straight to its ending card.
     if (this.level.isFailed) this.lose();
+    // One picked up past a break it hasn't taken takes it now.
+    else if (this.mode.partDone && this.level.partsDone > (this.mode.breaksTaken ?? 0)) this.takeBreak(this.level.partsDone);
     this.persist();
   }
 
@@ -111,6 +121,7 @@ export class GameScreen implements Screen {
   persist(): void {
     if (this.autoplay || this.level.isComplete) return;
     if (this.board.maxCam > 0) this.session.camX = Math.round(this.board.camX);
+    if (this.board.maxCamY > 0) this.session.camY = Math.round(this.board.camY);
     this.mode.save(this.session, this.scorer.toState());
   }
 
@@ -136,7 +147,7 @@ export class GameScreen implements Screen {
       } else if (fresh && this.board.maxCam > 0 && !this.panned) {
         // A room wider than the screen says so once, at the start.
         this.tipsShown = 1;
-        this.toast = { text: 'Swipe sideways to see the rest of the room.', until: now + 4 };
+        this.toast = { text: this.level.search ? 'Drag to look around the room. Tap a thing to put it away.' : 'Swipe sideways to see the rest of the room.', until: now + 4 };
       }
     }
     if (this.press && !this.press.shown && now - this.press.t > LONG_PRESS) this.showName(this.press);
@@ -145,8 +156,8 @@ export class GameScreen implements Screen {
     if (this.autoplay && !this.doneAt && now > this.nextAuto) this.autoTap();
     if (this.doneAt !== null && !this.overlay && now > this.doneAt && !this.board.busy) {
       // A tidied room shows itself, empty and furnished, before the card.
-      if (!this.lost && !this.autoplay && this.revealAt === null) this.reveal();
-      if (this.lost || this.autoplay || now > this.revealAt! + this.revealFor) this.openOverlay();
+      if (!this.lost && !this.autoplay && !this.breakPart && this.revealAt === null) this.reveal();
+      if (this.lost || this.autoplay || this.breakPart || now > this.revealAt! + this.revealFor) this.openOverlay();
     }
     for (const [tool, b] of this.toolButtons) {
       const left = tool === 'undo' ? this.session.undos : this.mode.left(tool);
@@ -210,12 +221,17 @@ export class GameScreen implements Screen {
     // In a wide room a sideways drag in the room pans it, even from an item: baskets are above and the
     // tray below, so carrying something goes up or down. Off an item, any drag in the room pans.
     const inRoom = press.at.y > PAN_TOP && press.at.y < PAN_BOTTOM && t?.type !== 'tray';
-    if (this.board.maxCam > 0 && inRoom && (Math.abs(dx) > Math.abs(dy) * 1.1 || !carry)) {
+    // A room that runs on under the tray also drags up and down, but only off a free item: up or down
+    // from one carries it to a basket or the tray.
+    // In a room for searching every drag in the room moves the view, any way, and a tap picks things up:
+    // looking around never lifts something by accident.
+    const search = this.level.search && inRoom;
+    if (search || ((this.board.maxCam > 0 || (this.board.maxCamY > 0 && !carry)) && inRoom && (Math.abs(dx) > Math.abs(dy) * 1.1 || !carry))) {
       this.board.clearChoice();
       this.board.pressedId = null;
       this.toast = null;
       press.shown = true;
-      press.pan = { from: this.board.camX, lastX: p.x, lastT: clock(), v: 0 };
+      press.pan = { from: this.board.camX, lastX: p.x, lastT: clock(), v: 0, fromY: this.board.camY, vertical: (search || !carry) && this.board.maxCamY > 0, lastY: p.y, vy: 0 };
       this.panned = true;
       return this.panTo(press, p);
     }
@@ -239,7 +255,7 @@ export class GameScreen implements Screen {
     }
     if (press.pan) {
       this.panTo(press, p);
-      this.board.fling(-press.pan.v);
+      this.board.fling(-press.pan.v, press.pan.vertical ? -press.pan.vy : 0);
       this.persist();
       return;
     }
@@ -255,11 +271,14 @@ export class GameScreen implements Screen {
   private panTo(press: Press, p: Point): void {
     const pan = press.pan!;
     this.board.camX = pan.from - (p.x - press.at.x);
+    if (pan.vertical) this.board.camY = pan.fromY - (p.y - press.at.y);
     const t = clock();
     const dt = t - pan.lastT;
     if (dt > 0.004) {
       pan.v = 0.5 * pan.v + 0.5 * ((p.x - pan.lastX) / dt);
+      pan.vy = 0.5 * pan.vy + 0.5 * ((p.y - pan.lastY) / dt);
       pan.lastX = p.x;
+      pan.lastY = p.y;
       pan.lastT = t;
     }
     this.lastAction = this.now;
@@ -499,8 +518,9 @@ export class GameScreen implements Screen {
           fx.puff({ x: VIEW_W / 2, y: L.trayY }, 10);
           this.shakeUntil = this.now + 0.3;
           Motion.buzz(40, sfx.enabled);
-          const left = MAX_OVERFLOWS - this.level.overflows;
-          if (left > 0) this.say(left === 1 ? 'Tray spilled! One more spill ends the level.' : `Tray spilled! ${left} more spills end the level.`);
+          const left = this.level.spillsLeft;
+          const before = this.level.parts.length && this.level.partsDone < this.level.parts.length ? ' before the next break' : '';
+          if (left > 0) this.say(left === 1 ? `Tray spilled! One more spill${before} ends the stop.` : `Tray spilled! ${left} more spills${before} end the stop.`);
           break;
         }
         case 'dusted': {
@@ -536,6 +556,9 @@ export class GameScreen implements Screen {
         }
         case 'complete':
           this.finish(ev.stars);
+          break;
+        case 'partDone':
+          this.takeBreak(ev.part);
           break;
         case 'failed':
           this.lose();
@@ -650,11 +673,24 @@ export class GameScreen implements Screen {
     }
     this.board.hintId = id;
     const hinted = id !== null ? this.level.pile.get(id) : undefined;
-    if (hinted) this.board.bringIntoView(hinted);
+    // An asked-for hint goes to the thing wherever it is; one that comes up by itself never moves the view.
+    if (hinted && (asked || !this.level.search)) this.board.bringIntoView(hinted);
     this.lastAction = this.now;
     const drawer = [...this.level.containers.values()].some((c) => c.kind === 'drawer' && !c.open);
     if (id === null && asked) this.toast = { text: drawer ? 'Nothing on top fits a basket. Try opening a drawer.' : 'Nothing on top fits a basket. Park something in the tray.', until: this.now + 2.4 };
   }
+
+  /** A part of a long stop is done: a card, then the shop, then back here. */
+  private takeBreak(part: number): void {
+    if (this.autoplay || !this.mode.partDone) return;
+    this.persist();
+    this.breakPart = part;
+    this.doneAt = this.now + 0.5;
+    this.ending = this.mode.partDone(this.scorer.result());
+  }
+
+  /** The part of a long stop just done, while its card shows. */
+  private breakPart = 0;
 
   private finish(stars: number): void {
     this.doneAt = this.now + 0.4;
@@ -714,7 +750,10 @@ export class GameScreen implements Screen {
     else quiet.forEach((a, i) => buttons.push(new Button(70 + i * 115, y, 105, 36, a.label, a.run, QUIET)));
     this.overlay = new ButtonGroup(buttons);
     this.overlayAt = this.now;
-    if (!this.lost && !this.autoplay && !Motion.reduced) this.fx.confetti(VIEW_W);
+    // Nothing floats behind a card: words still in the air go, and none show while it's open.
+    this.fx.clearWords();
+    this.toast = null;
+    if (!this.lost && !this.autoplay && !this.breakPart && !Motion.reduced) this.fx.confetti(VIEW_W);
     this.overlayBottom = Math.max(...buttons.map((b) => b.y + b.h)) + 22;
   }
 
@@ -737,6 +776,8 @@ export class GameScreen implements Screen {
     ctx.translate(shake, 0);
     this.board.draw(ctx);
     ctx.restore();
+    // Words that come due after a card opened (a find, a combo) never float behind it.
+    if (this.overlay) this.fx.clearWords();
     this.fx.draw(ctx, (t, x, y, size, color) => {
       // Floating words stay on screen, shrunk a little if a long name needs it.
       const maxW = VIEW_W - 24;
@@ -745,19 +786,46 @@ export class GameScreen implements Screen {
     });
     this.drawHud(ctx);
     this.hud.draw(ctx);
-    if (this.now < this.board.peekUntil) Text.draw(ctx, 'Peeking…', VIEW_W / 2, 584, { size: 12, color: '#fffdf7', outline: '#2a1d2c' });
+    if (this.now < this.board.peekUntil) Text.draw(ctx, 'Peeking…', VIEW_W / 2, 584 + ROOM_EXTRA, { size: 12, color: '#fffdf7', outline: '#2a1d2c' });
     if (this.label && this.now < this.label.until) this.drawLabel(ctx, this.label.text, this.label.at);
     if (this.toast && this.now < this.toast.until) this.drawToast(ctx, this.toast.text);
     this.drawReveal(ctx);
     if (this.overlay) this.drawOverlay(ctx);
   }
 
-  /** The room's backdrop at the view's place in it. Narrower art (until a wide room's is drawn) repeats. */
+  /**
+   * The room's backdrop at the view's place in it, out to the screen's edges. Narrower art (until a wide
+   * room's is drawn) repeats. Art drawn 640 tall has its floor carried on below, and its top and bottom
+   * rows run on into the status bar and home bar areas, until art with room for them is drawn.
+   */
   private drawRoom(ctx: CanvasRenderingContext2D): void {
-    const bg = this.app.assets.get(this.mode.background);
     const cam = this.board.camX;
+    const b: Insets = this.bleed ?? { top: 0, right: 0, bottom: 0, left: 0 };
+    const own = this.level.backdrop;
+    if (own) {
+      // The room's own backdrop, bleed and all, scrolled with the room; its edges run on past the bleed.
+      const art = this.app.assets.get(own.sprite);
+      const k = own.scale ?? 1;
+      const x = Math.round(own.x - cam);
+      const top = Math.round(own.y - this.board.camY);
+      art.drawSlice(ctx, 0, 0, art.w, art.h, x, top, art.w * k, art.h * k);
+      const below = top + art.h * k;
+      if (below < FRAME_TOTAL + b.bottom) art.drawSlice(ctx, 0, art.h - 2, art.w, 2, x, below - 1, art.w * k, FRAME_TOTAL + b.bottom - below + 2);
+      if (top > -b.top) art.drawSlice(ctx, 0, 0, art.w, 2, x, -b.top - 2, art.w * k, top + b.top + 4);
+      return;
+    }
+    const bg = this.app.assets.get(this.mode.background);
     const step = Math.max(VIEW_W, bg.w || VIEW_W);
-    for (let x = -(cam % step); x < VIEW_W; x += step) bg.draw(ctx, Math.round(x), 0, 1);
+    const h = bg.h || VIEW_H;
+    const bottom = FRAME_TOTAL + b.bottom;
+    for (let x = -(cam % step) - Math.ceil(b.left / step) * step; x < VIEW_W + b.right; x += step) {
+      const X = Math.round(x);
+      bg.draw(ctx, X, 0, 1);
+      // The floor carries on: its last band again, as many times as it takes.
+      for (let y = h; y < bottom; y += FLOOR_BAND) bg.drawSlice(ctx, 0, h - FLOOR_BAND, bg.w || VIEW_W, FLOOR_BAND, X, y);
+      // Above the room, its top row runs on.
+      if (b.top > 0) bg.drawSlice(ctx, 0, 0, bg.w || VIEW_W, 2, X, -b.top - 2, bg.w || VIEW_W, b.top + 4);
+    }
   }
 
   private drawHud(ctx: CanvasRenderingContext2D): void {
@@ -831,6 +899,17 @@ export class GameScreen implements Screen {
       this.overlay!.draw(ctx);
       return;
     }
+    if (this.breakPart) {
+      const parts = this.level.parts.length + 1;
+      Text.draw(ctx, this.breakPart === parts - 1 ? 'Nearly there!' : 'A good start!', VIEW_W / 2, 230, { size: 28 });
+      Text.draw(ctx, `${this.breakPart} of ${parts} parts of the room tidied.`, VIEW_W / 2, 272, { size: 14, weight: 600 });
+      const spills = this.level.overflows;
+      Text.draw(ctx, spills === 0 ? 'Not a single spill yet.' : spills === 1 ? 'The tray has spilled once. The next part starts with three to spare.' : `The tray has spilled ${spills} times. The next part starts with three to spare.`, VIEW_W / 2, 296, { size: 13, weight: 600, color: '#76462e', maxW: VIEW_W - 100 });
+      let y = 330;
+      for (const l of lines) y = Text.para(ctx, l, VIEW_W / 2, y, VIEW_W - 110, { size: 13 }) + 4;
+      this.overlay!.draw(ctx);
+      return;
+    }
     const stars = this.level.stars;
     Text.draw(ctx, stars === 3 ? 'Spotless!' : 'All tidy!', VIEW_W / 2, 230, { size: 28 });
     const star = this.app.assets.get('ui_star');
@@ -848,7 +927,8 @@ export class GameScreen implements Screen {
       }
     }
     ctx.globalAlpha = 1;
-    const note = this.level.rescued ? 'Saved by a Second chance.' : stars === 3 ? 'Not a single spill.' : stars === 2 ? 'The tray spilled once.' : 'The tray spilled twice.';
+    const spilt = this.level.overflows;
+    const note = this.level.rescued ? 'Saved by a Second chance.' : spilt === 0 ? 'Not a single spill.' : spilt === 1 ? 'The tray spilled once.' : spilt === 2 ? 'The tray spilled twice.' : `The tray spilled ${spilt} times.`;
     Text.draw(ctx, note, VIEW_W / 2, 345, { size: 14, weight: 600 });
     lines.forEach((l, i) => {
       if (i === 0 && l.startsWith('+')) {

@@ -1,6 +1,6 @@
 import { PlaySession } from '../meta/PlaySession';
 import { Room } from '../meta/Room';
-import { Run } from '../run/Run';
+import { BIG_UNITS, Run } from '../run/Run';
 import { StopTally } from '../run/Scorer';
 import type { App } from './App';
 
@@ -48,6 +48,10 @@ export interface PlayMode {
   combo?(): string | null;
   /** Tips for a first-timer: the first shows as the level opens, the second the first time something goes in the tray. */
   readonly tips?: readonly string[];
+  /** Breaks of a long stop already taken: a level picked up past one it hasn't taken takes it now. */
+  readonly breaksTaken?: number;
+  /** A part of a long stop is done: what the break card says and where it leads. */
+  partDone?(tally: StopTally): Ending;
 }
 
 /** `?demo` or `?demo=<room>` in the address: a throwaway level that plays itself, for checking a build by eye. Nothing is saved. */
@@ -155,9 +159,10 @@ export class RunMode implements PlayMode {
   win(t: StopTally): Ending {
     const r = this.run;
     const area = r.area;
+    const worth = r.isBig ? BIG_UNITS : 1;
     const coins = r.finishStop(t);
     const meta = this.app.meta;
-    const keepsakes = meta.awardKeepsakes(area, t.stars, r.heat);
+    const keepsakes = meta.awardKeepsakes(area, t.stars, r.heat, worth);
     meta.noteStreak(t.bestStreak);
     this.app.saveRun();
     const lines = [`+${coins} coins`];
@@ -168,6 +173,20 @@ export class RunMode implements PlayMode {
       lines,
       actions: [{ label: r.isOver ? 'See how it went' : 'To the shop', run: () => this.app.openRun() }],
     };
+  }
+
+  get breaksTaken(): number {
+    return this.run.state.breaks ?? 0;
+  }
+
+  partDone(t: StopTally): Ending {
+    const coins = this.run.breakStop(t);
+    this.app.meta.noteStreak(t.bestStreak);
+    this.app.saveRun();
+    const lines = [`+${coins} coins`];
+    if (t.combos > 0) lines.push(t.combos === 1 ? 'One combo so far' : `${t.combos} combos so far`);
+    lines.push('Stars come at the end, for the whole room.');
+    return { lines, actions: [{ label: 'To the shop', run: () => this.app.openRun() }] };
   }
 
   canRescue(): boolean {

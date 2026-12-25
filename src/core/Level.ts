@@ -6,9 +6,9 @@ import { Tray, TrayEntry } from './Tray';
 
 export type TapEvent =
   | { type: 'blocked'; itemId: number; blockers: number[] }
-  | { type: 'toBasket'; itemId: number; basketId: number; slot: number }
+  | { type: 'toBasket'; itemId: number; basketId: number; slot: number; count?: number }
   | { type: 'toTray'; itemId: number }
-  | { type: 'trayToBasket'; itemId: number; basketId: number; slot: number }
+  | { type: 'trayToBasket'; itemId: number; basketId: number; slot: number; count?: number }
   | { type: 'basketClosed'; basketId: number }
   | { type: 'overflow'; itemId: number }
   | { type: 'complete'; stars: number }
@@ -18,7 +18,9 @@ export type TapEvent =
   /** A move the room's rule doesn't allow: fragile into the tray, tray into a box, a locked chest. */
   | { type: 'refused'; itemId: number; reason: 'fragile' | 'box' | 'locked' }
   /** A drawer or chest opened and its items are now in the pile. */
-  | { type: 'opened'; container: string; itemIds: number[] };
+  | { type: 'opened'; container: string; itemIds: number[] }
+  /** A part of a long stop is done: the shop opens before the next. `part` counts from 1. */
+  | { type: 'partDone'; part: number };
 
 /** A piece of furniture: drawn under the pile in its box (view pixels), never tapped. */
 export interface FurnitureData {
@@ -29,6 +31,28 @@ export interface FurnitureData {
   h: number;
   /** Seen from above (the overhead art); a stand-in is drawn to match. */
   top?: boolean;
+  /**
+   * A bag or crate: how far down its art (0 to 1) its front starts, drawn again over the things inside
+   * it, which are those drawn before `frontZ`.
+   */
+  front?: number;
+  frontZ?: number;
+  /**
+   * The angled camera's pieces: drawn as layers in among the things by draw order, each over what's
+   * behind it and under what's in front of it. Taps and covering treat a layer as solid.
+   */
+  layers?: FurnitureLayer[];
+}
+
+/** One layer of an angled piece: its art (the whole piece's box, so layers line up) or stand-in faces. */
+export interface FurnitureLayer {
+  /** Draw order among the things: drawn after every thing with a lower z. */
+  z: number;
+  sprite?: string;
+  /** Stand-in faces in view px, until the art is in. */
+  faces?: { poly: [number, number][]; fill: string }[];
+  /** Under everything, like a rug: never drawn over a thing. */
+  under?: boolean;
 }
 
 /** One step of a perfect run: tap an item, or open a drawer by its id. */
@@ -52,6 +76,9 @@ export const MAX_OVERFLOWS = 3;
 /** A room one screen wide, in view pixels. */
 export const ROOM_W = 360;
 
+/** How tall the room's part of the screen is, between the baskets and the tray, in view pixels. */
+export const VIEW_H = 430;
+
 /** Everything needed to rebuild a level's starting position. */
 export interface LevelLayout {
   trayCapacity: number;
@@ -66,6 +93,22 @@ export interface LevelLayout {
   furniture?: FurnitureData[];
   /** How wide the room is in view pixels, when it's wider than the screen and scrolls. */
   width?: number;
+  /** The room's own backdrop and where its top-left sits in room px (the angled camera's, with its bleed). */
+  backdrop?: Backdrop;
+  /** How far the room runs on below the tray, in view px: the player drags it up to reach what's there. */
+  below?: number;
+  /** A room bigger than the screen where finding things is the game: the view moves freely and baskets' things are spread out. */
+  search?: boolean;
+  /** A long stop's breaks: after this many baskets are full, a part is done and the shop opens. */
+  parts?: number[];
+}
+
+export interface Backdrop {
+  sprite: string;
+  x: number;
+  y: number;
+  /** Drawn this much larger than its art: a room shown zoomed in. */
+  scale?: number;
 }
 
 /** A level part-way through, as plain data, so it can be saved and picked up again later. */
@@ -83,9 +126,19 @@ export interface LevelState {
   categories?: Record<string, string>;
   furniture?: FurnitureData[];
   width?: number;
+  backdrop?: Backdrop;
+  below?: number;
+  search?: boolean;
+  parts?: number[];
+  /** How many of the long stop's parts are done. */
+  partsDone?: number;
+  /** Spills since the long stop's last break. */
+  partSpills?: number;
   /** What went into each basket slot, when a level has category slots. */
   got?: (string | null)[][];
 }
+
+type Extras = Pick<LevelLayout, 'boxes' | 'containers' | 'categories' | 'furniture' | 'width' | 'backdrop' | 'below' | 'search' | 'parts'>;
 
 export class Level {
   private overflowCount = 0;
@@ -99,6 +152,10 @@ export class Level {
   furniture: FurnitureData[] = [];
   /** How wide the room is in view pixels: the screen's 360, or more for a room that scrolls. Drawn only. */
   width = ROOM_W;
+  /** The room's own backdrop, when it has one; otherwise the area's. Drawn only. */
+  backdrop?: Backdrop;
+  /** How far the room runs on below the tray, in view px. Drawn and dragged only. */
+  below = 0;
 
   constructor(
     readonly pile: LayeredPile,
@@ -116,11 +173,22 @@ export class Level {
       new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w, undefined, boxes.has(i), spec.categories)), spec.window),
       new Tray(spec.trayCapacity),
       spec.containers,
-    ).withFurniture(spec.furniture, spec.width);
+    ).withFurniture(spec.furniture, spec.width, spec.backdrop, spec.below, spec.search).withParts(spec.parts);
   }
 
-  private withFurniture(furniture: FurnitureData[] | undefined, width?: number): Level {
+  private withParts(parts?: number[], done = 0): Level {
+    if (parts?.length) {
+      this.parts = [...parts];
+      this.partsDone = Math.min(done, parts.length);
+    }
+    return this;
+  }
+
+  private withFurniture(furniture: FurnitureData[] | undefined, width?: number, backdrop?: Backdrop, below?: number, search?: boolean): Level {
+    if (below && below > 0) this.below = below;
+    if (search) this.search = true;
     this.furniture = (furniture ?? []).map((f) => ({ ...f }));
+    if (backdrop) this.backdrop = { ...backdrop };
     this.width = width && width > ROOM_W ? width : ROOM_W;
     return this;
   }
@@ -134,8 +202,12 @@ export class Level {
   }
 
   /** Adds the room-rule fields to a layout or state only when the level has them. */
-  private extras(): { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[]; width?: number } {
-    const out: { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[]; width?: number } = {};
+  private extras(): Extras {
+    const out: Extras = {};
+    if (this.search) out.search = true;
+    if (this.parts.length) out.parts = [...this.parts];
+    if (this.backdrop) out.backdrop = { ...this.backdrop };
+    if (this.below > 0) out.below = this.below;
     if (this.furniture.length) out.furniture = this.furniture.map((f) => ({ ...f }));
     if (this.width > ROOM_W) out.width = this.width;
     const boxes = this.boxIds();
@@ -169,6 +241,8 @@ export class Level {
       overflows: this.overflowCount,
       rescued: this.wasRescued,
       ...this.extras(),
+      ...(this.partsDone ? { partsDone: this.partsDone } : {}),
+      ...(this.partSpills && this.parts.length ? { partSpills: this.partSpills } : {}),
       ...(this.queue.baskets.some((b) => b.wants.some((w) => w.startsWith(CATEGORY))) ? { got: this.queue.baskets.map((b) => [...b.got]) } : {}),
     };
   }
@@ -184,11 +258,37 @@ export class Level {
       new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled, boxes.has(i), s.categories, s.got?.[i])), s.window),
       new Tray(s.trayCapacity, s.tray.map((e) => ({ ...e }))),
       s.containers,
-    ).withFurniture(s.furniture, s.width);
+    ).withFurniture(s.furniture, s.width, s.backdrop, s.below, s.search).withParts(s.parts, s.partsDone ?? 0);
     for (const it of parked) level.parked.set(it.id, it);
     level.overflowCount = s.overflows;
     level.wasRescued = s.rescued;
+    level.partSpills = s.partSpills ?? (level.parts.length && !level.partsDone ? s.overflows : 0);
     return level;
+  }
+
+  /** A room bigger than the screen where finding things is the game. Drawn, dragged and graded only. */
+  search = false;
+  /** A long stop's breaks, by baskets full, and how many have passed. */
+  parts: number[] = [];
+  partsDone = 0;
+  /** Spills since the last break of a long stop: each part can take two, and a third ends the stop. */
+  partSpills = 0;
+
+  /** After a basket closes: a long stop's part is done once enough baskets are full. */
+  private partCheck(events: TapEvent[]): void {
+    if (this.partsDone >= this.parts.length || this.isComplete) return;
+    const full = this.queue.baskets.filter((b) => b.isFull).length;
+    if (full >= this.parts[this.partsDone]!) {
+      events.push({ type: 'partDone', part: ++this.partsDone });
+      this.partSpills = 0;
+    }
+  }
+
+  /** About how much of the room one screen shows: all of a room that doesn't scroll. */
+  get viewShare(): number {
+    const across = Math.min(1, ROOM_W / Math.max(ROOM_W, this.width));
+    const down = VIEW_H / (VIEW_H + (this.below ?? 0));
+    return across * down;
   }
 
   get rescued(): boolean {
@@ -210,7 +310,9 @@ export class Level {
       back.push(entry.itemId);
       entry = this.tray.shiftOldest();
     }
-    this.overflowCount = MAX_OVERFLOWS - 1;
+    // A long stop keeps its count of spills (a saved stop earns no stars anyway); only this part's start over.
+    if (!this.parts.length) this.overflowCount = MAX_OVERFLOWS - 1;
+    this.partSpills = MAX_OVERFLOWS - 1;
     this.wasRescued = true;
     return back;
   }
@@ -227,8 +329,18 @@ export class Level {
     return this.queue.isDone;
   }
 
+  /** Spills that count toward losing: in a long stop, only those since its last break. Stars count them all. */
+  private get losing(): number {
+    return this.parts.length ? this.partSpills : this.overflowCount;
+  }
+
   get isFailed(): boolean {
-    return this.overflowCount >= MAX_OVERFLOWS;
+    return this.losing >= MAX_OVERFLOWS;
+  }
+
+  /** Spills left before the stop (or, in a long stop, this part of it) is lost. */
+  get spillsLeft(): number {
+    return Math.max(0, MAX_OVERFLOWS - this.losing);
   }
 
   get isOver(): boolean {
@@ -239,6 +351,11 @@ export class Level {
     return this.pile.get(itemId)?.kind ?? this.parked.get(itemId)?.kind;
   }
 
+  /** How many of its kind a thing holds: more than one for a bundle. */
+  countOf(itemId: number): number {
+    return (this.pile.get(itemId) ?? this.parked.get(itemId))?.count ?? 1;
+  }
+
   /** Ids of baskets on screen that have room for this item, left to right. Boxes don't take tray items. */
   destinations(itemId: number): number[] {
     const kind = this.kindOf(itemId);
@@ -246,7 +363,7 @@ export class Level {
     const inTray = this.parked.has(itemId);
     return this.queue
       .visible()
-      .filter((b) => b.slotFor(kind) >= 0 && !(inTray && b.box))
+      .filter((b) => b.fits(kind, this.countOf(itemId)) && !(inTray && b.box))
       .map((b) => b.id);
   }
 
@@ -307,7 +424,8 @@ export class Level {
 
     const kind = this.kindOf(itemId)!;
     const basket = this.queue.visible().find((b) => b.id === dest.basket);
-    if (!basket || basket.slotFor(kind) < 0) return [];
+    const count = this.countOf(itemId);
+    if (!basket || !basket.fits(kind, count)) return [];
     if (inTray && basket.box) return [{ type: 'refused', itemId, reason: 'box' }];
     let item: Item | undefined;
     if (inTray) {
@@ -315,12 +433,13 @@ export class Level {
       item = this.parked.get(itemId);
       this.parked.delete(itemId);
     } else item = this.pile.remove(itemId);
-    const slot = basket.fill(kind);
-    const events: TapEvent[] = [{ type: inTray ? 'trayToBasket' : 'toBasket', itemId, basketId: basket.id, slot }];
+    const slot = basket.fill(kind, count);
+    const events: TapEvent[] = [{ type: inTray ? 'trayToBasket' : 'toBasket', itemId, basketId: basket.id, slot, ...(count > 1 ? { count } : {}) }];
     this.landed(item, events);
     if (basket.isFull) {
       events.push({ type: 'basketClosed', basketId: basket.id });
       this.flushTray(events);
+      this.partCheck(events);
     }
     if (this.isComplete) events.push({ type: 'complete', stars: this.stars });
     return events;
@@ -335,9 +454,10 @@ export class Level {
       this.parked.delete(oldest.itemId);
       this.pile.restoreOnTop(back);
       this.overflowCount++;
+      this.partSpills++;
       events.push({ type: 'overflow', itemId: oldest.itemId });
     }
-    this.tray.add(itemId, item.kind);
+    this.tray.add(itemId, item.kind, item.count ?? 1);
     this.parked.set(itemId, item);
     events.push({ type: 'toTray', itemId });
     if (this.isFailed) events.push({ type: 'failed' });
@@ -354,12 +474,12 @@ export class Level {
     while (moved) {
       moved = false;
       for (const entry of this.tray.contents()) {
-        const placed = this.queue.accept(entry.kind, true);
+        const placed = this.queue.accept(entry.kind, true, entry.count ?? 1);
         if (!placed) continue;
         this.tray.remove(entry.itemId);
         const item = this.parked.get(entry.itemId);
         this.parked.delete(entry.itemId);
-        events.push({ type: 'trayToBasket', itemId: entry.itemId, basketId: placed.basket.id, slot: placed.slot });
+        events.push({ type: 'trayToBasket', itemId: entry.itemId, basketId: placed.basket.id, slot: placed.slot, ...((entry.count ?? 1) > 1 ? { count: entry.count } : {}) });
         this.landed(item, events);
         if (placed.closed) events.push({ type: 'basketClosed', basketId: placed.basket.id });
         moved = true;
@@ -369,9 +489,10 @@ export class Level {
   }
 
   clone(): Level {
-    const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone(), this.containerList()).withFurniture(this.furniture, this.width);
+    const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone(), this.containerList()).withFurniture(this.furniture, this.width, this.backdrop, this.below, this.search).withParts(this.parts, this.partsDone);
     copy.overflowCount = this.overflowCount;
     copy.wasRescued = this.wasRescued;
+    copy.partSpills = this.partSpills;
     for (const [id, it] of this.parked) copy.parked.set(id, it.clone());
     return copy;
   }

@@ -4,6 +4,7 @@
  */
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { syncAngled, syncAngledSet } from './angled';
 
 const src = resolve(process.argv[2] ?? process.env.ART_DIR ?? '../art');
 const dest = resolve('public/art');
@@ -27,3 +28,4 @@ for (const section of [manifest.items, manifest.ui]) {
 }
 writeFileSync(join(dest, 'manifest.json'), JSON.stringify(manifest));
 console.log(`copied ${count} sprites from ${src}`);
+console.log(`${syncAngled(src, dest)} angled pieces, ${syncAngledSet(src, dest)} room plans`);

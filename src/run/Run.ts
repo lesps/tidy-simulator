@@ -89,6 +89,18 @@ export interface RunState {
   scorer: (StopTally & { streak: number }) | null;
   /** A first run: easier stops, and the first one teaches the basics. */
   gentle?: boolean;
+  /** The area played as a big room, a long stop worth several short ones, when the run has one. */
+  big?: string;
+  /** The shop is open partway through the stop in progress; leaving it goes back to the stop. */
+  midway?: boolean;
+  /** Breaks taken in the stop in progress. */
+  breaks?: number;
+  /** What the stop in progress has already paid for at its breaks, so the end pays only the rest. */
+  paid?: Pick<StopTally, 'combos' | 'sweets' | 'fromTray' | 'sets' | 'parks'>;
+  /** Coins the stop in progress has paid at its breaks. */
+  partCoins?: number;
+  /** How far through the run, in short stops: a big room counts as BIG_UNITS, a third at a time. */
+  progress?: number;
 }
 
 export interface RunSetup {
@@ -100,7 +112,12 @@ export interface RunSetup {
   pool: string[];
   /** Spring cleaning level, 0 or absent for none. */
   spring?: number;
+  /** An area to play as one big room: the run then has fewer, longer stops. */
+  big?: string;
 }
+
+/** A big room is as long as this many short stops; a run with one has that many fewer rows less one. */
+export const BIG_UNITS = 4;
 
 const curve = new DifficultyCurve();
 /** Coins every finished stop pays before stars and combos. */
@@ -115,7 +132,11 @@ export class Run {
   static start(s: RunSetup): Run {
     const mods = modsOf(s.trinkets, s.perk, s.spring ?? 0);
     const config = foldConfig(mods);
-    const route = makeRoute(s.areas, config.stops + 1, Rng.fromString(`run:${s.seed}:deck`), s.gentle);
+    // With a big room the run keeps about its length in moves: the big room takes the place of
+    // BIG_UNITS short stops, in the middle row, and short stops come before and after it.
+    const big = s.big && s.areas.some((a) => a.id === s.big) && s.areas.some((a) => a.id !== s.big) ? s.big : undefined;
+    const rows = big ? Math.max(2, config.stops + 1 - (BIG_UNITS - 1)) : config.stops + 1;
+    const route = makeRoute(s.areas, rows, Rng.fromString(`run:${s.seed}:deck`), s.gentle, big ? { area: big, at: rows === 2 ? 1 : Math.floor((rows - 1) / 2) } : undefined);
     const areas = route.map((row) => row[0]!.area);
     const tools: Record<string, number> = {};
     for (const [id, n] of Object.entries(config.startTools)) {
@@ -144,6 +165,7 @@ export class Run {
       level: null,
       scorer: null,
       ...(s.gentle ? { gentle: true } : {}),
+      ...(big ? { big } : {}),
     });
   }
 
@@ -178,6 +200,12 @@ export class Run {
       ...(typeof s.layout === 'number' ? { layout: s.layout } : {}),
       scorer: s.scorer ?? null,
       ...(s.gentle === true ? { gentle: true } : {}),
+      ...(typeof s.big === 'string' && knownAreas.has(s.big) ? { big: s.big } : {}),
+      ...(s.midway === true && s.level ? { midway: true } : {}),
+      ...(typeof s.breaks === 'number' && s.breaks > 0 ? { breaks: s.breaks } : {}),
+      ...(s.paid && typeof s.paid === 'object' ? { paid: s.paid } : {}),
+      ...(typeof s.partCoins === 'number' && s.partCoins > 0 ? { partCoins: s.partCoins } : {}),
+      ...(typeof s.progress === 'number' && s.progress > 0 ? { progress: s.progress } : {}),
     };
     if (state.status === 'playing' && !state.level) state.status = 'map';
     return new Run(state);
@@ -271,12 +299,12 @@ export class Run {
     return `run:${this.state.seed}:${stop}`;
   }
 
-  /** Bought tools that change the board are applied after the level is made, so they only ever help. */
+  /** Bought tools that change the board are applied after the level is made, so they only ever help (never below what the level was made with). */
   withTools(spec: LevelSpec): LevelSpec {
     return {
       ...spec,
-      trayCapacity: Math.min(LIMITS.trayMax, spec.trayCapacity + this.held('bigger_tray')),
-      window: Math.min(LIMITS.windowMax, spec.window + this.held('wider_counter')),
+      trayCapacity: Math.max(spec.trayCapacity, Math.min(LIMITS.trayMax, spec.trayCapacity + this.held('bigger_tray'))),
+      window: Math.max(spec.window, Math.min(LIMITS.windowMax, spec.window + this.held('wider_counter'))),
     };
   }
 
@@ -292,6 +320,9 @@ export class Run {
   /** Puts the stop in progress back to its start, so it can be made again. Nothing else changes. */
   restartStop(): void {
     if (this.state.status !== 'playing') return;
+    // Coins paid at breaks stay paid; the stop starts over from its first part.
+    if (this.state.breaks) this.state.progress = (this.state.progress ?? this.state.stop) - this.state.breaks * (BIG_UNITS / 3);
+    this.clearParts();
     this.state.status = 'map';
     this.state.level = null;
     this.state.scorer = null;
@@ -319,21 +350,73 @@ export class Run {
     return Math.round(raw * this.multiplier) + (this.held('overtime') ? Math.max(0, this.heat) : 0);
   }
 
+  /** Whether the stop in progress is the run's big room. */
+  get isBig(): boolean {
+    return !!this.state.big && this.area === this.state.big;
+  }
+
+  /** What the stop has done since its last break, for paying. */
+  private unpaid(t: StopTally): StopTally {
+    const p = this.state.paid;
+    if (!p) return t;
+    return {
+      ...t,
+      combos: Math.max(0, t.combos - p.combos),
+      sweets: Math.max(0, t.sweets - p.sweets),
+      parks: Math.max(0, t.parks - p.parks),
+      fromTray: Math.max(0, (t.fromTray ?? 0) - (p.fromTray ?? 0)),
+      sets: Math.max(0, (t.sets ?? 0) - (p.sets ?? 0)),
+    };
+  }
+
+  /**
+   * A part of a long stop is done: it pays for what was done in it, without stars, and the shop opens.
+   * Leaving the shop goes back to the stop.
+   */
+  breakStop(t: StopTally): number {
+    if (this.state.status !== 'playing' || !this.state.level) return 0;
+    const coins = this.coinsFor({ ...this.unpaid(t), stars: 0 });
+    const s = this.state;
+    s.coins += coins;
+    s.partCoins = (s.partCoins ?? 0) + coins;
+    s.paid = { combos: t.combos, sweets: t.sweets, parks: t.parks, fromTray: t.fromTray ?? 0, sets: t.sets ?? 0 };
+    s.breaks = (s.breaks ?? 0) + 1;
+    s.progress = (s.progress ?? s.stop) + BIG_UNITS / 3;
+    s.bestStreak = Math.max(s.bestStreak, t.bestStreak);
+    s.status = 'shop';
+    s.midway = true;
+    s.rerolls = 0;
+    s.offers = this.rollOffers();
+    return coins;
+  }
+
   finishStop(t: StopTally): number {
     if (this.state.status !== 'playing') return 0;
-    const coins = this.coinsFor(t);
+    // A big room pays one more base at its end: it stands for BIG_UNITS stops and pays at three breaks.
+    const coins = this.coinsFor(this.unpaid(t)) + (this.isBig ? Math.round(BASE_PAY * this.multiplier) : 0);
+    const total = coins + (this.state.partCoins ?? 0);
+    this.state.progress = this.isBig ? (this.state.progress ?? this.state.stop) + BIG_UNITS / 3 : (this.state.progress ?? this.state.stop) + 1;
+    this.clearParts();
     this.state.coins += coins;
     this.state.bestStreak = Math.max(this.state.bestStreak, t.bestStreak);
     const tag = this.tagAt();
-    this.state.results.push({ area: this.area, stars: t.stars, coins, lost: false, ...(tag.id !== 'plain' ? { tag: tag.id } : {}) });
+    this.state.results.push({ area: this.area, stars: t.stars, coins: total, lost: false, ...(tag.id !== 'plain' ? { tag: tag.id } : {}) });
     if (tag.id === 'helper') this.state.lives = Math.min(MAX_LIVES, this.state.lives + 1);
     this.afterStop();
     return coins;
   }
 
+  private clearParts(): void {
+    delete this.state.midway;
+    delete this.state.breaks;
+    delete this.state.paid;
+    delete this.state.partCoins;
+  }
+
   /** Ends the run where it stands, as not won. What was found and earned on the way is kept. */
   giveUp(): void {
     if (this.isOver) return;
+    this.clearParts();
     this.state.level = null;
     this.state.scorer = null;
     this.state.status = 'lost';
@@ -342,7 +425,10 @@ export class Run {
   /** A lost level spends a life if there is one; otherwise the run ends. */
   loseStop(): void {
     if (this.state.status !== 'playing') return;
-    this.state.results.push({ area: this.area, stars: 0, coins: 0, lost: true, ...(this.tagAt().id !== 'plain' ? { tag: this.tagAt().id } : {}) });
+    this.state.results.push({ area: this.area, stars: 0, coins: this.state.partCoins ?? 0, lost: true, ...(this.tagAt().id !== 'plain' ? { tag: this.tagAt().id } : {}) });
+    const whole = this.isBig ? BIG_UNITS - (this.state.breaks ?? 0) * (BIG_UNITS / 3) : 1;
+    this.state.progress = (this.state.progress ?? this.state.stop) + whole;
+    this.clearParts();
     if (this.state.lives > 0) {
       this.state.lives--;
       this.afterStop();
@@ -424,6 +510,13 @@ export class Run {
 
   leaveShop(): void {
     if (this.state.status !== 'shop') return;
+    if (this.state.midway) {
+      // Back to the stop in progress, where it was left.
+      delete this.state.midway;
+      this.state.offers = [];
+      this.state.status = 'playing';
+      return;
+    }
     this.state.stop++;
     this.state.offers = [];
     delete this.state.freebie;
@@ -440,10 +533,14 @@ export class Run {
 
   private rollOffers(): Offer[] {
     const pool = TOOLS.filter((t) => this.state.pool.includes(t.id));
-    const rng = Rng.fromString(`run:${this.state.seed}:shop:${this.state.stop}:${this.state.rerolls}`);
-    const sale = this.tagAt().id === 'yard_sale';
+    const part = this.state.midway ? `:${this.state.breaks ?? 0}` : '';
+    const rng = Rng.fromString(`run:${this.state.seed}:shop:${this.state.stop}${part}:${this.state.rerolls}`);
+    // A yard sale's offers come at the shop after the whole stop, not at its breaks.
+    const sale = this.tagAt().id === 'yard_sale' && !this.state.midway;
     const offers = this.config.shopOffers + (sale ? YARD_SALE.offers : 0);
-    const made = makeOffers(pool, this.state.tools, offers, this.state.stop, this.config.priceBump - (sale ? YARD_SALE.discount : 0), rng);
+    // Prices creep up with how far through the run it is, in short stops: a big room's breaks count a share each.
+    const step = this.state.progress !== undefined ? Math.max(0, Math.floor(this.state.progress) - 1) : this.state.stop;
+    const made = makeOffers(pool, this.state.tools, offers, step, this.config.priceBump - (sale ? YARD_SALE.discount : 0), rng);
     // Heirloom: everything on offer is free to pick, once; the first one bought sets the rest back.
     if (this.state.freebie) for (const o of made) [o.free, o.price] = [o.price, 0];
     return made;

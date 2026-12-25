@@ -26,8 +26,15 @@ export class LayeredPile {
     return map;
   }
 
+  /** The items bottom to top, kept between changes: the players' models ask for it every move. */
+  private sorted: Item[] | null = null;
+
+  private inOrder(): Item[] {
+    return (this.sorted ??= [...this.byId.values()].sort((a, b) => a.z - b.z));
+  }
+
   items(): Item[] {
-    return [...this.byId.values()].sort((a, b) => a.z - b.z);
+    return this.inOrder().slice();
   }
 
   get size(): number {
@@ -76,7 +83,7 @@ export class LayeredPile {
   }
 
   freeItems(): Item[] {
-    return this.items().filter((it) => this.isFree(it.id));
+    return this.inOrder().filter((it) => !it.hidden && this.blockersOf(it.id).length === 0);
   }
 
   /** Longest chain of blockers above the item; 0 when free. */
@@ -100,6 +107,10 @@ export class LayeredPile {
     const it = this.byId.get(id);
     if (!it) throw new Error(`item ${id} is not in the pile`);
     this.byId.delete(id);
+    if (this.sorted) {
+      const at = this.sorted.indexOf(it);
+      if (at >= 0) this.sorted.splice(at, 1);
+    }
     return it;
   }
 
@@ -107,6 +118,7 @@ export class LayeredPile {
   restoreOnTop(item: Item): void {
     item.z = this.topZ + 1;
     this.byId.set(item.id, item);
+    this.sorted?.push(item);
   }
 
   clone(): LayeredPile {

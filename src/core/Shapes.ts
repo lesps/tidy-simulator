@@ -63,6 +63,8 @@ export interface Placed {
   r: number;
   tilt?: number;
   flip?: boolean;
+  /** Drawn this tall after its turn: a thing lying flat at the angled camera. */
+  squash?: number;
 }
 
 /** True when any drawn cell of `a`, where it lands on screen, falls on a drawn cell of `b`. */
@@ -79,7 +81,7 @@ function lands(a: Placed, sa: Shape, b: Placed, sb: Shape): boolean {
     const u = sa.pts[k]! * fa * a.r;
     const v = sa.pts[k + 1]! * a.r;
     const wx = a.x + u * ca - v * na - b.x;
-    const wy = a.y + u * na + v * ca - b.y;
+    const wy = (a.y + (u * na + v * ca) * (a.squash ?? 1) - b.y) / (b.squash ?? 1);
     // ...and back into b's grid.
     const bu = ((wx * cb + wy * nb) / b.r) * fb;
     const bv = (-wx * nb + wy * cb) / b.r;

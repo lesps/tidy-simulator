@@ -1,4 +1,5 @@
 import { Destination, Level } from '../core/Level';
+import { CATEGORY } from '../core/Basket';
 import { Rng } from './Rng';
 
 /**
@@ -26,14 +27,22 @@ export class PlayerModel {
 
   choose(level: Level, rng: Rng): number {
     const free = level.pile.freeItems();
-    const useful = free.filter((it) => level.queue.wants(it.kind));
-    const miss = Math.min(0.25, this.baseMiss + this.missPerFreeItem * free.length);
+    // What the baskets on show have room for, worked out once a move.
+    // Category slots (the Living room's) take kinds by their category, so those levels ask the baskets each time.
+    const shown = level.queue.visible();
+    const room = new Map<string, number>();
+    for (const b of shown) for (const k of new Set(b.openKinds())) room.set(k, Math.max(room.get(k) ?? 0, b.room(k)));
+    const plain = ![...room.keys()].some((k) => k.startsWith(CATEGORY));
+    const wants = plain ? (kind: string, count = 1) => (room.get(kind) ?? 0) >= count : (kind: string, count = 1) => level.queue.wants(kind, count);
+    const useful = free.filter((it) => wants(it.kind, it.count ?? 1));
+    // She overlooks things in the mess she can see: in a room for searching, only the share of it on screen.
+    const miss = Math.min(0.25, this.baseMiss + this.missPerFreeItem * free.length * (level.search ? level.viewShare : 1));
     if (useful.length > 0 && !rng.chance(miss)) return rng.pick(useful).id;
 
-    const digCands = useful.length === free.length ? free : free.filter((it) => !level.queue.wants(it.kind));
+    const digCands = useful.length === free.length ? free : free.filter((it) => !wants(it.kind, it.count ?? 1));
     const onTopOfWanted = new Set<number>();
     for (const under of level.pile.items()) {
-      if (level.queue.wants(under.kind)) for (const b of level.pile.blockersOf(under.id)) onTopOfWanted.add(b.id);
+      if (wants(under.kind, under.count ?? 1)) for (const b of level.pile.blockersOf(under.id)) onTopOfWanted.add(b.id);
     }
     const weights = digCands.map((it) => Math.exp(this.digScore(level, it.kind, onTopOfWanted.has(it.id)) / this.temperature));
     let roll = rng.next() * weights.reduce((a, b) => a + b, 0);

@@ -1,0 +1,2044 @@
+[
+ {
+  "id": "kitchen.cart_the_finished_bake",
+  "host": "top",
+  "pieces": [
+   "kitchen_cart"
+  ],
+  "story": [
+   "baking"
+  ],
+  "size": [
+   104,
+   33
+  ],
+  "origin": "front-left",
+  "mirror": true,
+  "note": "yesterday's cake on its stand, with today's cupcakes in front",
+  "slots": [
+   {
+    "id": "cake_stand",
+    "x": 40,
+    "y": 17,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XXL",
+    "px": 84,
+    "accepts": [
+     "cake_stand"
+    ],
+    "required": true
+   },
+   {
+    "id": "pink_cupcake",
+    "x": 68,
+    "y": 3,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 27,
+    "accepts": [
+     "cupcakes"
+    ]
+   },
+   {
+    "id": "blueberry_muffin",
+    "x": 16,
+    "y": -3,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 30,
+    "accepts": [
+     "muffins"
+    ]
+   },
+   {
+    "id": "chocolate_cupcake",
+    "x": 88,
+    "y": -3,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 27,
+    "accepts": [
+     "cupcakes"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "kitchen.chair_a_coffee_break",
+  "host": "top",
+  "pieces": [
+   "kitchen_chair"
+  ],
+  "story": [
+   "everyday"
+  ],
+  "size": [
+   70,
+   36
+  ],
+  "origin": "front-left",
+  "mirror": true,
+  "note": "a muffin and a mug left on the chair seat",
+  "slots": [
+   {
+    "id": "plate",
+    "x": 28,
+    "y": 20,
+    "layer": 0,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XL",
+    "px": 59,
+    "accepts": [
+     "plate",
+     "saucer"
+    ]
+   },
+   {
+    "id": "bran_muffin",
+    "x": 28,
+    "y": 20,
+    "layer": 2,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 30,
+    "accepts": [
+     "muffins"
+    ],
+    "required": true
+   },
+   {
+    "id": "yellow_mug",
+    "x": 54,
+    "y": 12,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 36,
+    "accepts": [
+     "mugs"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "kitchen.crate_fruit_in_from_the_market",
+  "host": "top",
+  "pieces": [
+   "kitchen_crate"
+  ],
+  "story": [
+   "shopping"
+  ],
+  "size": [
+   84,
+   40
+  ],
+  "origin": "front-left",
+  "mirror": true,
+  "note": "a crate packed with fruit by the door, one pear rolled out",
+  "slots": [
+   {
+    "id": "apple",
+    "x": 10,
+    "y": 10,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "S",
+    "px": 28,
+    "accepts": [
+     "orchard fruit"
+    ],
+    "required": true,
+    "inside": true
+   },
+   {
+    "id": "peach",
+    "x": 34,
+    "y": 14,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "S",
+    "px": 28,
+    "accepts": [
+     "orchard fruit"
+    ],
+    "inside": true
+   },
+   {
+    "id": "plum",
+    "x": 58,
+    "y": 8,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "S",
+    "px": 22,
+    "accepts": [
+     "orchard fruit"
+    ],
+    "inside": true
+   },
+   {
+    "id": "pear",
+    "x": 22,
+    "y": 22,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "M",
+    "px": 31,
+    "accepts": [
+     "orchard fruit"
+    ],
+    "inside": true
+   },
+   {
+    "id": "lemon",
+    "x": 48,
+    "y": 24,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "S",
+    "px": 26,
+    "accepts": [
+     "lemon"
+    ],
+    "inside": true
+   },
+   {
+    "id": "peach2",
+    "x": 68,
+    "y": 22,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "S",
+    "px": 28,
+    "accepts": [
+     "orchard fruit"
+    ],
+    "inside": true
+   }
+  ],
+  "spill": {
+   "to": "floor",
+   "origin": "host front edge, left; y goes back toward the host",
+   "slots": [
+    {
+     "id": "pear",
+     "x": 102,
+     "y": -32,
+     "layer": 1,
+     "pose": "round",
+     "tilt": [
+      -36,
+      -24
+     ],
+     "size": "M",
+     "px": 31,
+     "accepts": [
+      "orchard fruit"
+     ],
+     "required": true
+    }
+   ]
+  }
+ },
+ {
+  "id": "kitchen.dresser_put_away_things_board1",
+  "host": "shelf",
+  "pieces": [
+   "kitchen_hutch"
+  ],
+  "story": [
+   "everyday"
+  ],
+  "size": [
+   160,
+   25
+  ],
+  "origin": "front-left",
+  "mirror": true,
+  "note": "plates and bowls stacked, a gap where the mixing bowl was, a jar knocked over",
+  "slots": [
+   {
+    "id": "saucer",
+    "x": 14.5,
+    "y": 1,
+    "layer": 0,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 34,
+    "accepts": [
+     "saucer"
+    ],
+    "maxPx": 50
+   },
+   {
+    "id": "saucer2",
+    "x": 14.5,
+    "y": 5,
+    "layer": 2,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 34,
+    "accepts": [
+     "saucer"
+    ],
+    "maxPx": 50
+   },
+   {
+    "id": "saucer3",
+    "x": 14.5,
+    "y": 9,
+    "layer": 2,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 34,
+    "accepts": [
+     "saucer"
+    ],
+    "maxPx": 50
+   },
+   {
+    "id": "red_tea_tin",
+    "x": 44.5,
+    "y": 2,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 38,
+    "accepts": [
+     "tea tins"
+    ],
+    "maxPx": 50
+   },
+   {
+    "id": "bowl",
+    "x": 76.5,
+    "y": 0,
+    "layer": 0,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 40,
+    "accepts": [
+     "bowl"
+    ],
+    "maxPx": 50
+   },
+   {
+    "id": "bowl2",
+    "x": 76.5,
+    "y": 5,
+    "layer": 2,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 40,
+    "accepts": [
+     "bowl"
+    ],
+    "maxPx": 50
+   },
+   {
+    "id": "saucer4",
+    "x": 114.5,
+    "y": 1,
+    "layer": 0,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 34,
+    "accepts": [
+     "saucer"
+    ],
+    "maxPx": 50
+   },
+   {
+    "id": "teacup",
+    "x": 114.5,
+    "y": 2,
+    "layer": 2,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 31,
+    "accepts": [
+     "teacup"
+    ],
+    "required": true,
+    "maxPx": 50
+   },
+   {
+    "id": "blue_mug",
+    "x": 144.5,
+    "y": 0,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 36,
+    "accepts": [
+     "mugs"
+    ],
+    "maxPx": 50
+   }
+  ]
+ },
+ {
+  "id": "kitchen.dresser_put_away_things_board2",
+  "host": "shelf",
+  "pieces": [
+   "kitchen_hutch"
+  ],
+  "story": [
+   "everyday"
+  ],
+  "size": [
+   166,
+   20
+  ],
+  "origin": "front-left",
+  "mirror": true,
+  "note": "plates and bowls stacked, a gap where the mixing bowl was, a jar knocked over",
+  "slots": [
+   {
+    "id": "glass",
+    "x": 150.5,
+    "y": 2,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 32,
+    "accepts": [
+     "glass"
+    ],
+    "maxPx": 46
+   },
+   {
+    "id": "green_tea_tin",
+    "x": 78.5,
+    "y": 0,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 38,
+    "accepts": [
+     "tea tins"
+    ],
+    "required": true,
+    "maxPx": 46
+   },
+   {
+    "id": "pitcher_creamer",
+    "x": 18.5,
+    "y": 0,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "pitcher_creamer",
+     "honey_jar"
+    ],
+    "maxPx": 46
+   },
+   {
+    "id": "honey_jar",
+    "x": 38.5,
+    "y": 1,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 36,
+    "accepts": [
+     "honey_jar",
+     "jar"
+    ],
+    "maxPx": 46
+   },
+   {
+    "id": "strawberry_jam",
+    "x": 62.5,
+    "y": 4,
+    "layer": 1,
+    "pose": "long",
+    "tilt": [
+     70,
+     86
+    ],
+    "size": "M",
+    "px": 38,
+    "accepts": [
+     "jar",
+     "honey_jar"
+    ],
+    "maxPx": 46
+   },
+   {
+    "id": "basil_jar",
+    "x": 96.5,
+    "y": 1,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 27,
+    "accepts": [
+     "spice jars"
+    ],
+    "maxPx": 46
+   },
+   {
+    "id": "yellow_mug",
+    "x": 128.5,
+    "y": 0,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 36,
+    "accepts": [
+     "mugs"
+    ],
+    "maxPx": 46
+   }
+  ]
+ },
+ {
+  "id": "kitchen.floor_under_the_worktop_edge_dropped_mid",
+  "host": "floor",
+  "pieces": [],
+  "story": [
+   "baking"
+  ],
+  "size": [
+   190,
+   34
+  ],
+  "origin": "front-left",
+  "mirror": true,
+  "note": "cookies, a cutter and an egg fell off the front edge; the oven glove landed on them; flour trails down",
+  "slots": [
+   {
+    "id": "cutter_gingerbread",
+    "x": 62,
+    "y": 6,
+    "layer": 0,
+    "pose": "flat",
+    "tilt": [
+     18,
+     30
+    ],
+    "size": "S",
+    "px": 26,
+    "accepts": [
+     "cookie cutters"
+    ],
+    "required": true
+   },
+   {
+    "id": "wooden_spoon",
+    "x": 74,
+    "y": 10,
+    "layer": 2,
+    "pose": "long",
+    "tilt": [
+     0,
+     16
+    ],
+    "size": "XL",
+    "px": 59,
+    "accepts": [
+     "wooden_spoon",
+     "spatula"
+    ]
+   },
+   {
+    "id": "sugar_cookie",
+    "x": 106,
+    "y": 16,
+    "layer": 0,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "cookies"
+    ]
+   },
+   {
+    "id": "oven_mitt",
+    "x": 120,
+    "y": 10,
+    "layer": 2,
+    "pose": "flat",
+    "tilt": [
+     -30,
+     -18
+    ],
+    "size": "L",
+    "px": 43,
+    "accepts": [
+     "oven_mitt",
+     "dish_towel"
+    ]
+   },
+   {
+    "id": "choc_chip_cookie",
+    "x": 140,
+    "y": 18,
+    "layer": 0,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "cookies"
+    ]
+   },
+   {
+    "id": "oatmeal_cookie",
+    "x": 90,
+    "y": 2,
+    "layer": 0,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "cookies"
+    ]
+   },
+   {
+    "id": "cutter_star",
+    "x": 130,
+    "y": -4,
+    "layer": 0,
+    "pose": "flat",
+    "tilt": [
+     -36,
+     -24
+    ],
+    "size": "S",
+    "px": 26,
+    "accepts": [
+     "cookie cutters"
+    ]
+   },
+   {
+    "id": "egg",
+    "x": 174,
+    "y": 0,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     54,
+     66
+    ],
+    "size": "S",
+    "px": 20,
+    "accepts": [
+     "egg"
+    ]
+   },
+   {
+    "id": "sugar_cookie2",
+    "x": 14,
+    "y": 14,
+    "layer": 0,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "cookies"
+    ]
+   },
+   {
+    "id": "cutter_heart",
+    "x": 30,
+    "y": 2,
+    "layer": 0,
+    "pose": "flat",
+    "tilt": [
+     34,
+     46
+    ],
+    "size": "S",
+    "px": 26,
+    "accepts": [
+     "cookie cutters"
+    ]
+   },
+   {
+    "id": "dish_towel",
+    "x": 28,
+    "y": 10,
+    "layer": 2,
+    "pose": "flat",
+    "tilt": [
+     -26,
+     -14
+    ],
+    "size": "XL",
+    "px": 68,
+    "accepts": [
+     "dish_towel"
+    ]
+   }
+  ],
+  "spillFrom": "kitchen_counter"
+ },
+ {
+  "id": "kitchen.grocery_bag_packed_full",
+  "host": "top",
+  "pieces": [
+   "grocery_bag"
+  ],
+  "story": [
+   "shopping"
+  ],
+  "size": [
+   76,
+   34
+  ],
+  "origin": "front-left",
+  "mirror": true,
+  "note": "the shopping, packed to the top, set down by the dresser; a few things rolled out",
+  "slots": [
+   {
+    "id": "bread_baguette",
+    "x": 16,
+    "y": 18,
+    "layer": 1,
+    "pose": "long",
+    "tilt": [
+     68,
+     76
+    ],
+    "size": "XXL",
+    "px": 78,
+    "accepts": [
+     "bread_baguette"
+    ],
+    "required": true,
+    "inside": true
+   },
+   {
+    "id": "bread_boule",
+    "x": 58,
+    "y": 4,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "L",
+    "px": 54,
+    "accepts": [
+     "bread_boule",
+     "bread"
+    ],
+    "inside": true
+   },
+   {
+    "id": "milk_carton",
+    "x": 38,
+    "y": -2,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "L",
+    "px": 49,
+    "accepts": [
+     "milk_carton"
+    ],
+    "inside": true
+   },
+   {
+    "id": "apple",
+    "x": 12,
+    "y": -4,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "S",
+    "px": 28,
+    "accepts": [
+     "orchard fruit",
+     "apple"
+    ],
+    "inside": true
+   },
+   {
+    "id": "lemon",
+    "x": 26,
+    "y": 0,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "S",
+    "px": 26,
+    "accepts": [
+     "lemon"
+    ],
+    "inside": true
+   },
+   {
+    "id": "cheese",
+    "x": 42,
+    "y": -4,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "M",
+    "px": 32,
+    "accepts": [
+     "cheese"
+    ],
+    "inside": true
+   },
+   {
+    "id": "pear",
+    "x": 60,
+    "y": -8,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "M",
+    "px": 31,
+    "accepts": [
+     "orchard fruit"
+    ],
+    "inside": true
+   }
+  ],
+  "spill": {
+   "to": "floor",
+   "origin": "host front edge, left; y goes back toward the host",
+   "slots": [
+    {
+     "id": "banana",
+     "x": 96,
+     "y": -60,
+     "layer": 1,
+     "pose": "long",
+     "tilt": [
+      -26,
+      -10
+     ],
+     "size": "M",
+     "px": 40,
+     "accepts": [
+      "banana"
+     ],
+     "required": true
+    },
+    {
+     "id": "orange",
+     "x": 104,
+     "y": -56,
+     "layer": 1,
+     "pose": "round",
+     "tilt": [
+      -6,
+      6
+     ],
+     "size": "S",
+     "px": 28,
+     "accepts": [
+      "orange",
+      "lemon",
+      "apple"
+     ]
+    },
+    {
+     "id": "apple",
+     "x": 118,
+     "y": -50,
+     "layer": 1,
+     "pose": "round",
+     "tilt": [
+      -6,
+      6
+     ],
+     "size": "S",
+     "px": 28,
+     "accepts": [
+      "orchard fruit",
+      "apple"
+     ]
+    },
+    {
+     "id": "lemon",
+     "x": 122,
+     "y": -70,
+     "layer": 1,
+     "pose": "round",
+     "tilt": [
+      14,
+      26
+     ],
+     "size": "S",
+     "px": 26,
+     "accepts": [
+      "lemon",
+      "orange"
+     ]
+    },
+    {
+     "id": "orange2",
+     "x": 84,
+     "y": -72,
+     "layer": 1,
+     "pose": "round",
+     "tilt": [
+      -6,
+      6
+     ],
+     "size": "S",
+     "px": 28,
+     "accepts": [
+      "orange"
+     ]
+    },
+    {
+     "id": "bread_bagel",
+     "x": 158,
+     "y": -110,
+     "layer": 0,
+     "pose": "disc",
+     "tilt": [
+      -6,
+      6
+     ],
+     "size": "M",
+     "px": 30,
+     "accepts": [
+      "bread_bagel"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "id": "kitchen.island_cookies_in_progress",
+  "host": "top",
+  "pieces": [
+   "kitchen_counter"
+  ],
+  "story": [
+   "baking"
+  ],
+  "size": [
+   252,
+   93
+  ],
+  "origin": "front-left",
+  "mirror": true,
+  "note": "dough rolled out with cutters in it, the mixer still out, cookies cooling on the board",
+  "slots": [
+   {
+    "id": "cookie_jar",
+    "x": 20.1,
+    "y": 60.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XL",
+    "px": 59,
+    "accepts": [
+     "cookie_jar",
+     "jar"
+    ]
+   },
+   {
+    "id": "milk_carton",
+    "x": 42.1,
+    "y": 52.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "L",
+    "px": 49,
+    "accepts": [
+     "milk_carton"
+    ]
+   },
+   {
+    "id": "jar",
+    "x": 180.1,
+    "y": 62.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 38,
+    "accepts": [
+     "jar",
+     "honey_jar"
+    ]
+   },
+   {
+    "id": "stand_mixer",
+    "x": 218.1,
+    "y": 52.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XXL",
+    "px": 80,
+    "accepts": [
+     "stand_mixer"
+    ]
+   },
+   {
+    "id": "whisk",
+    "x": 160.1,
+    "y": 76.9,
+    "layer": 1,
+    "pose": "long",
+    "tilt": [
+     197,
+     213
+    ],
+    "size": "L",
+    "px": 54,
+    "accepts": [
+     "whisk",
+     "wooden_spoon"
+    ]
+   },
+   {
+    "id": "mixing_bowl",
+    "x": 144.1,
+    "y": 44.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XXL",
+    "px": 73,
+    "accepts": [
+     "mixing_bowl"
+    ],
+    "required": true
+   },
+   {
+    "id": "measuring_cup",
+    "x": 104.1,
+    "y": 58.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 38,
+    "accepts": [
+     "measuring_cup"
+    ]
+   },
+   {
+    "id": "cutter_star",
+    "x": 60.1,
+    "y": 44.9,
+    "layer": 2,
+    "pose": "flat",
+    "tilt": [
+     6,
+     18
+    ],
+    "size": "S",
+    "px": 26,
+    "accepts": [
+     "cookie cutters"
+    ]
+   },
+   {
+    "id": "cutter_heart",
+    "x": 92.1,
+    "y": 34.9,
+    "layer": 2,
+    "pose": "flat",
+    "tilt": [
+     -26,
+     -14
+    ],
+    "size": "S",
+    "px": 26,
+    "accepts": [
+     "cookie cutters"
+    ]
+   },
+   {
+    "id": "rolling_pin",
+    "x": 98.1,
+    "y": 20.9,
+    "layer": 2,
+    "pose": "long",
+    "tilt": [
+     -16,
+     0
+    ],
+    "size": "XL",
+    "px": 64,
+    "accepts": [
+     "rolling_pin"
+    ]
+   },
+   {
+    "id": "bowl",
+    "x": 176.1,
+    "y": 20.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 40,
+    "accepts": [
+     "bowl"
+    ]
+   },
+   {
+    "id": "egg",
+    "x": 170.1,
+    "y": 30.9,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     24,
+     36
+    ],
+    "size": "S",
+    "px": 20,
+    "accepts": [
+     "egg"
+    ],
+    "twin": "egg2"
+   },
+   {
+    "id": "egg2",
+    "x": 182.1,
+    "y": 28.9,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     -16,
+     -4
+    ],
+    "size": "S",
+    "px": 20,
+    "accepts": [
+     "egg"
+    ],
+    "twin": "egg3"
+   },
+   {
+    "id": "egg3",
+    "x": 176.1,
+    "y": 34.9,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     4,
+     16
+    ],
+    "size": "S",
+    "px": 20,
+    "accepts": [
+     "egg"
+    ]
+   },
+   {
+    "id": "cutter_fluted",
+    "x": 184.1,
+    "y": 4.9,
+    "layer": 0,
+    "pose": "flat",
+    "tilt": [
+     -20,
+     -8
+    ],
+    "size": "S",
+    "px": 26,
+    "accepts": [
+     "cookie cutters"
+    ]
+   },
+   {
+    "id": "cutting_board",
+    "x": 212.1,
+    "y": 12.9,
+    "layer": 0,
+    "pose": "flat",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XL",
+    "px": 70,
+    "accepts": [
+     "cutting_board"
+    ]
+   },
+   {
+    "id": "sugar_cookie",
+    "x": 198.1,
+    "y": 16.9,
+    "layer": 2,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "cookies"
+    ]
+   },
+   {
+    "id": "choc_chip_cookie",
+    "x": 220.1,
+    "y": 20.9,
+    "layer": 2,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "cookies"
+    ]
+   },
+   {
+    "id": "oatmeal_cookie",
+    "x": 212.1,
+    "y": 8.9,
+    "layer": 2,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "cookies"
+    ]
+   },
+   {
+    "id": "choc_chip_cookie2",
+    "x": 234.1,
+    "y": 10.9,
+    "layer": 2,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "cookies"
+    ]
+   },
+   {
+    "id": "sugar_cookie2",
+    "x": 226.1,
+    "y": 2.9,
+    "layer": 2,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "cookies"
+    ]
+   },
+   {
+    "id": "oatmeal_cookie2",
+    "x": 206.1,
+    "y": 24.9,
+    "layer": 2,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "cookies"
+    ]
+   },
+   {
+    "id": "cutter_heart2",
+    "x": 236.1,
+    "y": -1.1,
+    "layer": 0,
+    "pose": "flat",
+    "tilt": [
+     24,
+     36
+    ],
+    "size": "S",
+    "px": 26,
+    "accepts": [
+     "cookie cutters"
+    ]
+   },
+   {
+    "id": "plate",
+    "x": 56.1,
+    "y": 10.9,
+    "layer": 0,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XL",
+    "px": 59,
+    "accepts": [
+     "plate"
+    ]
+   },
+   {
+    "id": "sugar_cookie3",
+    "x": 50.1,
+    "y": 14.9,
+    "layer": 2,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "cookies"
+    ]
+   },
+   {
+    "id": "oatmeal_cookie3",
+    "x": 64.1,
+    "y": 10.9,
+    "layer": 2,
+    "pose": "disc",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 24,
+    "accepts": [
+     "cookies"
+    ]
+   },
+   {
+    "id": "dish_towel",
+    "x": 38.1,
+    "y": 10.9,
+    "layer": 2,
+    "pose": "flat",
+    "tilt": [
+     -12,
+     0
+    ],
+    "size": "XL",
+    "px": 68,
+    "accepts": [
+     "dish_towel"
+    ]
+   },
+   {
+    "id": "red_mug",
+    "x": 28.1,
+    "y": 10.9,
+    "layer": 2,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 36,
+    "accepts": [
+     "mugs"
+    ]
+   },
+   {
+    "id": "spoon",
+    "x": 50.1,
+    "y": 2.9,
+    "layer": 2,
+    "pose": "long",
+    "tilt": [
+     12,
+     28
+    ],
+    "size": "M",
+    "px": 35,
+    "accepts": [
+     "spoon",
+     "fork"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "kitchen.stool_set_down_for_a_moment",
+  "host": "top",
+  "pieces": [
+   "kitchen_stool"
+  ],
+  "story": [
+   "everyday"
+  ],
+  "size": [
+   64,
+   26
+  ],
+  "origin": "front-left",
+  "mirror": true,
+  "note": "a jug and a glass someone carried over",
+  "slots": [
+   {
+    "id": "pitcher_glass",
+    "x": 21.7,
+    "y": 10.4,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XL",
+    "px": 68,
+    "accepts": [
+     "pitcher_glass"
+    ],
+    "required": true
+   },
+   {
+    "id": "glass",
+    "x": 47.7,
+    "y": 6.4,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 32,
+    "accepts": [
+     "glass"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "kitchen.stove_something_on_the_go",
+  "host": "top",
+  "pieces": [
+   "kitchen_stove"
+  ],
+  "story": [
+   "baking"
+  ],
+  "size": [
+   240,
+   87
+  ],
+  "origin": "front-left",
+  "mirror": false,
+  "note": "the kettle is on, a sauce simmers, and the washing-up is stacked by the hob",
+  "slots": [
+   {
+    "id": "frying_pan",
+    "x": 98.1,
+    "y": 60.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XL",
+    "px": 65,
+    "accepts": [
+     "frying_pan"
+    ]
+   },
+   {
+    "id": "kettle",
+    "x": 98.1,
+    "y": 10.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XL",
+    "px": 62,
+    "accepts": [
+     "kettle"
+    ],
+    "required": true
+   },
+   {
+    "id": "saucepan",
+    "x": 140.1,
+    "y": 14.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XL",
+    "px": 68,
+    "accepts": [
+     "saucepan"
+    ]
+   },
+   {
+    "id": "wooden_spoon",
+    "x": 178.1,
+    "y": 26.9,
+    "layer": 2,
+    "pose": "long",
+    "tilt": [
+     -36,
+     -20
+    ],
+    "size": "XL",
+    "px": 59,
+    "accepts": [
+     "wooden_spoon",
+     "ladle",
+     "spatula"
+    ]
+   },
+   {
+    "id": "dish_towel",
+    "x": 32.1,
+    "y": 42.9,
+    "layer": 0,
+    "pose": "flat",
+    "tilt": [
+     -2,
+     10
+    ],
+    "size": "XL",
+    "px": 68,
+    "accepts": [
+     "dish_towel"
+    ]
+   },
+   {
+    "id": "paprika_jar",
+    "x": 20.1,
+    "y": 70.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 27,
+    "accepts": [
+     "spice jars"
+    ]
+   },
+   {
+    "id": "turmeric_jar",
+    "x": 38.1,
+    "y": 70.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 27,
+    "accepts": [
+     "spice jars"
+    ]
+   },
+   {
+    "id": "basil_jar",
+    "x": 28.1,
+    "y": 62.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 27,
+    "accepts": [
+     "spice jars"
+    ]
+   },
+   {
+    "id": "salt_shaker",
+    "x": 20.1,
+    "y": 22.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 27,
+    "accepts": [
+     "salt_shaker",
+     "pepper_shaker"
+    ]
+   },
+   {
+    "id": "pepper_shaker",
+    "x": 36.1,
+    "y": 16.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "S",
+    "px": 27,
+    "accepts": [
+     "pepper_shaker",
+     "salt_shaker"
+    ]
+   },
+   {
+    "id": "timer",
+    "x": 56.1,
+    "y": 2.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 30,
+    "accepts": [
+     "timer"
+    ]
+   },
+   {
+    "id": "plate",
+    "x": 204.1,
+    "y": 36.9,
+    "layer": 0,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XL",
+    "px": 59,
+    "accepts": [
+     "plate"
+    ]
+   },
+   {
+    "id": "plate2",
+    "x": 204.1,
+    "y": 39.9,
+    "layer": 2,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XL",
+    "px": 59,
+    "accepts": [
+     "plate"
+    ]
+   },
+   {
+    "id": "plate3",
+    "x": 204.1,
+    "y": 42.9,
+    "layer": 2,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "XL",
+    "px": 59,
+    "accepts": [
+     "plate"
+    ]
+   },
+   {
+    "id": "bowl",
+    "x": 202.1,
+    "y": 42.9,
+    "layer": 2,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 40,
+    "accepts": [
+     "bowl"
+    ]
+   },
+   {
+    "id": "spoon",
+    "x": 212.1,
+    "y": 54.9,
+    "layer": 2,
+    "pose": "long",
+    "tilt": [
+     -48,
+     -32
+    ],
+    "size": "M",
+    "px": 35,
+    "accepts": [
+     "spoon",
+     "fork"
+    ]
+   },
+   {
+    "id": "honey_jar",
+    "x": 224.1,
+    "y": 4.9,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -6,
+     6
+    ],
+    "size": "M",
+    "px": 36,
+    "accepts": [
+     "honey_jar",
+     "jar"
+    ]
+   },
+   {
+    "id": "oven_mitt",
+    "x": 194.1,
+    "y": 8.9,
+    "layer": 2,
+    "pose": "flat",
+    "tilt": [
+     -18,
+     -6
+    ],
+    "size": "L",
+    "px": 43,
+    "accepts": [
+     "oven_mitt",
+     "dish_towel"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "kitchen.tote_bag_the_bakery_run",
+  "host": "top",
+  "pieces": [
+   "grocery_bag"
+  ],
+  "story": [
+   "shopping"
+  ],
+  "size": [
+   74,
+   26
+  ],
+  "origin": "front-left",
+  "mirror": true,
+  "note": "a second bag from the bakery, tipped so a few things rolled out",
+  "slots": [
+   {
+    "id": "croissant",
+    "x": 18,
+    "y": 6,
+    "layer": 1,
+    "pose": "stand",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "M",
+    "px": 32,
+    "accepts": [
+     "croissant"
+    ],
+    "required": true,
+    "inside": true
+   },
+   {
+    "id": "bread_bagel",
+    "x": 38,
+    "y": 10,
+    "layer": 2,
+    "pose": "disc",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "M",
+    "px": 30,
+    "accepts": [
+     "bread_bagel"
+    ],
+    "inside": true
+   },
+   {
+    "id": "lemon",
+    "x": 58,
+    "y": 2,
+    "layer": 1,
+    "pose": "round",
+    "tilt": [
+     -2,
+     2
+    ],
+    "size": "S",
+    "px": 26,
+    "accepts": [
+     "lemon"
+    ],
+    "inside": true
+   }
+  ],
+  "spill": {
+   "to": "floor",
+   "origin": "host front edge, left; y goes back toward the host",
+   "slots": [
+    {
+     "id": "cherries",
+     "x": -4,
+     "y": -72,
+     "layer": 1,
+     "pose": "round",
+     "tilt": [
+      -6,
+      6
+     ],
+     "size": "S",
+     "px": 24,
+     "accepts": [
+      "cherries"
+     ],
+     "required": true
+    },
+    {
+     "id": "strawberry",
+     "x": -14,
+     "y": -90,
+     "layer": 1,
+     "pose": "round",
+     "tilt": [
+      -26,
+      -14
+     ],
+     "size": "S",
+     "px": 18,
+     "accepts": [
+      "strawberry"
+     ],
+     "twin": "strawberry2"
+    },
+    {
+     "id": "strawberry2",
+     "x": 6,
+     "y": -88,
+     "layer": 1,
+     "pose": "round",
+     "tilt": [
+      14,
+      26
+     ],
+     "size": "S",
+     "px": 18,
+     "accepts": [
+      "strawberry"
+     ]
+    }
+   ]
+  }
+ }
+]

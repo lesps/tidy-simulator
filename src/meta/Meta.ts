@@ -314,9 +314,10 @@ export class Meta {
   }
 
   /** 3 stars at an area earns its keepsakes up to the run's heat tier. Returns how many are new. */
-  awardKeepsakes(areaId: string, stars: number, heat: number): number {
+  /** Keepsakes for 3 stars at an area: one per workload tier, and a big room's worth of short stops' as many again. */
+  awardKeepsakes(areaId: string, stars: number, heat: number, worth = 1): number {
     if (stars < 3) return 0;
-    const ids = heatTiers(heat).map((t) => `${areaId}@${t}`);
+    const ids = heatTiers(heat).flatMap((t) => Array.from({ length: Math.max(1, worth) }, (_, k) => (k === 0 ? `${areaId}@${t}` : `${areaId}#${k + 1}@${t}`)));
     const fresh = ids.filter((id) => !this.data.keepsakes.includes(id));
     if (fresh.length === 0) return 0;
     this.data.keepsakes.push(...fresh);

@@ -6,6 +6,7 @@ export interface SessionState {
   undos: number;
   /** Where the view was in a room wider than the screen, in view pixels from the left. */
   camX?: number;
+  camY?: number;
 }
 
 /** One attempt at a level: wraps the rules with undo and hints. */
@@ -14,6 +15,7 @@ export class PlaySession {
   private undosLeft: number;
   /** Where the view was in a wide room; kept so the room reopens where it was left. */
   camX?: number;
+  camY?: number;
 
   constructor(
     public level: Level,
@@ -71,12 +73,13 @@ export class PlaySession {
   }
 
   toState(): SessionState {
-    return { level: this.level.toState(), undos: this.undosLeft, ...(this.camX !== undefined ? { camX: this.camX } : {}) };
+    return { level: this.level.toState(), undos: this.undosLeft, ...(this.camX !== undefined ? { camX: this.camX } : {}), ...(this.camY !== undefined ? { camY: this.camY } : {}) };
   }
 
   static fromState(s: SessionState): PlaySession {
     const session = new PlaySession(Level.fromState(s.level), s.undos);
     if (typeof s.camX === 'number' && Number.isFinite(s.camX)) session.camX = s.camX;
+    if (typeof s.camY === 'number' && Number.isFinite(s.camY)) session.camY = s.camY;
     return session;
   }
 

@@ -1,4 +1,4 @@
-import type { FurnitureData } from '../core/Level';
+import type { FurnitureData, FurnitureLayer } from '../core/Level';
 import { PIECES, SHAPE_SPOTS, Shape, TOP_TOPS } from '../data/furniture';
 import type { AssetLoader } from './AssetLoader';
 
@@ -18,6 +18,37 @@ export function parseSprite(sprite: string): { piece: string; style: string } {
 }
 
 /** Draws one piece into its box: the art when it's in, otherwise a simple stand-in of the right shape. */
+/** A bag's or crate's front, drawn again over the things inside it. */
+export function drawFurnitureFront(ctx: CanvasRenderingContext2D, assets: AssetLoader, f: FurnitureData): void {
+  if (f.front === undefined || !assets.has(f.sprite)) return;
+  const s = assets.get(f.sprite);
+  const k = f.w / s.w;
+  const sy = f.front * s.h;
+  s.drawSlice(ctx, 0, sy, s.w, s.h - sy, f.x, f.y + sy * k, f.w, (s.h - sy) * k);
+}
+
+/** One layer of an angled piece: its art over the piece's box, or its stand-in faces. */
+export function drawLayer(ctx: CanvasRenderingContext2D, assets: AssetLoader, f: FurnitureData, l: FurnitureLayer): void {
+  if (l.sprite && assets.has(l.sprite)) {
+    const s = assets.get(l.sprite);
+    s.drawSlice(ctx, 0, 0, s.w, s.h, f.x, f.y, f.w, f.h);
+    return;
+  }
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(74, 52, 44, 0.9)';
+  for (const face of l.faces ?? []) {
+    ctx.fillStyle = face.fill;
+    ctx.beginPath();
+    face.poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function drawFurniture(ctx: CanvasRenderingContext2D, assets: AssetLoader, f: FurnitureData): void {
   if (assets.has(f.sprite)) {
     const s = assets.get(f.sprite);

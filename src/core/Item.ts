@@ -26,6 +26,18 @@ export interface ItemData {
   ground?: number;
   /** Which of the area's surfaces it rests on, by index. Looks only. */
   surface?: number;
+  /** Lying flat at the angled camera: drawn this tall after its lean (the floor's 0.72). Covering and taps follow it. */
+  squash?: number;
+  /** A bundle, like a stack of plates: picked up as one thing, it fills this many slots of its kind at once. */
+  count?: number;
+  /** The sprite drawn for it, when it isn't its kind's own (a bundle's stack). */
+  look?: string;
+  /**
+   * At the angled camera: how far back in the room it stands and half its own depth, in room px. A thing
+   * covers only what its own depth reaches, so what it rests on or is heaped with, never a thing it merely
+   * stands in front of: anything behind with a part showing can be picked.
+   */
+  rest?: [number, number];
 }
 
 export class Item implements ItemData {
@@ -37,6 +49,10 @@ export class Item implements ItemData {
   tilt?: number;
   ground?: number;
   surface?: number;
+  squash?: number;
+  rest?: [number, number];
+  count?: number;
+  look?: string;
 
   constructor(
     readonly id: number,
@@ -57,11 +73,16 @@ export class Item implements ItemData {
     if (d.tilt) it.tilt = d.tilt;
     if (d.ground !== undefined) it.ground = d.ground;
     if (d.surface !== undefined) it.surface = d.surface;
+    if (d.squash) it.squash = d.squash;
+    if (d.rest) it.rest = d.rest;
+    if (d.count && d.count > 1) it.count = d.count;
+    if (d.look) it.look = d.look;
     return it;
   }
 
   /** Whether the two pictures overlap as drawn; a circle stands in for art that isn't in yet. */
   overlaps(other: Item): boolean {
+    if (this.rest && other.rest && Math.abs(this.rest[0] - other.rest[0]) >= this.rest[1] + other.rest[1]) return false;
     const drawn = picturesOverlap(this, other);
     if (drawn !== null) return drawn;
     const reach = (this.r + other.r) * OVERLAP;
@@ -87,6 +108,10 @@ export class Item implements ItemData {
     if (this.tilt) d.tilt = this.tilt;
     if (this.ground !== undefined) d.ground = this.ground;
     if (this.surface !== undefined) d.surface = this.surface;
+    if (this.squash) d.squash = this.squash;
+    if (this.rest) d.rest = this.rest;
+    if (this.count) d.count = this.count;
+    if (this.look) d.look = this.look;
     return d;
   }
 }

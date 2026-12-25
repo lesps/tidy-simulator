@@ -113,12 +113,16 @@ export class RunScreen extends MenuScreen {
     y += 60;
     this.rows.buttons = buttons;
     this.contentH = y;
-    const next = s.status === 'shop' ? `On to stop ${s.stop + 2}` : `Start stop ${s.stop + 1}`;
+    const room = this.app.roomOf(r.area);
+    const next = s.status === 'shop' ? (s.midway ? `Back to the ${room ? room.name : 'room'}` : `On to stop ${s.stop + 2}`) : `Start stop ${s.stop + 1}`;
     this.footer.buttons = [
       new Button(40, this.bottom + 22, VIEW_W - 80, 48, next, () => {
         if (s.status === 'shop') {
+          const back = s.midway === true;
           r.leaveShop();
           this.save();
+          // Partway through a stop, the shop leads back into it, where it was left.
+          if (back) return this.app.openRun();
           // With more than one way on, the route screen asks which.
           if (r.choicesAt().length > 1) return this.app.openRun();
         }
@@ -145,7 +149,7 @@ export class RunScreen extends MenuScreen {
     Text.draw(ctx, `×${r.multiplier.toFixed(2).replace(/0$/, '')} coins`, W + X - 12, 33, { size: 12, weight: 700, color: '#76462e', align: 'right' });
     this.drawRoute(ctx);
     if (s.status === 'shop') {
-      const sale = s.freebie ? 'Heirloom: one tool is yours free. ' : r.tagAt().id === 'yard_sale' ? 'Yard sale: more offers, a coin cheaper. ' : '';
+      const sale = s.midway ? 'Partway through the room. ' : s.freebie ? 'Heirloom: one tool is yours free. ' : r.tagAt().id === 'yard_sale' ? 'Yard sale: more offers, a coin cheaper. ' : '';
       Text.draw(ctx, `${sale}Tools last the whole run.`, VIEW_W / 2, ROUTE_Y + ROUTE_H + 24, { size: 12, weight: 700, color: '#76462e', maxW: W });
       s.offers.forEach((o, i) => {
         const t = toolById(o.toolId)!;
@@ -212,7 +216,14 @@ export class RunScreen extends MenuScreen {
       Text.draw(ctx, tag.name, tx + 22, y + 48, { size: 12, align: 'left', color: tag.hardness > 0 ? '#b8462b' : '#3c8545' });
       tx += 28 + Text.width(ctx, tag.name, 12);
     }
-    Text.draw(ctx, note, tx, y + 48, { size: 12, weight: 600, align: 'left', color: '#4a3a46', maxW: X + W - 10 - tx });
+    // A long badge line wraps onto a second line under the badge, rather than running off the card.
+    const room2 = X + W - 12 - tx;
+    if (Text.width(ctx, note, 12, 600) <= room2) Text.draw(ctx, note, tx, y + 48, { size: 12, weight: 600, align: 'left', color: '#4a3a46' });
+    else {
+      const [first, ...rest] = Text.wrap(ctx, note, room2, 11);
+      Text.draw(ctx, first ?? '', tx, y + 46, { size: 11, weight: 600, align: 'left', color: '#4a3a46' });
+      Text.draw(ctx, rest.join(' '), X + 56, y + 60, { size: 11, weight: 600, align: 'left', color: '#4a3a46', maxW: W - 68 });
+    }
   }
 
   /** The whole route: a column per stop, done ones green with their stars, the path so far drawn bold. */

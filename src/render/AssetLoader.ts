@@ -34,6 +34,16 @@ export interface ArtManifest {
   ui: Record<string, SpriteInfo>;
 }
 
+/**
+ * How a covered thing is drawn: a third of its colour taken out and 10% darker, about 18% darker in all,
+ * so it still reads as what it is but plainly not yet free.
+ */
+export function shadeCovered(r: number, g: number, b: number): [number, number, number] {
+  const grey = 0.3 * r + 0.59 * g + 0.11 * b;
+  const mix = (c: number) => (c * 0.7 + grey * 0.3) * 0.9;
+  return [mix(r), mix(g), mix(b)];
+}
+
 /** A drawable image plus what the game needs to place it and hit-test it. */
 export class Sprite {
   private mask: Uint8ClampedArray | null = null;
@@ -75,15 +85,25 @@ export class Sprite {
     this.paint(ctx, this.image, x, y, scale);
   }
 
+  /** Draws part of the art, given in its own logical pixels, at (dx, dy) and dw by dh (its own size unless given). */
+  drawSlice(ctx: CanvasRenderingContext2D, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw = sw, dh = sh): void {
+    const d = this.density;
+    const was = ctx.imageSmoothingEnabled;
+    if (d > 1) ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.image, sx * d, sy * d, sw * d, sh * d, dx, dy, dw, dh);
+    ctx.imageSmoothingEnabled = was;
+  }
+
   /** Draws a darkened copy, for items that are still covered. */
   drawShaded(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
     if (!this.dark) {
       const { c, g } = this.copy();
       const data = g.getImageData(0, 0, c.width, c.height);
       for (let i = 0; i < data.data.length; i += 4) {
-        data.data[i] = data.data[i]! * 0.7;
-        data.data[i + 1] = data.data[i + 1]! * 0.68;
-        data.data[i + 2] = data.data[i + 2]! * 0.74;
+        const [r, gg, b] = shadeCovered(data.data[i]!, data.data[i + 1]!, data.data[i + 2]!);
+        data.data[i] = r;
+        data.data[i + 1] = gg;
+        data.data[i + 2] = b;
       }
       g.putImageData(data, 0, 0);
       this.dark = c;
@@ -182,6 +202,16 @@ export class AssetLoader {
   }
 
   /** The manifest entry for a loaded sprite, for art that carries layout data. */
+  /** Every item's info as plain data, for a worker that lays out a level. */
+  itemInfos(ids: Iterable<string>): Record<string, SpriteInfo> {
+    const out: Record<string, SpriteInfo> = {};
+    for (const id of ids) {
+      const i = this.infos.get(id);
+      if (i) out[id] = i;
+    }
+    return out;
+  }
+
   info(id: string): SpriteInfo | undefined {
     return this.infos.get(id);
   }

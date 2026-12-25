@@ -7,9 +7,10 @@ import { TIPPED_HALF } from '../gen/Settle';
 import { Basket, CATEGORY } from '../core/Basket';
 import { AssetLoader } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
-import { BoardLayout, Point, VIEW_W } from './Layout';
+import { BoardLayout, FRAME_H, Point, VIEW_W } from './Layout';
 import { easeBack, Motion } from './Motion';
-import { drawFurniture } from './Furniture';
+import { furnitureOver } from '../core/Occlusion';
+import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
 
 const CLOSE_HOLD = 0.45;
 const CLOSE_LEAVE = 0.3;
@@ -27,6 +28,9 @@ const PICKER_GAP = 8;
 const EDGE_W = 28;
 const EDGE_H = 46;
 const EDGE_Y = 352;
+/** The band of the screen the player can reach things in: under the baskets, above the tray. */
+export const BAND_TOP = 150;
+export const BAND_BOTTOM = 580;
 /** A fling slows by this much a second. */
 const FLING_DRAG = 5;
 
@@ -111,6 +115,10 @@ export class BoardView {
   /** Where the view is gliding to (an arrow, a hint), and how fast a fling still carries it. */
   private camGoal: number | null = null;
   private camSpeed = 0;
+  /** How far the view has moved up into the strip under the tray, and where it's gliding to. */
+  private camV = 0;
+  private camGoalY: number | null = null;
+  private camSpeedY = 0;
 
   constructor(
     private readonly assets: AssetLoader,
@@ -136,6 +144,29 @@ export class BoardView {
   }
 
   // ---- the view in a wide room ----
+
+  /** How far the view can move up: as far as the room runs on below the tray. */
+  get maxCamY(): number {
+    return this.level.below;
+  }
+
+  get camY(): number {
+    return this.camV;
+  }
+
+  /** Puts the view straight at y, and stops any glide. */
+  set camY(y: number) {
+    this.camV = Math.min(this.maxCamY, Math.max(0, y));
+    this.camGoalY = null;
+    this.camSpeedY = 0;
+  }
+
+  /** Glides the view up or down to y; with reduced motion it jumps. */
+  glideToY(y: number): void {
+    const goal = Math.min(this.maxCamY, Math.max(0, y));
+    if (this.calm) this.camY = goal;
+    else this.camGoalY = goal;
+  }
 
   /** How far the view can move: 0 in a room one screen wide. */
   get maxCam(): number {
@@ -163,10 +194,12 @@ export class BoardView {
     }
   }
 
-  /** Lets go of a pan still moving at v view pixels a second: the room drifts on and slows. */
-  fling(v: number): void {
+  /** Lets go of a pan still moving at v (and vy) view pixels a second: the room drifts on and slows. */
+  fling(v: number, vy = 0): void {
     this.camGoal = null;
     this.camSpeed = this.calm || Math.abs(v) < 150 ? 0 : Math.max(-2400, Math.min(2400, v));
+    this.camGoalY = null;
+    this.camSpeedY = this.calm || Math.abs(vy) < 150 || this.maxCamY <= 0 ? 0 : Math.max(-2400, Math.min(2400, vy));
   }
 
   /** Brings a point of the room (in view pixels across the whole width) into the middle of the screen. */
@@ -176,40 +209,61 @@ export class BoardView {
 
   /** Brings a pile item into view, unless it's comfortably on screen already. */
   bringIntoView(item: { x: number; y: number }): void {
-    const sx = this.itemPoint(item).x;
-    if (sx < 50 || sx > VIEW_W - 50) this.showRoomX(sx + this.cam);
+    const s = this.itemPoint(item);
+    if (s.x < 50 || s.x > VIEW_W - 50) this.showRoomX(s.x + this.cam);
+    // Up or down, so it sits clear of the baskets and the tray.
+    if (this.maxCamY > 0 && (s.y > BAND_BOTTOM - 30 || s.y < BAND_TOP + 30)) this.glideToY(this.camV + s.y - (BAND_TOP + BAND_BOTTOM) / 2);
   }
 
-  /** How many things in the pile are out of sight to each side. */
-  offscreen(): { left: number; right: number } {
-    let left = 0;
-    let right = 0;
-    if (this.maxCam <= 0) return { left, right };
+  /** How many things in the pile are out of sight to each side: all of them, or only what a basket on show wants. */
+  offscreen(wanted = false): { left: number; right: number; up: number; down: number } {
+    const out = { left: 0, right: 0, up: 0, down: 0 };
+    if (this.maxCam <= 0 && this.maxCamY <= 0) return out;
     for (const it of this.level.pile.items()) {
       if (it.hidden) continue;
+      if (wanted && !this.level.queue.wants(it.kind, it.count ?? 1)) continue;
       const c = this.itemPoint(it);
       const r = this.layout.radiusPx(it.r) * 0.6;
-      if (c.x + r < 0) left++;
-      else if (c.x - r > VIEW_W) right++;
+      if (c.x + r < 0) out.left++;
+      else if (c.x - r > VIEW_W) out.right++;
+      // Under the tray or up behind the baskets: out of reach until the room is dragged.
+      else if (this.maxCamY > 0 && c.y > BAND_BOTTOM) out.down++;
+      else if (this.maxCamY > 0 && c.y < BAND_TOP) out.up++;
     }
-    return { left, right };
+    return out;
   }
 
   /** The side arrow under a point, when there's something out of sight on that side. */
-  edgeAt(p: Point): 'left' | 'right' | null {
-    if (Math.abs(p.y - EDGE_Y) > EDGE_H / 2 + 6) return null;
+  edgeAt(p: Point): 'left' | 'right' | 'up' | 'down' | null {
     const off = this.offscreen();
+    if (Math.abs(p.x - VIEW_W / 2) <= EDGE_H / 2 + 6) {
+      if (off.down > 0 && Math.abs(p.y - (BAND_BOTTOM - EDGE_W / 2)) <= EDGE_W / 2 + 6) return 'down';
+      if (off.up > 0 && Math.abs(p.y - (BAND_TOP + EDGE_W / 2)) <= EDGE_W / 2 + 6) return 'up';
+    }
+    if (Math.abs(p.y - EDGE_Y) > EDGE_H / 2 + 6) return null;
     if (p.x <= EDGE_W + 6 && off.left > 0) return 'left';
     if (p.x >= VIEW_W - EDGE_W - 6 && off.right > 0) return 'right';
     return null;
   }
 
   /** A tap on a side arrow: about two thirds of a screen that way. */
-  stepView(side: 'left' | 'right'): void {
+  stepView(side: 'left' | 'right' | 'up' | 'down'): void {
+    if (side === 'up' || side === 'down') return this.glideToY(side === 'down' ? this.maxCamY : 0);
     this.glideTo((this.camGoal ?? this.cam) + (side === 'left' ? -1 : 1) * VIEW_W * 0.66);
   }
 
   private moveCam(dt: number): void {
+    if (this.camGoalY !== null) {
+      const d = this.camGoalY - this.camV;
+      if (Math.abs(d) < 0.5) {
+        this.camV = this.camGoalY;
+        this.camGoalY = null;
+      } else this.camV += d * Math.min(1, dt * 10);
+    } else if (this.camSpeedY !== 0) {
+      this.camV = Math.min(this.maxCamY, Math.max(0, this.camV + this.camSpeedY * dt));
+      this.camSpeedY *= Math.max(0, 1 - FLING_DRAG * dt);
+      if (Math.abs(this.camSpeedY) < 20 || this.camV <= 0 || this.camV >= this.maxCamY) this.camSpeedY = 0;
+    }
     if (this.camGoal !== null) {
       const d = this.camGoal - this.cam;
       if (Math.abs(d) < 0.5) {
@@ -301,7 +355,7 @@ export class BoardView {
   /** Where a pile item is on screen: its place in the room, less how far the view has moved. */
   itemPoint(item: { x: number; y: number }): Point {
     const p = this.layout.pileToScreen(item.x, item.y);
-    return { x: p.x - this.cam, y: p.y };
+    return { x: p.x - this.cam, y: p.y - this.camV };
   }
 
   // ---- effects ----
@@ -368,6 +422,7 @@ export class BoardView {
       for (const it of items) {
         if (!pile.isFree(it.id)) continue;
         const c = this.itemPoint(it);
+        if (furnitureOver(this.level.furniture, c.x + this.cam, c.y + this.camV, it.z)) continue;
         const d = Math.hypot(p.x - c.x, p.y - c.y) / reach(it);
         if (d < 1 && d < bestD) {
           best = it;
@@ -379,15 +434,17 @@ export class BoardView {
     // First the art itself: the topmost picture under the finger.
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]!;
+      // An angled piece's front or shelf board drawn over this thing takes the tap: nothing under it is reached.
+      if (furnitureOver(this.level.furniture, p.x + this.cam, p.y + this.camV, it.z)) break;
       const c = this.itemPoint(it);
       const scale = this.itemScale(it);
       // Undo the item's lean (and its mirror) to test the tap against the art.
       const t = -(it.tilt ?? 0);
       const dx = p.x - c.x;
-      const dy = p.y - c.y;
+      const dy = (p.y - c.y) / (it.squash ?? 1);
       const lx = (dx * Math.cos(t) - dy * Math.sin(t)) * (it.flip ? -1 : 1);
       const ly = dx * Math.sin(t) + dy * Math.cos(t);
-      if (!this.assets.get(it.kind).hitsLocal(lx / scale, ly / scale)) continue;
+      if (!this.assets.get(it.look ?? it.kind).hitsLocal(lx / scale, ly / scale)) continue;
       // A covered thing's edge peeking out next to something that can be picked up: the finger meant that one.
       if (!pile.isFree(it.id)) return item(nearestFree() ?? it);
       return item(it);
@@ -468,8 +525,11 @@ export class BoardView {
   // ---- drawing ----
 
   draw(ctx: CanvasRenderingContext2D): void {
-    this.drawBaskets(ctx);
+    // A room that's dragged up slides its top under the basket row, so the baskets go over it.
+    const over = this.maxCamY > 0;
+    if (!over) this.drawBaskets(ctx);
     this.drawPile(ctx);
+    if (over) this.drawBaskets(ctx);
     this.drawTray(ctx);
     for (const f of this.animator.all()) {
       const { p, size } = f.position(this.now);
@@ -503,8 +563,12 @@ export class BoardView {
     const peeking = this.now < this.peekUntil;
     // Furniture first, under everything: the room the clutter was left in.
     ctx.save();
-    ctx.translate(-this.cam, 0);
-    for (const f of this.level.furniture) if (f.x < this.cam + VIEW_W && f.x + f.w > this.cam) drawFurniture(ctx, this.assets, f);
+    ctx.translate(-this.cam, -this.camV);
+    for (const f of this.level.furniture) {
+      if (f.x >= this.cam + VIEW_W || f.x + f.w <= this.cam) continue;
+      if (!f.layers) drawFurniture(ctx, this.assets, f);
+      else for (const l of f.layers) if (l.under) drawLayer(ctx, this.assets, f, l);
+    }
     ctx.restore();
     // Drawers and the chest sit under the pile, where the things in them lie.
     for (const c of this.level.containers.values()) {
@@ -517,13 +581,31 @@ export class BoardView {
       if (c.kind === 'chest' && !c.open) this.assets.get('ui_lock_badge').draw(ctx, at.x + 26, at.y - 22, 1.2);
     }
     const all = pile.items();
+    // Furniture drawn in among the things: a bag's or crate's front over what's inside it, and an angled
+    // piece's layers by draw order, each before anything in front of it.
+    const fronts: { z: number; draw: () => void }[] = [];
+    for (const f of this.level.furniture) {
+      if (f.front !== undefined && (f.frontZ ?? -1) >= 0) fronts.push({ z: f.frontZ!, draw: () => drawFurnitureFront(ctx, this.assets, f) });
+      for (const l of f.layers ?? []) if (!l.under) fronts.push({ z: l.z, draw: () => drawLayer(ctx, this.assets, f, l) });
+    }
+    fronts.sort((a, b) => a.z - b.z);
+    const frontsUpTo = (z: number) => {
+      while (fronts.length && fronts[0]!.z < z) {
+        ctx.save();
+        ctx.translate(-this.cam, -this.camV);
+        fronts.shift()!.draw();
+        ctx.restore();
+      }
+    };
     all.forEach((it, rank) => {
+      frontsUpTo(it.z);
       if (it.hidden || this.hidden.has(`p${it.id}`)) return;
       const base = this.itemPoint(it);
       const reach = this.layout.radiusPx(it.r) * 1.6;
-      if (base.x + reach < 0 || base.x - reach > VIEW_W) return;
+      // Only what's on screen is drawn: a big room has hundreds of things off it.
+      if (base.x + reach < 0 || base.x - reach > VIEW_W || base.y + reach < 0 || base.y - reach * 1.5 > FRAME_H) return;
       const x = base.x + this.wiggleOffset(it.id);
-      const sprite = this.assets.get(it.kind);
+      const sprite = this.assets.get(it.look ?? it.kind);
       const intro = this.introFor(rank, all.length);
       const pressed = this.pressedId === it.id;
       const scale = this.itemScale(it) * (pressed ? 1.08 : 1);
@@ -536,6 +618,7 @@ export class BoardView {
       const free = pile.isFree(it.id);
       ctx.save();
       ctx.translate(x, c.y);
+      if (it.squash) ctx.scale(1, it.squash);
       if (it.tilt) ctx.rotate(it.tilt * (intro < 1 ? intro : 1));
       if (it.flip) ctx.scale(-1, 1);
       if (peeking) {
@@ -551,9 +634,11 @@ export class BoardView {
         dust.draw(ctx, x, c.y, (r * 2.1) / dust.w);
       }
       if (it.fragile) this.assets.get('ui_fragile_badge').draw(ctx, x + r * 0.7, c.y - r * 0.7, 1);
+      if (it.count) this.drawCount(ctx, it.count, x + r * 0.75, c.y - r * 0.55);
       if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, r);
       ctx.globalAlpha = 1;
     });
+    frontsUpTo(Infinity);
   }
 
   /**
@@ -573,6 +658,19 @@ export class BoardView {
     ctx.beginPath();
     ctx.ellipse(x + 1.5, at - 1, r * (standing ? 0.82 : 0.6), r * (standing ? 0.2 : 0.14), 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  /** A bundle's badge: how many it holds, so a stack reads as several at once. */
+  private drawCount(ctx: CanvasRenderingContext2D, n: number, x: number, y: number): void {
+    ctx.fillStyle = 'rgba(42, 29, 44, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(x - 11, y - 7, 22, 14, 7);
+    ctx.fill();
+    ctx.fillStyle = '#fffdf7';
+    ctx.font = '800 10px ui-rounded, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`×${n}`, x, y + 0.5);
   }
 
   private drawShadow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
@@ -693,13 +791,40 @@ export class BoardView {
   /** The cards beside a lifted item: each basket's slots, the one this item would fill ringed. */
   /** In a wide room, a soft tab at each side with more mess out of sight there: an arrow and how many. */
   private drawEdges(ctx: CanvasRenderingContext2D): void {
+    // While peeking in a room for searching, the tabs count only what the baskets on show want: help for a hard find.
+    const finding = this.level.search && this.now < this.peekUntil;
+    const off = this.offscreen(finding);
+    const tab = finding ? 'rgba(196, 122, 24, 0.92)' : 'rgba(42, 29, 44, 0.62)';
+    // A tab at the bottom of the band, or the top, with how much is out of reach that way.
+    for (const side of ['down', 'up'] as const) {
+      const n = side === 'down' ? off.down : off.up;
+      if (n <= 0) continue;
+      const cy = side === 'down' ? BAND_BOTTOM - EDGE_W / 2 : BAND_TOP + EDGE_W / 2;
+      ctx.fillStyle = tab;
+      ctx.beginPath();
+      ctx.roundRect(VIEW_W / 2 - EDGE_H / 2, cy - EDGE_W / 2, EDGE_H, EDGE_W, 10);
+      ctx.fill();
+      ctx.strokeStyle = '#fffdf7';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      const dy = side === 'down' ? 3 : -3;
+      ctx.moveTo(VIEW_W / 2 - 15, cy - dy);
+      ctx.lineTo(VIEW_W / 2 - 9, cy + dy);
+      ctx.lineTo(VIEW_W / 2 - 3, cy - dy);
+      ctx.stroke();
+      ctx.fillStyle = '#fffdf7';
+      ctx.font = '800 12px ui-rounded, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(n), VIEW_W / 2 + 9, cy + 0.5);
+    }
     if (this.maxCam <= 0) return;
-    const off = this.offscreen();
     for (const side of ['left', 'right'] as const) {
       const n = side === 'left' ? off.left : off.right;
       if (n <= 0) continue;
       const x = side === 'left' ? 0 : VIEW_W - EDGE_W;
-      ctx.fillStyle = 'rgba(42, 29, 44, 0.62)';
+      ctx.fillStyle = tab;
       ctx.beginPath();
       if (side === 'left') ctx.roundRect(x - 8, EDGE_Y - EDGE_H / 2, EDGE_W + 8, EDGE_H, 10);
       else ctx.roundRect(x, EDGE_Y - EDGE_H / 2, EDGE_W + 8, EDGE_H, 10);
@@ -715,10 +840,12 @@ export class BoardView {
       ctx.lineTo(cx + dx, EDGE_Y - 3);
       ctx.stroke();
       ctx.fillStyle = '#fffdf7';
-      ctx.font = '800 12px ui-rounded, system-ui, sans-serif';
+      // A big room's counts run to three figures: smaller, and kept on screen.
+      ctx.font = `800 ${n >= 100 ? 10 : 12}px ui-rounded, system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(n), cx, EDGE_Y + 10);
+      const half = ctx.measureText(String(n)).width / 2;
+      ctx.fillText(String(n), Math.min(VIEW_W - 4 - half, Math.max(4 + half, cx)), EDGE_Y + 10);
     }
   }
 

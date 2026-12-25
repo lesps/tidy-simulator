@@ -29,14 +29,26 @@ export class Basket {
     return exact >= 0 ? exact : this.wants.findIndex((w, i) => !this.filled[i] && this.takes(w, kind));
   }
 
-  /** Fills the first open slot for this kind; returns the slot index or -1. */
-  fill(kind: string): number {
-    const slot = this.slotFor(kind);
-    if (slot >= 0) {
+  /** How many open slots would take this kind. */
+  room(kind: string): number {
+    return this.wants.filter((w, i) => !this.filled[i] && this.takes(w, kind)).length;
+  }
+
+  /** Whether it has room for `count` of this kind at once (a bundle needs room for all of it). */
+  fits(kind: string, count = 1): boolean {
+    return count <= 1 ? this.slotFor(kind) >= 0 : this.room(kind) >= count;
+  }
+
+  /** Fills the first open slot for this kind, or `count` of them for a bundle; returns the first slot or -1. */
+  fill(kind: string, count = 1): number {
+    if (!this.fits(kind, count)) return -1;
+    const first = this.slotFor(kind);
+    for (let n = 0; n < count; n++) {
+      const slot = this.slotFor(kind);
       this.filled[slot] = true;
       this.got[slot] = kind;
     }
-    return slot;
+    return first;
   }
 
   get isFull(): boolean {

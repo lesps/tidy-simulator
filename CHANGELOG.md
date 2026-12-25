@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.20.0 (2026-12-25)
+
+- The big Kitchen, as Spencer picked ("Big rooms, fewer stops. Finding the items is part of the game"). The Kitchen counter is one room drawn at an angle, about two screens wide and tall, with 366 to 390 things; the art side's three room plans take turns. `?flat` in the address plays it the old way.
+- Finding things is the game: each basket's three things are spread around the room, and only the first few baskets of a gentle stop come from the opening screen. Drag anywhere in the room to look around, with momentum; only a tap puts a thing away. The edge tabs count what's out of sight; Peek turns them into counts of what the baskets want, and a Hint glides to its thing wherever it is. A hint that comes up by itself never moves the view.
+- Three rule changes in the big room: a thing standing in front no longer blocks what's behind it, only what's heaped on it does (`Item.rest`); four baskets show at once, as many as fit across; and the tray can grow to six slots when a stop is still too hard.
+- Runs with the big Kitchen are three stops: a short stop, two ways into the Kitchen with different badges, and a harder short final stop. The shop opens after each third of the Kitchen too. Spills toward losing start over at each break; stars still count every spill. A third pays 3 plus its combos, the end pays its stars and one more 3, and 3 stars there earn four keepsakes per workload tier. Runs already in progress keep their own route.
+- In a 24-run simulation of a casual player, a cleared Kitchen stop took about 376 moves and a short stop about 83, so a full run is about 535 moves against about 500 for six short stops. Wins (17%), coins (16.8 a run against 15.8) and buys (2.8) matched 0.19.4, and no build pulled ahead. 16 of 24 test stops landed in their difficulty band; gentle stops in the "After the party" plan come out about 0.1 too hard.
+- A big stop is built in a worker, with the loading screen still moving, in about 2 to 7 seconds on a computer. Only what's on screen is drawn.
+- Badge lines on the run map wrap instead of running off their card, floating words never show behind an end or break card, and a new floating word replaces one at the same spot.
+
 ## 0.19.4 (2026-12-25)
 
 - Kitchen things are drawn at 80% of their old size (`SCENE_ITEM` 1.0 in place of `WIDE_ITEM` 1.25 for rooms built from scenes), so shelves and tables fill up with things the way a lived-in kitchen's do. Different things keep their sizes against each other, and big pieces stay big. Other rooms are unchanged.

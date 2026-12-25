@@ -42,20 +42,20 @@ export class Button {
 
   draw(ctx: CanvasRenderingContext2D): void {
     const dy = this.pressed ? 2 : 0;
-    ctx.globalAlpha = this.enabled ? 1 : 0.45;
-    ctx.fillStyle = '#2a1d2c';
+    // A button that can't be pressed is drawn solid but muted, so nothing behind it shows through its label.
+    const off = !this.enabled;
+    ctx.fillStyle = off ? '#8f8275' : '#2a1d2c';
     ctx.beginPath();
     ctx.roundRect(this.x, this.y + 3, this.w, this.h, 10);
     ctx.fill();
-    ctx.fillStyle = this.style.fill;
+    ctx.fillStyle = off ? '#e6ddd1' : this.style.fill;
     ctx.beginPath();
     ctx.roundRect(this.x, this.y + dy, this.w, this.h, 10);
     ctx.fill();
-    ctx.strokeStyle = '#2a1d2c';
+    ctx.strokeStyle = off ? '#8f8275' : '#2a1d2c';
     ctx.lineWidth = 2;
     ctx.stroke();
-    Text.draw(ctx, this.label, this.x + this.w / 2, this.y + dy + this.h / 2, { size: this.style.size, color: this.style.text, maxW: this.w - 12 });
-    ctx.globalAlpha = 1;
+    Text.draw(ctx, this.label, this.x + this.w / 2, this.y + dy + this.h / 2, { size: this.style.size, color: off ? '#8f8275' : this.style.text, maxW: this.w - 12 });
   }
 }
 
