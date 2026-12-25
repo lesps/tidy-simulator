@@ -13,7 +13,7 @@ import { RoomIntent } from '../data/intent';
 import { fits, kept, themedPool, upOnly } from './Compose';
 
 /** Bump whenever generator output changes for the same seed. */
-export const GENERATOR_VERSION = 12;
+export const GENERATOR_VERSION = 13;
 
 /** The biggest an item is in the free heap, before scaling: a large item's footprint. */
 const HEAP_MAX_R = 0.11;

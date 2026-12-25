@@ -6,7 +6,7 @@ import { RUN_ROOMS } from '../data/rooms';
 import { DifficultyCurve } from '../gen/DifficultyCurve';
 import { GENERATOR_VERSION, LevelGenerator, TOP_SCALE } from '../gen/LevelGenerator';
 import { Rng } from '../gen/Rng';
-import { forView, pileSurfaces, roomPieces, sceneFurniture, spriteId, StyleId, View, WIDE_ITEM, WIDE_SCENES } from '../data/furniture';
+import { forView, pileSurfaces, roomPieces, sceneFurniture, SCENE_ITEM, spriteId, StyleId, View, WIDE_ITEM, WIDE_SCENES } from '../data/furniture';
 import { applyRule } from '../gen/RoomRules';
 import { oldStars } from '../meta/Legacy';
 import { Meta } from '../meta/Meta';
@@ -125,7 +125,7 @@ export class App {
       const area = room.areas[0]!.id;
       const view = this.viewOf(area);
       const width = this.widthOf(area);
-      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 40, ...this.placing(area, 'a') }).generate(seed, forView(new DifficultyCurve().profileAt(0.3), view, width));
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 40, ...this.placing(area, 'a') }).generate(seed, forView(new DifficultyCurve().profileAt(0.3), view, width, this.wideItem(area)));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(seed));
       const spec = { ...ruled.spec, furniture: sceneFurniture(area, 'a', view, width), width };
       const game = new GameScreen(this, new DemoMode(this, room), new PlaySession(Level.fromSpec(spec)));
@@ -296,11 +296,16 @@ export class App {
     return wide && this.viewOf(areaId) === 'top' && w >= wide.width ? wide.width : ROOM_W;
   }
 
+  /** How much bigger items are drawn in a wide room: less in one built from scenes, so its furniture fills up. */
+  private wideItem(areaId: string): number {
+    return ROOM_INTENT[areaId.split(':')[0]!] ? SCENE_ITEM : WIDE_ITEM;
+  }
+
   private placing(areaId: string, style: StyleId) {
     const view = this.viewOf(areaId);
     const width = this.widthOf(areaId);
     return {
-      ...(view === 'top' ? { itemScale: TOP_SCALE * (width > ROOM_W ? WIDE_ITEM : 1), area: width / ROOM_W, intent: ROOM_INTENT[areaId.split(':')[0]!] } : {}),
+      ...(view === 'top' ? { itemScale: TOP_SCALE * (width > ROOM_W ? this.wideItem(areaId) : 1), area: width / ROOM_W, intent: ROOM_INTENT[areaId.split(':')[0]!] } : {}),
       surfaces: pileSurfaces(areaId, (sprite) => this.assets.info(sprite)?.spots, style, (sprite) => this.assets.info(sprite)?.tops, view, width),
       halfHeight: (kind: string, r: number) => {
         const info = this.assets.info(kind);
@@ -324,7 +329,7 @@ export class App {
       const style = this.meta.styleFor(room.id);
       const view = this.viewOf(run.area);
       const width = this.widthOf(run.area);
-      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 60, ...this.placing(run.area, style) }).generate(seed, forView(run.profileFor(), view, width));
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 60, ...this.placing(run.area, style) }).generate(seed, forView(run.profileFor(), view, width, this.wideItem(run.area)));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(`${seed}:${room.rule}`));
       const spec = { ...ruled.spec, furniture: sceneFurniture(run.area, style, view, width), width };
       const session = new PlaySession(Level.fromSpec(run.withTools(spec)), run.held('undo'));

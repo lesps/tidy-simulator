@@ -5,7 +5,7 @@ import { RUN_ROOMS } from '../src/data/rooms';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { GeneratedLevel, LevelGenerator, TOP_SCALE } from '../src/gen/LevelGenerator';
 import { replay } from '../src/gen/RoomRules';
-import { PIECES, WIDE_ITEM, WIDE_SCENES, forView, pileSurfaces, sceneFurniture } from '../src/data/furniture';
+import { PIECES, SCENE_ITEM, WIDE_SCENES, forView, pileSurfaces, sceneFurniture } from '../src/data/furniture';
 import { KITCHEN_INTENT, Pose, ROOM_INTENT } from '../src/data/intent';
 import { ItemData } from '../src/core/Item';
 import { EDGE, SIDE_BY_SIDE, Surface } from '../src/gen/Settle';
@@ -38,8 +38,8 @@ function stop(area: string, t: number) {
   if (!cache.has(key)) {
     const width = WIDE_SCENES[area]!.width;
     const surfaces = pileSurfaces(area, undefined, 'a', topsOf, 'top', width);
-    const gen = new LevelGenerator(CATALOG, kitchen.pool, { playouts: 24, surfaces, halfHeight: realHalf, aspect, itemScale: TOP_SCALE * WIDE_ITEM, area: width / 360, intent: I });
-    cache.set(key, { made: gen.generate(`intent:${key}`, forView(curve.profileAt(t), 'top', width)), surfaces, width });
+    const gen = new LevelGenerator(CATALOG, kitchen.pool, { playouts: 24, surfaces, halfHeight: realHalf, aspect, itemScale: TOP_SCALE * SCENE_ITEM, area: width / 360, intent: I });
+    cache.set(key, { made: gen.generate(`intent:${key}`, forView(curve.profileAt(t), 'top', width, SCENE_ITEM)), surfaces, width });
   }
   return cache.get(key)!;
 }

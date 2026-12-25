@@ -210,6 +210,8 @@ export class Settler {
         const r = base * this.scaleAt(c.surface, c.ground);
         const b = this.settle(id, kind, z, r, c.x, c.ground, c.surface, rng, c.stack ? Math.min(k.stackMax, STACK_CAP) : 0, tip);
         if (!b) continue;
+        // On the floor or a mat, nothing stands on its own: each thing is set down beside the rest of its group.
+        if (plan && scene >= 0 && this.alone(scene, b)) continue;
         const lies = this.bodies.filter((o) => b.item.overlaps(o.item));
         // A stack only grows where the new picture really lies over the one on top.
         if (c.stack && !lies.some((o) => o.item.id === c.stack![c.stack!.length - 1])) continue;
@@ -257,6 +259,11 @@ export class Settler {
     }
     // A crowded room may bury one item a layer deeper than asked; the grader still judges the result.
     if (this.worst > k.depthCap + (this.plan ? 3 : 1)) return null;
+    // Built with intent, a thing left on its own on the floor, its group never filled in around it, is tried again.
+    if (this.plan) {
+      const low = this.bodies.filter((b) => ['floor', 'rug'].includes(this.surfaces[b.surface]!.purpose ?? ''));
+      if (low.some((b) => !low.some((o) => o !== b && Math.hypot(o.item.x - b.item.x, o.ground - b.ground) < (o.item.r + b.item.r) * 1.6))) return null;
+    }
     // Seen from above, a room left patchy (things heaped in a few places) is tried again.
     this.lastBare = this.cover?.bareShare() ?? 0;
     if (this.lastBare > (this.plan ? SCENE_BARE : MAX_BARE)) return null;
@@ -345,7 +352,9 @@ export class Settler {
     // Keep the whole thing on its surface, not hanging past the edge, where the surface is wide enough.
     // Built with intent, things on furniture sit wholly on it.
     const raised = this.plan && s.purpose !== 'floor' && s.purpose !== 'rug';
-    const inset = Math.min(r * (raised ? 0.6 : 0.35), (s.x1 - s.x0) / 2);
+    // A mat's things lie wholly on it too.
+    const onMat = this.plan && s.purpose === 'rug';
+    const inset = Math.min(r * (raised ? 0.6 : onMat ? 0.85 : 0.35), (s.x1 - s.x0) / 2);
     const lo = Math.max(s.x0 + inset, -0.07 + r * 0.6);
     const hi = Math.min(s.x1 - inset, this.right - r * 0.6);
     return { x: Math.min(hi, Math.max(lo, x)), ground: Math.min(s.y1, Math.max(s.y0, ground)), surface, due };
@@ -398,7 +407,7 @@ export class Settler {
     const sf = this.surfaces[surface]!;
     if (this.plan && !floorish && sf.purpose !== 'shelf' && y + h < sf.y0 + EDGE) return null;
     // On the floor, nothing reaches far up its patch's back edge, half behind the furniture there.
-    if (this.plan && floorish && y - h < sf.y0 - FLOOR_REACH) return null;
+    if (this.plan && floorish && y - h < sf.y0 - (sf.purpose === 'rug' ? 0.01 : FLOOR_REACH)) return null;
     const item = new Item(id, kind, x, y, z, r);
     if (tip) item.tilt = (rng.chance(0.5) ? 1 : -1) * (this.plan ? rng.range(1.42, 1.72) : rng.range(1.15, 1.45));
     else if (posed !== null) item.tilt = posed;
@@ -420,6 +429,20 @@ export class Settler {
       if (body.ground < b.ground - 1e-9) return null;
     }
     return body;
+  }
+
+  /**
+   * Whether a thing on the floor or a mat would stand apart from its group: a group belonging up on
+   * the furniture, or too far from the rest of a floor group or from where that group was set down.
+   */
+  private alone(scene: number, b: Body): boolean {
+    const floorish = (si: number) => ['floor', 'rug'].includes(this.surfaces[si]!.purpose ?? '');
+    if (!floorish(b.surface)) return false;
+    const sc = this.plan!.scenes[scene]!;
+    if (!floorish(sc.surface)) return true;
+    const mates = this.sceneBodies[scene]!;
+    if (!mates.length) return Math.hypot(b.item.x - sc.x, b.ground - sc.ground) > 0.15;
+    return !mates.some((o) => Math.hypot(o.item.x - b.item.x, o.ground - b.ground) < (o.item.r + b.item.r) * 1.5);
   }
 
   /**

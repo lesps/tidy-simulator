@@ -28,6 +28,8 @@ const PER_SCENE = 5;
 const APART = 0.16;
 /** How much more of the stop a table or worktop takes than its area alone would give it. */
 const TOP_SHARE = 2;
+/** The most things in one group on the open floor. */
+const FLOOR_ROW = 6;
 /** A stop is about at most this many kinds of scene. */
 const MAX_SCENE_KINDS = 5;
 /** The most groups on the open floor. */
@@ -139,6 +141,8 @@ export function compose(kinds: readonly string[], surfaces: readonly Surface[], 
   const sceneWeight = (c: Scene) => ((surfaces[c.surface]!.weight ?? 1) * (purposeOf(surfaces[c.surface]!) === 'top' ? TOP_SHARE : 1)) / per.get(c.surface)!;
   const sw = scenes.reduce((a, c) => a + sceneWeight(c), 0);
   for (const c of scenes) c.cap = Math.max(2, (n * (1 - LOOSE) * sceneWeight(c)) / sw);
+  // A group set down on the open floor stays a short row, close to where it was put down.
+  for (const c of scenes) if (purposeOf(surfaces[c.surface]!) === 'floor') c.cap = Math.min(c.cap, FLOOR_ROW);
 
   const sceneOf = kinds.map(() => -1);
   const members = scenes.map(() => 0);

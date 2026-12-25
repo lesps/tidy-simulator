@@ -124,7 +124,7 @@ export const KITCHEN_INTENT: RoomIntent = {
     // washing up waits on the mat.
     floor: ['cupboard', 'shopping'],
   },
-  offFloor: list(`apple orange lemon banana pear plum peach pancake cheese bread egg strawberry cherries croissant bread_pretzel bread_baguette bread_boule bread_bagel
+  offFloor: list(`milk_carton jar honey_jar apple orange lemon banana pear plum peach pancake cheese bread egg strawberry cherries croissant bread_pretzel bread_baguette bread_boule bread_bagel
     blueberry_muffin chocolate_muffin bran_muffin lemon_muffin pink_cupcake chocolate_cupcake vanilla_cupcake
     glazed_donut sprinkle_donut chocolate_donut choc_chip_cookie sugar_cookie oatmeal_cookie
     pink_macaron green_macaron yellow_macaron red_lollipop green_lollipop blue_lollipop

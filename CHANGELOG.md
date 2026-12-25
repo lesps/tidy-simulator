@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.4 (2026-12-25)
+
+- Kitchen things are drawn at 80% of their old size (`SCENE_ITEM` 1.0 in place of `WIDE_ITEM` 1.25 for rooms built from scenes), so shelves and tables fill up with things the way a lived-in kitchen's do. Different things keep their sizes against each other, and big pieces stay big. Other rooms are unchanged.
+- Kitchen stops hold about 70 to 105 things. In a 60-run simulation they averaged 76 moves a stop against 54 in 0.19.3 (79 in 0.19.0), with 2.08 stars a stop against 2.12, and 15 runs won. Seven of nine test stops were in band. The smallest thing is about 34 points across on a 360-point-wide screen, and a tap 10 to 14 points off an item still picks it 99.7% of the time.
+- Milk and jars of jam and honey stay off the floor. Nothing stands on its own on the floor or the mat, a tipped-over thing included: each sits beside the rest of its group. A floor group holds at most six things, and things on the mat lie wholly on it.
+- Kitchen stops in progress start again with the new layout.
+
 ## 0.19.3 (2026-12-25)
 
 - A fuller Kitchen, still placed with intent. Every shelf board gets its own row, so dressers and racks are filled along their length instead of holding a lone mug. A grocery bag stands in two of the Kitchen areas, and the shopping is unpacked in a row on the floor beside it: tins, jars, milk, bread, eggs and fruit. The open floor holds up to four groups, each set down by the furniture it belongs with, and a group of only one or two things joins another that suits it, so nothing stands alone in the middle of the floor.

@@ -529,12 +529,18 @@ export const TOP_BASKETS = 1.8;
 export const WIDE_ITEM = 1.25;
 
 /**
+ * A wide room built from scenes draws its items at this size instead: small enough that its shelves
+ * and tables fill up with things, as a real cluttered kitchen's do.
+ */
+export const SCENE_ITEM = 1.0;
+
+/**
  * Seen from above, a stop's baskets grow with the floor there is to carpet: by TOP_BASKETS on one
  * screen, and in a wide room by its width over a screen's, less what bigger items cover on their own.
  */
-export function forView<P extends { baskets: number; kinds: number }>(profile: P, view: View, width = ROOM_W): P {
+export function forView<P extends { baskets: number; kinds: number }>(profile: P, view: View, width = ROOM_W, item = WIDE_ITEM): P {
   if (view !== 'top') return profile;
-  const wide = width > ROOM_W ? width / ROOM_W / WIDE_ITEM ** 2 : 1;
+  const wide = width > ROOM_W ? width / ROOM_W / item ** 2 : 1;
   const baskets = Math.round(profile.baskets * TOP_BASKETS * wide);
   // Plenty of different things, each turning up a few times, rather than many copies of a few.
   return { ...profile, baskets, kinds: Math.max(profile.kinds, Math.round(baskets * TOP_VARIETY)) };
