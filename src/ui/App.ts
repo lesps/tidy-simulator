@@ -2,6 +2,12 @@ import { ItemCatalog } from '../core/ItemCatalog';
 import { Level, ROOM_W } from '../core/Level';
 import { ROOM_INTENT } from '../data/intent';
 import { CATALOG } from '../data/catalog';
+import { KITCHEN_ANGLED } from '../data/kitchenAngled';
+import KITCHEN_SIZES from '../data/scenes/kitchen-sizes.json';
+import { buildAngledStop, type AngledArea } from '../gen/AngledStop';
+
+/** The angled camera, on only for a look while it's built: `?angled` in the address. */
+const ANGLED_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).has('angled');
 import { RUN_ROOMS } from '../data/rooms';
 import { DifficultyCurve } from '../gen/DifficultyCurve';
 import { GENERATOR_VERSION, LevelGenerator, TOP_SCALE } from '../gen/LevelGenerator';
@@ -298,6 +304,15 @@ export class App {
   }
 
   /** How much bigger items are drawn in a wide room: less in one built from scenes, so its furniture fills up. */
+  /**
+   * The angled camera's area for an area id, while it's being built: only with `?angled` in the address,
+   * and only the Kitchen so far. Stops already made keep the camera they were made with.
+   */
+  private angledOf(areaId: string): AngledArea | null {
+    if (!ANGLED_ON || !areaId.startsWith('kitchen:')) return null;
+    return KITCHEN_ANGLED;
+  }
+
   private wideItem(areaId: string): number {
     return ROOM_INTENT[areaId.split(':')[0]!] ? SCENE_ITEM : WIDE_ITEM;
   }
@@ -330,9 +345,12 @@ export class App {
       const style = this.meta.styleFor(room.id);
       const view = this.viewOf(run.area);
       const width = this.widthOf(run.area);
-      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 60, ...this.placing(run.area, style) }).generate(seed, forView(run.profileFor(), view, width, this.wideItem(run.area)));
+      const angled = this.angledOf(run.area);
+      const made = angled
+        ? buildAngledStop(angled, CATALOG, run.profileFor(), (k) => this.assets.info(k) ?? {}, seed, { playouts: 60, sizes: KITCHEN_SIZES, poseOf: (k) => ROOM_INTENT[angled.area]?.pose[k] })
+        : new LevelGenerator(CATALOG, room.pool, { playouts: 60, ...this.placing(run.area, style) }).generate(seed, forView(run.profileFor(), view, width, this.wideItem(run.area)));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(`${seed}:${room.rule}`));
-      const spec = { ...ruled.spec, furniture: sceneFurniture(run.area, style, view, width), width };
+      const spec = angled ? ruled.spec : { ...ruled.spec, furniture: sceneFurniture(run.area, style, view, width), width };
       const session = new PlaySession(Level.fromSpec(run.withTools(spec)), run.held('undo'));
       run.beginStop(session.toState(), GENERATOR_VERSION);
       this.saveRun();

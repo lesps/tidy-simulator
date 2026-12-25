@@ -1,3 +1,4 @@
+import { hiddenByFurniture } from '../core/Occlusion';
 import { Item, ItemData } from '../core/Item';
 import { ItemCatalog } from '../core/ItemCatalog';
 import { FurnitureData, Level } from '../core/Level';
@@ -124,6 +125,10 @@ export function buildSceneStop(
     sizes?: Record<string, number>;
     /** Each kind's natural pose, so a slot only takes things that lie the way its drawing does. */
     poseOf?: (kind: string) => string | undefined;
+    /** The angled camera's furniture, its layers' z in the slots' draw keys: drawn in among the things. */
+    angled?: FurnitureData[];
+    /** How wide the room is, in room px. */
+    width?: number;
   } = {},
 ): SceneStop {
   const rng = Rng.fromString(`v${GENERATOR_VERSION}:${seed}`);
@@ -150,8 +155,8 @@ export function buildSceneStop(
       items: items.map((it) => it.toData()),
       baskets: built.baskets,
       stacks: [],
-      furniture: furnish(area, items, kept, opts.furniture),
-      width: 640,
+      furniture: opts.angled ? layersAmong(opts.angled, kept) : furnish(area, items, kept, opts.furniture),
+      width: opts.width ?? 640,
     };
     const grade = grader.grade(Level.fromSpec(spec), r.fork('grade'));
     const inBand = grade.threeStarRate >= lo && grade.threeStarRate <= hi;
@@ -176,6 +181,17 @@ export function buildSceneStop(
  * The area's furniture. A bag or crate (one the art gives a front for) has its front drawn again over
  * the things inside it: those from `inside` slots within its width, all drawn before `frontZ`.
  */
+/** Angled layers with their draw keys turned into the items' draw order: each just after what it's drawn over. */
+function layersAmong(furniture: readonly FurnitureData[], kept: readonly ComposedSlot[]): FurnitureData[] {
+  const keys = kept.map((s) => s.z ?? 0).sort((a, b) => a - b);
+  const rank = (k: number) => {
+    let n = 0;
+    while (n < keys.length && keys[n]! < k) n++;
+    return n - 0.5;
+  };
+  return furniture.map((f) => ({ ...f, layers: f.layers?.map((l) => ({ ...l, z: l.under ? -1 : rank(l.z) })) }));
+}
+
 function furnish(area: ComposedArea, items: readonly Item[], slots: readonly ComposedSlot[], size?: (sprite: string) => { w: number; h: number }): FurnitureData[] {
   return area.furniture.map(([sprite, x, y, front]) => {
     const f: FurnitureData = { sprite, x, y, ...(size?.(sprite) ?? { w: 0, h: 0 }), top: true };
@@ -203,6 +219,9 @@ export function poseClass(pose: string | undefined): string | undefined {
  * The reachable room, in frame px: the whole width the view scrolls over, from a little below the
  * baskets (which end at about 140) to just above the tray (which starts at about 582).
  */
+/** The most of a thing's drawing that furniture in front of it may hide. */
+export const MAX_HIDDEN = 0.5;
+
 export const ROOM_BOX = { left: 0, right: 640, top: 145, bottom: 580 };
 
 /** An item's picture as drawn, in frame px: its art's box turned by its lean. */
@@ -232,7 +251,7 @@ function fill(
   slots: readonly ComposedSlot[],
   catalog: ItemCatalog,
   artOf: (kind: string) => SpriteArt,
-  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined },
+  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; angled?: FurnitureData[] },
   rng: Rng,
 ): { items: Item[]; kept: ComposedSlot[] } {
   // One size per kind, whatever slot it fills; the kind drawn in a slot keeps the size it was drawn at.
@@ -284,7 +303,9 @@ function fill(
     const x = PILE_X + p.it.x * PILE_W;
     return placed.filter((o) => o.s.layer < p.s.layer && Math.abs(PILE_X + o.it.x * PILE_W - x) < boxes.get(o)!.right - boxes.get(o)!.left && base > boxes.get(o)!.top && base < boxes.get(o)!.bottom + 4);
   };
-  let keep = placed.filter(inRoom);
+  // Nothing the player needs mostly hidden behind a table's front or a shelf board.
+  const seen = (p: (typeof placed)[number]) => !opts.angled || hiddenByFurniture(p.it, p.s.z ?? 0, opts.angled) <= MAX_HIDDEN;
+  let keep = placed.filter((p) => inRoom(p) && seen(p));
   for (let pass = 0; pass < 3; pass++) keep = keep.filter((p) => p.s.layer < 2 || restsOn(p).filter((o) => keep.includes(o)).every((o) => HOLDERS.includes(o.it.kind)));
   // Whole baskets: drop spare things from the top layers first.
   const spare = rng.shuffle(keep.filter((p) => !p.s.required && !keep.some((o) => o !== p && o.s.layer > p.s.layer && restsOn(o).includes(p))));

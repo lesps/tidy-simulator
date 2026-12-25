@@ -35,6 +35,22 @@ export interface FurnitureData {
    */
   front?: number;
   frontZ?: number;
+  /**
+   * The angled camera's pieces: drawn as layers in among the things by draw order, each over what's
+   * behind it and under what's in front of it. Taps and covering treat a layer as solid.
+   */
+  layers?: FurnitureLayer[];
+}
+
+/** One layer of an angled piece: its art (the whole piece's box, so layers line up) or stand-in faces. */
+export interface FurnitureLayer {
+  /** Draw order among the things: drawn after every thing with a lower z. */
+  z: number;
+  sprite?: string;
+  /** Stand-in faces in view px, until the art is in. */
+  faces?: { poly: [number, number][]; fill: string }[];
+  /** Under everything, like a rug: never drawn over a thing. */
+  under?: boolean;
 }
 
 /** One step of a perfect run: tap an item, or open a drawer by its id. */

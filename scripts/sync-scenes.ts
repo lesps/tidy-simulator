@@ -35,3 +35,5 @@ writeFileSync(join(OUT, 'kitchen-counter-target.json'), JSON.stringify(target, n
 const sizes = JSON.parse(readFileSync(join(ART, 'scenes', 'kitchen-sizes.json'), 'utf8'));
 writeFileSync(join(OUT, 'kitchen-sizes.json'), JSON.stringify(sizes.px, null, 1) + '\n');
 console.log(`${target.scenes.length} scenes, ${target.scenes.reduce((a: number, s: { slots: unknown[] }) => a + s.slots.length, 0)} slots`);
+// The scenes themselves, each relative to its own surface, for building angled stops from stories.
+writeFileSync(join(OUT, 'kitchen-scenes.json'), JSON.stringify(files.map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8'))), null, 1) + '\n');

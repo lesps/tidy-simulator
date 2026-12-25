@@ -9,7 +9,8 @@ import { AssetLoader } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
 import { BoardLayout, Point, VIEW_W } from './Layout';
 import { easeBack, Motion } from './Motion';
-import { drawFurniture, drawFurnitureFront } from './Furniture';
+import { furnitureOver } from '../core/Occlusion';
+import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
 
 const CLOSE_HOLD = 0.45;
 const CLOSE_LEAVE = 0.3;
@@ -368,6 +369,7 @@ export class BoardView {
       for (const it of items) {
         if (!pile.isFree(it.id)) continue;
         const c = this.itemPoint(it);
+        if (furnitureOver(this.level.furniture, c.x + this.cam, c.y, it.z)) continue;
         const d = Math.hypot(p.x - c.x, p.y - c.y) / reach(it);
         if (d < 1 && d < bestD) {
           best = it;
@@ -379,6 +381,8 @@ export class BoardView {
     // First the art itself: the topmost picture under the finger.
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]!;
+      // An angled piece's front or shelf board drawn over this thing takes the tap: nothing under it is reached.
+      if (furnitureOver(this.level.furniture, p.x + this.cam, p.y, it.z)) break;
       const c = this.itemPoint(it);
       const scale = this.itemScale(it);
       // Undo the item's lean (and its mirror) to test the tap against the art.
@@ -504,7 +508,11 @@ export class BoardView {
     // Furniture first, under everything: the room the clutter was left in.
     ctx.save();
     ctx.translate(-this.cam, 0);
-    for (const f of this.level.furniture) if (f.x < this.cam + VIEW_W && f.x + f.w > this.cam) drawFurniture(ctx, this.assets, f);
+    for (const f of this.level.furniture) {
+      if (f.x >= this.cam + VIEW_W || f.x + f.w <= this.cam) continue;
+      if (!f.layers) drawFurniture(ctx, this.assets, f);
+      else for (const l of f.layers) if (l.under) drawLayer(ctx, this.assets, f, l);
+    }
     ctx.restore();
     // Drawers and the chest sit under the pile, where the things in them lie.
     for (const c of this.level.containers.values()) {
@@ -517,13 +525,19 @@ export class BoardView {
       if (c.kind === 'chest' && !c.open) this.assets.get('ui_lock_badge').draw(ctx, at.x + 26, at.y - 22, 1.2);
     }
     const all = pile.items();
-    // A bag's or crate's front goes over what's inside it, before anything in front of it is drawn.
-    const fronts = this.level.furniture.filter((f) => f.front !== undefined && (f.frontZ ?? -1) >= 0).sort((a, b) => a.frontZ! - b.frontZ!);
+    // Furniture drawn in among the things: a bag's or crate's front over what's inside it, and an angled
+    // piece's layers by draw order, each before anything in front of it.
+    const fronts: { z: number; draw: () => void }[] = [];
+    for (const f of this.level.furniture) {
+      if (f.front !== undefined && (f.frontZ ?? -1) >= 0) fronts.push({ z: f.frontZ!, draw: () => drawFurnitureFront(ctx, this.assets, f) });
+      for (const l of f.layers ?? []) if (!l.under) fronts.push({ z: l.z, draw: () => drawLayer(ctx, this.assets, f, l) });
+    }
+    fronts.sort((a, b) => a.z - b.z);
     const frontsUpTo = (z: number) => {
-      while (fronts.length && fronts[0]!.frontZ! < z) {
+      while (fronts.length && fronts[0]!.z < z) {
         ctx.save();
         ctx.translate(-this.cam, 0);
-        drawFurnitureFront(ctx, this.assets, fronts.shift()!);
+        fronts.shift()!.draw();
         ctx.restore();
       }
     };
