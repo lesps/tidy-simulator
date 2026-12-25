@@ -551,8 +551,13 @@ describe('the big Kitchen on screen', () => {
     try {
       const { app } = await boot();
       app.startRun();
-      const run = app.run!;
-      expect(run.state.big).toBe('kitchen:counter');
+      expect(app.run!.state.big).toBe('kitchen:counter');
+      // A fixed run, a roomy tray and a careful player, so the first break always comes before a loss.
+      const { Run } = await import('../src/run/Run');
+      const { KITCHEN } = await import('../src/data/rooms');
+      const run = Run.start({ seed: 'ui-big', trinkets: [], perk: null, areas: KITCHEN.areas, pool: [], big: 'kitchen:counter' });
+      run.state.tools.bigger_tray = 3;
+      (app as unknown as { run: unknown }).run = run;
       expect(run.stopCount).toBe(3);
       // Straight to the big room, the middle stop.
       run.state.stop = 1;
@@ -564,12 +569,22 @@ describe('the big Kitchen on screen', () => {
       let g = screenOf(app);
       expect(g.level.search).toBe(true);
       expect(g.level.parts.length).toBe(2);
+      const careful = (game: AnyScreen) => {
+        const level = game.level;
+        const free = level.pile.freeItems();
+        const soon = new Set(level.queue.upcoming(4).flatMap((b: { openKinds(): string[] }) => b.openKinds()));
+        const id = game.session.hint() ?? free.find((x: { kind: string }) => soon.has(x.kind))?.id ?? free[0]?.id;
+        if (id === undefined) return;
+        const dests: number[] = level.destinations(id);
+        game.send(id, () => game.session.place(id, dests.length ? { basket: dests[0] } : 'tray'));
+      };
       for (let m = 0; m < 700 && !g.overlay; m++) {
-        move(g);
+        careful(g);
         frame(app, 3);
       }
       frame(app, 12);
       expect(g.overlay).toBeTruthy();
+      expect(g.lost).toBeFalsy();
       expect(g.level.partsDone).toBe(1);
       expect(run.state.midway).toBe(true);
       g.ending.actions[0].run();
