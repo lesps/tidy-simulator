@@ -187,6 +187,25 @@ export const LIVING_ROOM_KINDS: ItemKind[] = [
   { id: 'crossword_book', name: 'Crossword book', size: 'M', category: 'read' },
   { id: 'string_lights', name: 'String lights', size: 'M', category: 'light' },
   { id: 'fruit_bowl', name: 'Fruit bowl', size: 'L', category: 'snack' },
+  // Families of four different shapes (Dec 25), and two statement pieces.
+  { id: 'radio_dome', name: 'Wooden radio', size: 'L', group: 'radios', category: 'music' },
+  { id: 'radio_transistor', name: 'Pocket radio', size: 'M', group: 'radios', category: 'music' },
+  { id: 'radio_boombox', name: 'Boombox', size: 'L', group: 'radios', category: 'music' },
+  { id: 'radio_clock', name: 'Clock radio', size: 'S', group: 'radios', category: 'music' },
+  { id: 'game_box_tall', name: 'Board game', size: 'L', group: 'game boxes', category: 'play' },
+  { id: 'game_box_open', name: 'Open board game', size: 'L', group: 'game boxes', category: 'play' },
+  { id: 'puzzle_box', name: 'Jigsaw box', size: 'M', group: 'game boxes', category: 'play' },
+  { id: 'card_deck', name: 'Deck of cards', size: 'S', group: 'game boxes', category: 'play' },
+  { id: 'throw_folded', name: 'Folded throw', size: 'L', group: 'knits', category: 'soft' },
+  { id: 'throw_rolled', name: 'Rolled throw', size: 'L', group: 'knits', category: 'soft' },
+  { id: 'throw_draped', name: 'Striped throw', size: 'XL', group: 'knits', category: 'soft' },
+  { id: 'granny_square', name: 'Granny square', size: 'M', group: 'knits', category: 'soft' },
+  { id: 'vase_bud', name: 'Bud vase', size: 'S', group: 'vases', category: 'decor' },
+  { id: 'vase_amphora', name: 'Terracotta urn', size: 'L', group: 'vases', category: 'decor' },
+  { id: 'vase_fluted', name: 'Fluted vase', size: 'M', group: 'vases', category: 'decor' },
+  { id: 'vase_bubble', name: 'Bubble vase', size: 'M', group: 'vases', category: 'decor' },
+  { id: 'floor_lamp_tipped', name: 'Tipped floor lamp', size: 'XXL', category: 'light' },
+  { id: 'basket_magazines', name: 'Magazine basket', size: 'XL', category: 'read' },
 ];
 
 /** Mirrors tidy-game/art/bedroom-list.md. */

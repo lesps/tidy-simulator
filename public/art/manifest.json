@@ -105,6 +105,18 @@
   "#4f8f6f",
   "#80bf98",
   "#c3e8c9",
+  "#4a2a17",
+  "#7a4a2a",
+  "#a56b40",
+  "#d39a68",
+  "#7d5a2c",
+  "#b38a4c",
+  "#d9b778",
+  "#f2dcaa",
+  "#b98a4d",
+  "#e2bf84",
+  "#f5dca9",
+  "#fff3d6",
   "#a5764e",
   "#c99a6c",
   "#e2bb8c",
@@ -308,11 +320,7 @@
   "#26252e",
   "#3f3e4a",
   "#5c5b6b",
-  "#8a899b",
-  "#ffd86b",
-  "#8db9a0",
-  "#a9cfae",
-  "#c4e2bf"
+  "#8a899b"
  ],
  "items": {
   "teapot": {
@@ -12218,6 +12226,434 @@
    "footprintRadius": 27.68,
    "sizeClass": "XL",
    "room": "kitchen"
+  },
+  "radio_dome": {
+   "file": "items/radio_dome.png",
+   "fileHD": "items/radio_dome@4x.png",
+   "hdScale": 4,
+   "name": "Wooden radio",
+   "w": 48,
+   "h": 48,
+   "anchor": [
+    24,
+    24
+   ],
+   "bbox": [
+    5,
+    2,
+    42,
+    45
+   ],
+   "footprintRadius": 26.5,
+   "sizeClass": "L",
+   "lookalikeGroup": "radios",
+   "color": "dome",
+   "room": "living_room",
+   "category": "music"
+  },
+  "radio_transistor": {
+   "file": "items/radio_transistor.png",
+   "fileHD": "items/radio_transistor@4x.png",
+   "hdScale": 4,
+   "name": "Pocket radio",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    17.5,
+    16.5
+   ],
+   "bbox": [
+    3,
+    3,
+    31,
+    29
+   ],
+   "footprintRadius": 17.8,
+   "sizeClass": "M",
+   "lookalikeGroup": "radios",
+   "color": "transistor",
+   "room": "living_room",
+   "category": "music"
+  },
+  "radio_boombox": {
+   "file": "items/radio_boombox.png",
+   "fileHD": "items/radio_boombox@4x.png",
+   "hdScale": 4,
+   "name": "Boombox",
+   "w": 48,
+   "h": 48,
+   "anchor": [
+    24,
+    23
+   ],
+   "bbox": [
+    1,
+    4,
+    46,
+    41
+   ],
+   "footprintRadius": 27.32,
+   "sizeClass": "L",
+   "lookalikeGroup": "radios",
+   "color": "boombox",
+   "room": "living_room",
+   "category": "music"
+  },
+  "radio_clock": {
+   "file": "items/radio_clock.png",
+   "fileHD": "items/radio_clock@4x.png",
+   "hdScale": 4,
+   "name": "Clock radio",
+   "w": 24,
+   "h": 24,
+   "anchor": [
+    12,
+    13.5
+   ],
+   "bbox": [
+    1,
+    7,
+    22,
+    19
+   ],
+   "footprintRadius": 11.63,
+   "sizeClass": "S",
+   "lookalikeGroup": "radios",
+   "color": "clock",
+   "room": "living_room",
+   "category": "music"
+  },
+  "game_box_tall": {
+   "file": "items/game_box_tall.png",
+   "fileHD": "items/game_box_tall@4x.png",
+   "hdScale": 4,
+   "name": "Board game",
+   "w": 48,
+   "h": 48,
+   "anchor": [
+    27,
+    24.5
+   ],
+   "bbox": [
+    12,
+    3,
+    41,
+    45
+   ],
+   "footprintRadius": 24.96,
+   "sizeClass": "L",
+   "lookalikeGroup": "game boxes",
+   "color": "game_box_tall",
+   "room": "living_room",
+   "category": "play"
+  },
+  "game_box_open": {
+   "file": "items/game_box_open.png",
+   "fileHD": "items/game_box_open@4x.png",
+   "hdScale": 4,
+   "name": "Open board game",
+   "w": 48,
+   "h": 48,
+   "anchor": [
+    24.5,
+    29.5
+   ],
+   "bbox": [
+    2,
+    13,
+    46,
+    45
+   ],
+   "footprintRadius": 26.63,
+   "sizeClass": "L",
+   "lookalikeGroup": "game boxes",
+   "color": "game_box_open",
+   "room": "living_room",
+   "category": "play"
+  },
+  "puzzle_box": {
+   "file": "items/puzzle_box.png",
+   "fileHD": "items/puzzle_box@4x.png",
+   "hdScale": 4,
+   "name": "Jigsaw box",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    16.5,
+    18
+   ],
+   "bbox": [
+    2,
+    5,
+    30,
+    30
+   ],
+   "footprintRadius": 18.12,
+   "sizeClass": "M",
+   "lookalikeGroup": "game boxes",
+   "color": "puzzle_box",
+   "room": "living_room",
+   "category": "play"
+  },
+  "card_deck": {
+   "file": "items/card_deck.png",
+   "fileHD": "items/card_deck@4x.png",
+   "hdScale": 4,
+   "name": "Deck of cards",
+   "w": 24,
+   "h": 24,
+   "anchor": [
+    12.5,
+    13
+   ],
+   "bbox": [
+    3,
+    4,
+    21,
+    21
+   ],
+   "footprintRadius": 11.72,
+   "sizeClass": "S",
+   "lookalikeGroup": "game boxes",
+   "color": "card_deck",
+   "room": "living_room",
+   "category": "play"
+  },
+  "throw_folded": {
+   "file": "items/throw_folded.png",
+   "fileHD": "items/throw_folded@4x.png",
+   "hdScale": 4,
+   "name": "Folded throw",
+   "w": 48,
+   "h": 48,
+   "anchor": [
+    24,
+    28
+   ],
+   "bbox": [
+    4,
+    11,
+    43,
+    44
+   ],
+   "footprintRadius": 23.51,
+   "sizeClass": "L",
+   "lookalikeGroup": "knits",
+   "color": "throw_folded",
+   "room": "living_room",
+   "category": "soft"
+  },
+  "throw_rolled": {
+   "file": "items/throw_rolled.png",
+   "fileHD": "items/throw_rolled@4x.png",
+   "hdScale": 4,
+   "name": "Rolled throw",
+   "w": 48,
+   "h": 48,
+   "anchor": [
+    24.5,
+    25.5
+   ],
+   "bbox": [
+    3,
+    13,
+    45,
+    37
+   ],
+   "footprintRadius": 21.95,
+   "sizeClass": "L",
+   "lookalikeGroup": "knits",
+   "color": "throw_rolled",
+   "room": "living_room",
+   "category": "soft"
+  },
+  "throw_draped": {
+   "file": "items/throw_draped.png",
+   "fileHD": "items/throw_draped@4x.png",
+   "hdScale": 4,
+   "name": "Striped throw",
+   "w": 64,
+   "h": 64,
+   "anchor": [
+    32,
+    34
+   ],
+   "bbox": [
+    3,
+    7,
+    60,
+    60
+   ],
+   "footprintRadius": 36.78,
+   "sizeClass": "XL",
+   "lookalikeGroup": "knits",
+   "color": "throw_draped",
+   "room": "living_room",
+   "category": "soft"
+  },
+  "granny_square": {
+   "file": "items/granny_square.png",
+   "fileHD": "items/granny_square@4x.png",
+   "hdScale": 4,
+   "name": "Granny square",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    16,
+    16
+   ],
+   "bbox": [
+    2,
+    2,
+    29,
+    29
+   ],
+   "footprintRadius": 18.4,
+   "sizeClass": "M",
+   "lookalikeGroup": "knits",
+   "color": "granny_square",
+   "room": "living_room",
+   "category": "soft"
+  },
+  "vase_bud": {
+   "file": "items/vase_bud.png",
+   "fileHD": "items/vase_bud@4x.png",
+   "hdScale": 4,
+   "name": "Bud vase",
+   "w": 24,
+   "h": 24,
+   "anchor": [
+    11.5,
+    11.5
+   ],
+   "bbox": [
+    6,
+    0,
+    16,
+    22
+   ],
+   "footprintRadius": 11.7,
+   "sizeClass": "S",
+   "lookalikeGroup": "vases",
+   "color": "vase_bud",
+   "room": "living_room",
+   "category": "decor"
+  },
+  "vase_amphora": {
+   "file": "items/vase_amphora.png",
+   "fileHD": "items/vase_amphora@4x.png",
+   "hdScale": 4,
+   "name": "Terracotta urn",
+   "w": 48,
+   "h": 48,
+   "anchor": [
+    24,
+    25.5
+   ],
+   "bbox": [
+    10,
+    5,
+    37,
+    45
+   ],
+   "footprintRadius": 20.74,
+   "sizeClass": "L",
+   "lookalikeGroup": "vases",
+   "color": "vase_amphora",
+   "room": "living_room",
+   "category": "decor"
+  },
+  "vase_fluted": {
+   "file": "items/vase_fluted.png",
+   "fileHD": "items/vase_fluted@4x.png",
+   "hdScale": 4,
+   "name": "Fluted vase",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    15.5,
+    16
+   ],
+   "bbox": [
+    7,
+    2,
+    23,
+    29
+   ],
+   "footprintRadius": 14.77,
+   "sizeClass": "M",
+   "lookalikeGroup": "vases",
+   "color": "vase_fluted",
+   "room": "living_room",
+   "category": "decor"
+  },
+  "vase_bubble": {
+   "file": "items/vase_bubble.png",
+   "fileHD": "items/vase_bubble@4x.png",
+   "hdScale": 4,
+   "name": "Bubble vase",
+   "w": 32,
+   "h": 32,
+   "anchor": [
+    16,
+    17.5
+   ],
+   "bbox": [
+    3,
+    5,
+    28,
+    29
+   ],
+   "footprintRadius": 12.85,
+   "sizeClass": "M",
+   "lookalikeGroup": "vases",
+   "color": "vase_bubble",
+   "room": "living_room",
+   "category": "decor"
+  },
+  "floor_lamp_tipped": {
+   "file": "items/floor_lamp_tipped.png",
+   "fileHD": "items/floor_lamp_tipped@2x.png",
+   "hdScale": 2,
+   "name": "Tipped floor lamp",
+   "w": 80,
+   "h": 80,
+   "anchor": [
+    38,
+    44.5
+   ],
+   "bbox": [
+    1,
+    15,
+    74,
+    73
+   ],
+   "footprintRadius": 43.42,
+   "sizeClass": "XXL",
+   "room": "living_room",
+   "category": "light"
+  },
+  "basket_magazines": {
+   "file": "items/basket_magazines.png",
+   "fileHD": "items/basket_magazines@4x.png",
+   "hdScale": 4,
+   "name": "Magazine basket",
+   "w": 64,
+   "h": 64,
+   "anchor": [
+    32,
+    30.5
+   ],
+   "bbox": [
+    3,
+    0,
+    60,
+    60
+   ],
+   "footprintRadius": 35.78,
+   "sizeClass": "XL",
+   "room": "living_room",
+   "category": "read"
   }
  },
  "ui": {

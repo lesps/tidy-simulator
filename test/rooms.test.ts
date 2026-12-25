@@ -446,7 +446,8 @@ describe('rooms seen from above', () => {
       const narrow = new LevelGenerator(CATALOG, room.pool, { playouts: 8, surfaces: pileSurfaces(area, undefined, 'a', topsOf, 'top'), halfHeight: realHalf, aspect, itemScale: TOP_SCALE }).generate(`wide:${area}`, forView(curve.profileAt(0.5), 'top'));
       const made = new LevelGenerator(CATALOG, room.pool, opts).generate(`wide:${area}`, forView(curve.profileAt(0.5), 'top', scene.width));
       const items = made.spec.items;
-      const meanR = (xs: ItemData[]) => xs.reduce((a, it) => a + it.r, 0) / xs.length;
+      // How big things are drawn against their own size, so the mix of big and small kinds doesn't count.
+      const meanR = (xs: ItemData[]) => xs.reduce((a, it) => a + it.r / CATALOG.radiusOf(it.kind), 0) / xs.length;
       expect(meanR(items) / meanR(narrow.spec.items), `${area} bigger`).toBeGreaterThan(1.05);
       // Every third of the width holds a fair share of the mess.
       const xs = items.map((it) => 30 + it.x * 300);
