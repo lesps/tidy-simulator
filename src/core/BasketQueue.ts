@@ -4,6 +4,10 @@ export interface Accepted {
   basket: Basket;
   slot: number;
   closed: boolean;
+  /** How many went in this basket, when a stack split. */
+  count?: number;
+  /** The rest of a split stack, basket by basket. */
+  spread?: { basket: Basket; slot: number; count: number; closed: boolean }[];
 }
 
 /** Baskets arrive in a fixed order; the first `window` open ones are on screen. */
@@ -33,15 +37,47 @@ export class BasketQueue {
   }
 
   wants(kind: string, count = 1): boolean {
-    return this.visible().some((b) => b.fits(kind, count));
+    return this.visible().some((b) => b.fits(kind, count)) || this.splits(kind, count);
   }
 
-  /** Fills the first basket on screen with room (for all of a bundle); tray items skip boxes. */
+  /**
+   * Whether a stack has to split to go in: no basket on screen has room for all of it, but together they
+   * do. Loose ones of its kind can take a slot in each basket it might have gone in whole, and it must
+   * never be stranded by that.
+   */
+  splits(kind: string, count: number, fromTray = false): boolean {
+    if (count <= 1) return false;
+    const shown = this.visible().filter((b) => !(fromTray && b.box));
+    return !shown.some((b) => b.fits(kind, count)) && shown.reduce((a, b) => a + b.room(kind), 0) >= count;
+  }
+
+  /** Puts a split stack in: as many as `first` has room for, the rest in the baskets on screen left to right. */
+  spread(kind: string, count: number, first: Basket, fromTray = false): Accepted {
+    const here = Math.min(count, first.room(kind));
+    const slot = first.fill(kind, here);
+    let left = count - here;
+    const spread: NonNullable<Accepted['spread']> = [];
+    for (const b of this.visible()) {
+      if (left <= 0) break;
+      if (b === first || (fromTray && b.box) || b.room(kind) === 0) continue;
+      const n = Math.min(left, b.room(kind));
+      spread.push({ basket: b, slot: b.fill(kind, n), count: n, closed: false });
+      left -= n;
+    }
+    for (const s of spread) s.closed = s.basket.isFull;
+    return { basket: first, slot, closed: first.isFull, count: here, spread };
+  }
+
+  /** Fills the first basket on screen with room (for all of a bundle, or split when it must); tray items skip boxes. */
   accept(kind: string, fromTray = false, count = 1): Accepted | null {
     for (const basket of this.visible()) {
       if (fromTray && basket.box) continue;
       const slot = basket.fill(kind, count);
       if (slot >= 0) return { basket, slot, closed: basket.isFull };
+    }
+    if (this.splits(kind, count, fromTray)) {
+      const first = this.visible().find((b) => !(fromTray && b.box) && b.room(kind) > 0)!;
+      return this.spread(kind, count, first, fromTray);
     }
     return null;
   }

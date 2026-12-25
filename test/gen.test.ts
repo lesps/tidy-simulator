@@ -111,7 +111,7 @@ describe('LevelGenerator properties', () => {
 });
 
 describe('Grading', () => {
-  const gen = new LevelGenerator(CATALOG, KITCHEN.kinds);
+  const gen = new LevelGenerator(CATALOG, KITCHEN.pool);
   it('accepted levels sit inside their target band, and most seeds are accepted', () => {
     for (const n of [0, 5, 11]) {
       let accepted = 0;

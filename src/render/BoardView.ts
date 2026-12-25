@@ -634,7 +634,8 @@ export class BoardView {
         dust.draw(ctx, x, c.y, (r * 2.1) / dust.w);
       }
       if (it.fragile) this.assets.get('ui_fragile_badge').draw(ctx, x + r * 0.7, c.y - r * 0.7, 1);
-      if (it.count) this.drawCount(ctx, it.count, x + r * 0.75, c.y - r * 0.55);
+      // A bundle's badge stays on screen while the stack is; with the stack off the side, it's not drawn.
+      if (it.count && x > 0 && x < VIEW_W) this.drawCount(ctx, it.count, Math.min(VIEW_W - 14, Math.max(14, x + r * 0.75)), c.y - r * 0.55);
       if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, r);
       ctx.globalAlpha = 1;
     });

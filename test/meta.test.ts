@@ -57,4 +57,23 @@ describe('PlaySession', () => {
     const s = session();
     expect(s.hint()).toBe(2);
   });
+
+  it("hints at the wanted thing that shows most, not one standing almost wholly behind another", () => {
+    // Two mugs a basket wants, both free (at the angled camera standing in front doesn't block):
+    // one is drawn behind a plate that hides nearly all of it.
+    const s = new PlaySession(
+      Level.fromSpec({
+        trayCapacity: 4,
+        window: 1,
+        items: [
+          { id: 0, kind: 'red_mug', x: 0.3, y: 0.5, z: 0, r: 0.05, rest: [300, 5] },
+          { id: 1, kind: 'plate', x: 0.3, y: 0.5, z: 1, r: 0.09, rest: [200, 5] },
+          { id: 2, kind: 'red_mug', x: 0.8, y: 0.5, z: 2, r: 0.05, rest: [300, 5] },
+        ],
+        baskets: [['red_mug', 'red_mug', 'teacup'], ['plate', 'plate', 'plate']],
+      }),
+    );
+    expect(s.level.pile.isFree(0)).toBe(true);
+    expect(s.hint()).toBe(2);
+  });
 });

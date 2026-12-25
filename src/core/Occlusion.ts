@@ -1,5 +1,5 @@
 import type { FurnitureData } from './Level';
-import { shapeOf, type Placed } from './Shapes';
+import { GRID, shapeOf, type Placed } from './Shapes';
 
 function inPoly(poly: readonly (readonly [number, number])[], x: number, y: number): boolean {
   let inside = false;
@@ -67,7 +67,7 @@ export function hiddenByFurniture(p: Placed, z: number, furniture: readonly Furn
   if (!furniture.some((f) => f.layers)) return 0;
   const cx = PILE_X + p.x * PILE_W;
   const cy = PILE_Y + p.y * PILE_W;
-  const s = shapeOf(p.kind);
+  const s = shapeOf(p.look ?? p.kind);
   if (!s) return furnitureOver(furniture, cx, cy, z) ? 1 : 0;
   const c = Math.cos(p.tilt ?? 0);
   const n = Math.sin(p.tilt ?? 0);
@@ -79,4 +79,47 @@ export function hiddenByFurniture(p: Placed, z: number, furniture: readonly Furn
     if (furnitureOver(furniture, cx + u * c - v * n, cy + (u * n + v * c) * (p.squash ?? 1), z)) hid++;
   }
   return hid / (s.pts.length / 2);
+}
+
+/** Whether a room point lies on a thing's drawn outline. */
+function onPicture(p: Placed, x: number, y: number): boolean {
+  const s = shapeOf(p.look ?? p.kind);
+  if (!s) return Math.hypot(x - (PILE_X + p.x * PILE_W), y - (PILE_Y + p.y * PILE_W)) < p.r * PILE_W * 0.8;
+  const c = Math.cos(p.tilt ?? 0);
+  const n = Math.sin(p.tilt ?? 0);
+  const wx = (x - PILE_X) / PILE_W - p.x;
+  const wy = ((y - PILE_Y) / PILE_W - p.y) / (p.squash ?? 1);
+  const u = ((wx * c + wy * n) / p.r) * (p.flip ? -1 : 1);
+  const v = (-wx * n + wy * c) / p.r;
+  const i = Math.floor((u - s.data.x0) / s.data.cw);
+  const j = Math.floor((v - s.data.y0) / s.data.ch);
+  return i >= 0 && j >= 0 && i < GRID && j < GRID && !!s.filled[j * GRID + i];
+}
+
+/**
+ * How much of a thing's drawn outline shows, 0 to 1: not under furniture drawn after it, nor under things
+ * drawn over it. At the angled camera a thing standing in front of another doesn't block it, but it does
+ * take the taps where it's drawn, so this is how much of it a finger can reach.
+ */
+export function shownShare(p: Placed & { z: number }, over: readonly (Placed & { z: number })[], furniture: readonly FurnitureData[] = []): number {
+  const s = shapeOf(p.look ?? p.kind);
+  if (!s) return 1;
+  const cx = PILE_X + p.x * PILE_W;
+  const cy = PILE_Y + p.y * PILE_W;
+  const c = Math.cos(p.tilt ?? 0);
+  const n = Math.sin(p.tilt ?? 0);
+  const fl = p.flip ? -1 : 1;
+  const reach = s.reach * p.r * PILE_W;
+  const near = over.filter((o) => o.z > p.z && Math.hypot(PILE_X + o.x * PILE_W - cx, PILE_Y + o.y * PILE_W - cy) < reach + (shapeOf(o.look ?? o.kind)?.reach ?? 1) * o.r * PILE_W);
+  let shown = 0;
+  for (let k = 0; k < s.pts.length; k += 2) {
+    const u = s.pts[k]! * fl * p.r * PILE_W;
+    const v = s.pts[k + 1]! * p.r * PILE_W;
+    const x = cx + u * c - v * n;
+    const y = cy + (u * n + v * c) * (p.squash ?? 1);
+    if (furniture.length && furnitureOver(furniture, x, y, p.z)) continue;
+    if (near.some((o) => onPicture(o, x, y))) continue;
+    shown++;
+  }
+  return shown / (s.pts.length / 2);
 }

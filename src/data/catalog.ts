@@ -115,6 +115,29 @@ export const KITCHEN_KINDS: ItemKind[] = [
 ];
 
 /**
+ * Sixteen more Kitchen kinds drawn for the big Kitchen's plans (Dec 25), so a room of ~300 things repeats
+ * little. Only the big room's plans place them; the overhead Kitchen keeps to the list above.
+ */
+export const KITCHEN_PLAN_KINDS: ItemKind[] = [
+  { id: 'baking_tray', name: 'Baking tray', size: 'XL' },
+  { id: 'apron', name: 'Apron', size: 'XL' },
+  { id: 'muffin_tin', name: 'Muffin tin', size: 'L' },
+  { id: 'colander', name: 'Colander', size: 'L' },
+  { id: 'casserole', name: 'Casserole', size: 'L' },
+  { id: 'pie_dish', name: 'Berry pie', size: 'L' },
+  { id: 'watermelon', name: 'Watermelon', size: 'L' },
+  { id: 'pineapple', name: 'Pineapple', size: 'L' },
+  { id: 'utensil_crock', name: 'Utensil crock', size: 'L' },
+  { id: 'cabbage', name: 'Cabbage', size: 'M' },
+  { id: 'grapes', name: 'Grapes', size: 'M' },
+  { id: 'carrots', name: 'Bunch of carrots', size: 'M' },
+  { id: 'grater', name: 'Grater', size: 'M' },
+  { id: 'egg_cup', name: 'Egg cup', size: 'S' },
+  { id: 'honey_dipper', name: 'Honey dipper', size: 'S' },
+  { id: 'tomato', name: 'Tomato', size: 'S' },
+];
+
+/**
  * The Living room, from the art session's list. Its items draw as stand-ins until their
  * sprites land; the room is only offered in runs once all of its art is in the manifest.
  * `category` is for a later mechanic (baskets that take anything to read, say); it isn't used yet.
@@ -610,6 +633,7 @@ export const GARAGE_KINDS: ItemKind[] = [
 
 export const CATALOG = new ItemCatalog([
   ...KITCHEN_KINDS,
+  ...KITCHEN_PLAN_KINDS,
   ...LIVING_ROOM_KINDS,
   ...BEDROOM_KINDS,
   ...STUDY_KINDS,

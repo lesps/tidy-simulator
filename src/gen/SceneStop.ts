@@ -200,7 +200,7 @@ export function buildSceneStop(
     };
     // The room runs on under the tray only as far as something lies there.
     if (opts.below) {
-      const low = Math.max(...items.map((it) => drawnBox(it, artOf(it.kind)).bottom));
+      const low = Math.max(...items.map((it) => drawnBox(it, artOf(it.look ?? it.kind)).bottom));
       // Just far enough to bring the lowest thing clear of the tray, and no further onto bare floor.
       if (low > ROOM_BOX.bottom) spec.below = Math.min(opts.below, Math.ceil(low - ROOM_BOX.bottom + 4));
     }
@@ -271,11 +271,12 @@ export function poseClass(pose: string | undefined): string | undefined {
  */
 /** The most of a thing's drawing that furniture in front of it may hide. */
 export const MAX_HIDDEN = 0.5;
+/** In a room for searching, things may be tucked further behind a chair or a table's front: finding them is the game. */
+export const SEARCH_HIDDEN = 0.7;
 /** For a thing packed in a bag or crate: only its top needs to show over the front. */
+export const INSIDE_HIDDEN = 0.8;
 /** Half a thing's depth on the floor or a top, as a share of its longest side: a little under half, so things set side by side don't count as heaped. */
 export const REST_DEPTH = 0.3;
-
-export const INSIDE_HIDDEN = 0.8;
 
 export const ROOM_BOX = { left: 0, right: 640, top: 145, bottom: 580 };
 
@@ -306,11 +307,12 @@ function fill(
   slots: readonly ComposedSlot[],
   catalog: ItemCatalog,
   artOf: (kind: string) => SpriteArt,
-  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; angled?: FurnitureData[]; below?: number; width?: number },
+  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; angled?: FurnitureData[]; below?: number; width?: number; search?: unknown },
   rng: Rng,
 ): { items: Item[]; kept: ComposedSlot[] } {
   // One size per kind, whatever slot it fills; the kind drawn in a slot keeps the size it was drawn at.
-  const sizeOf = (kind: string, s: ComposedSlot) => (kind === s.fill ? s.size : opts.sizes?.[kind] ?? s.size);
+  // A bundle is drawn as its stack, at the size the stack was drawn.
+  const sizeOf = (kind: string, s: ComposedSlot) => (s.look || kind === s.fill ? s.size : opts.sizes?.[kind] ?? s.size);
   const twinOf = new Map<string, string>();
   const placed: { s: ComposedSlot; it: Item }[] = [];
   for (const s of slots) {
@@ -328,12 +330,12 @@ function fill(
       const tall = b ? (sizeOf(k, s) * (b[3]! - b[1]!)) / Math.max(b[2]! - b[0]!, b[3]! - b[1]!) : sizeOf(k, s);
       return same && ratio > 0.6 && ratio < 1.5 && (s.maxPx === undefined || tall <= s.maxPx);
     };
-    const kinds = kindsFor(s.kinds, catalog).filter(fits);
+    const kinds = s.look ? kindsFor(s.kinds, catalog) : kindsFor(s.kinds, catalog).filter(fits);
     if (!kinds.length) continue;
     const twin = s.slot ? twinOf.get(s.slot) : undefined;
     const kind = twin && kinds.includes(twin) ? twin : kinds.includes(s.fill) && rng.chance(KEEP_DRAWN) ? s.fill : rng.pick(kinds);
     if (s.twin) twinOf.set(s.twin, kind);
-    const art = artOf(kind);
+    const art = artOf(s.look ?? kind);
     const r = pxToRadius(art, sizeOf(kind, s));
     const base = (s.y - PILE_Y) / PILE_W;
     const hh = halfHeight(art, r);
@@ -351,7 +353,7 @@ function fill(
     it.ground = s.anchor === 'base' ? base : Math.min(drawnBox(it, art).bottom - 2, (PILE_Y + y * PILE_W) + hh * PILE_W * 0.3) / PILE_W - PILE_Y / PILE_W;
     placed.push({ s, it });
   }
-  const boxes = new Map(placed.map((p) => [p, drawnBox(p.it, artOf(p.it.kind))]));
+  const boxes = new Map(placed.map((p) => [p, drawnBox(p.it, artOf(p.it.look ?? p.it.kind))]));
   const inRoom = (p: (typeof placed)[number]) => {
     const d = boxes.get(p)!;
     return d.left >= ROOM_BOX.left && d.right <= (opts.width ?? ROOM_BOX.right) && d.top >= ROOM_BOX.top && d.bottom <= ROOM_BOX.bottom + (opts.below ?? 0);
@@ -369,7 +371,7 @@ function fill(
   };
   // Nothing the player needs mostly hidden behind a table's front or a shelf board.
   // Things packed in a bag or crate show only their tops over its front, and a bag never starts empty.
-  const seen = (p: (typeof placed)[number]) => !opts.angled || hiddenByFurniture(p.it, p.s.z ?? 0, opts.angled) <= (p.s.inside ? INSIDE_HIDDEN : MAX_HIDDEN);
+  const seen = (p: (typeof placed)[number]) => !opts.angled || hiddenByFurniture(p.it, p.s.z ?? 0, opts.angled) <= (p.s.inside ? INSIDE_HIDDEN : opts.search ? SEARCH_HIDDEN : MAX_HIDDEN);
   let keep = placed.filter((p) => inRoom(p) && seen(p));
   // A thing on another stays with what it rests on: as the artist set it, or else only on a holder.
   const bySlot = new Map(placed.filter((p) => p.s.slot).map((p) => [p.s.slot!, p]));

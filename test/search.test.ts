@@ -38,7 +38,7 @@ describe('the big room, for searching', () => {
 
   it('is the whole plan, clears, keeps its search flag through a save, and lands near its band quickly', () => {
     for (const { stop, ms } of runs) {
-      expect(stop.spec.items.length).toBeGreaterThan(330);
+      expect(stop.spec.items.length).toBeGreaterThan(250);
       expect(replay(stop.spec, stop.witness)).not.toBeNull();
       expect(stop.spec.search).toBe(true);
       const lv = Level.fromSpec(stop.spec);

@@ -231,8 +231,13 @@ export interface AngledTarget {
     screen: [number, number];
     n: number;
     scene: string;
+    /** The slot it rests on, where the artist set it. */
+    host?: number;
   }[];
 }
+
+/** A stack drawn as one sprite, picked up as one thing that counts as `count` of its base kind. */
+export type Bundles = Record<string, { base: string; count: number }>;
 
 export interface AngledArt {
   /** The room's backdrop: a file wider and taller than the room by its bleed (left, top). */
@@ -245,6 +250,8 @@ export interface AngledArt {
   below?: number;
   /** A room bigger than the screen, where finding things is the game: baskets' things are spread around it. */
   search?: boolean;
+  /** Stacks drawn as one sprite, by the slot's drawn id. */
+  bundles?: Bundles;
   pieces: {
     name: string;
     X: number;
@@ -292,20 +299,34 @@ export function targetComposition(target: AngledTarget, art: AngledArt): { slots
       layers: p.layers.map((l) => ({ sprite: l.id, under, z: l.layer === 'body' ? drawKey(p.Y, 0, 0) : drawKey(p.Y, frontH(p), 0) })),
     };
   });
-  const sorted = [...target.slots].sort((a, b) => a.world[2] - b.world[2]);
+  const bundles = art.bundles ?? {};
+  const byN = new Map(target.slots.map((s) => [s.n, s]));
+  // A drawn stack with no kind under it (a row of spice jars) is scenery the builder can't count: it and
+  // what rests on it stay out.
+  const unbundled = (s: AngledTarget['slots'][number]) => s.id.endsWith('_row') && !bundles[s.id];
+  const dropped = new Set(target.slots.filter(unbundled).map((s) => s.n));
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const s of target.slots) if (s.host !== undefined && dropped.has(s.host) && !dropped.has(s.n)) (dropped.add(s.n), (grew = true));
+  }
+  const sorted = target.slots.filter((s) => !dropped.has(s.n)).sort((a, b) => a.world[2] - b.world[2]);
   const keyOf = new Map<number, number>();
   const slots: ComposedSlot[] = [];
   for (const s of sorted) {
     const [x, y, z] = s.world;
     const p = pieces.get(s.piece);
     const sz = p?.surfaces[s.surface]?.[4] ?? 0;
-    const stacked = z > sz + 0.5;
-    // What it rests on: the nearest slot under it on the same surface.
-    const host = stacked
-      ? sorted
-          .filter((o) => o.piece === s.piece && o.surface === s.surface && o.world[2] < z - 0.25 && Math.hypot(o.world[0] - x, o.world[1] - y) < 26)
-          .sort((a, b) => Math.hypot(a.world[0] - x, a.world[1] - y) - Math.hypot(b.world[0] - x, b.world[1] - y))[0]
-      : undefined;
+    const named = s.host !== undefined ? byN.get(s.host) : undefined;
+    const stacked = !!named || z > sz + 0.5;
+    // What it rests on: the slot the artist set it on, or else the nearest slot under it on the same surface.
+    const host =
+      named ??
+      (stacked
+        ? sorted
+            .filter((o) => o.piece === s.piece && o.surface === s.surface && o.world[2] < z - 0.25 && Math.hypot(o.world[0] - x, o.world[1] - y) < 26)
+            .sort((a, b) => Math.hypot(a.world[0] - x, a.world[1] - y) - Math.hypot(b.world[0] - x, b.world[1] - y))[0]
+        : undefined);
+    const bundle = bundles[s.id];
     const base = p ? drawKey(p.Y, sz, 500 - (y - p.Y)) : drawKey(y, 0, 500);
     const key = host && keyOf.has(host.n) ? keyOf.get(host.n)! + 0.01 + (z - host.world[2]) * 0.001 : base;
     keyOf.set(s.n, key);
@@ -317,10 +338,11 @@ export function targetComposition(target: AngledTarget, art: AngledArt): { slots
       layer: stacked ? 2 : 1,
       pose: s.pose,
       lean: s.lean,
-      kinds: s.accepts,
+      kinds: bundle ? [bundle.base] : s.accepts,
       size: s.px,
       anchor: flat ? 'centre' : 'base',
       z: key,
+      ...(bundle ? { count: bundle.count, look: s.id } : {}),
       inside: !!p && p.split && LOW.has(s.surface),
       // A bag or crate is never left empty: what's packed in it stays.
       required: !!p && p.split && s.surface === 'inside' ? true : undefined,
@@ -363,6 +385,7 @@ export interface AngledSet {
   set: Record<string, { size: { w: number; d: number; h: number }; pad: number; base: number; container: boolean; surfaces: Record<string, [number, number, number, number, number]>; layers: { layer: 'body' | 'front'; id: string; w: number; h: number }[] }>;
   plans: Record<string, { name: string; backWall: number; room: { id: string; topLeft: [number, number] }; pieces: Record<string, { x: number; y: number }> }>;
   slots: Record<string, AngledTarget['slots']>;
+  bundles?: Bundles;
 }
 
 /**
@@ -407,7 +430,7 @@ export function planArea(
   const [bx, by] = plan.room.topLeft;
   return {
     target: { slots },
-    art: { pieces, width: Math.round(width * k), zoom: k, ...(below !== STRIP ? { below } : {}), ...(frame.search ? { search: true } : {}), background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}) } },
+    art: { pieces, width: Math.round(width * k), zoom: k, ...(below !== STRIP ? { below } : {}), ...(frame.search ? { search: true } : {}), ...(data.bundles ? { bundles: data.bundles } : {}), background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}) } },
   };
 }
 

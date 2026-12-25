@@ -45,17 +45,17 @@ const KITCHEN_POSE: Record<string, Pose> = {
      blueberry_muffin chocolate_muffin bran_muffin lemon_muffin pink_cupcake chocolate_cupcake vanilla_cupcake
      pink_macaron green_macaron yellow_macaron paprika_jar turmeric_jar basil_jar red_tea_tin blue_tea_tin green_tea_tin
      pitcher_glass pitcher_creamer pitcher_enamel pitcher_flowered mould_ring mould_fish mould_castle mould_rabbit
-     stand_mixer cake_stand`,
+     stand_mixer cake_stand colander casserole utensil_crock pineapple egg_cup grater`,
     'stand' as Pose,
   ),
-  ...each(`apple orange lemon pear plum peach egg strawberry cherries`, 'round' as Pose),
-  ...each(`plate saucer glazed_donut sprinkle_donut chocolate_donut bread_bagel bread_boule frying_pan`, 'disc' as Pose),
+  ...each(`apple orange lemon pear plum peach egg strawberry cherries tomato cabbage watermelon grapes`, 'round' as Pose),
+  ...each(`plate saucer glazed_donut sprinkle_donut chocolate_donut bread_bagel bread_boule frying_pan pie_dish`, 'disc' as Pose),
   ...each(
     `cutting_board oven_mitt dish_towel choc_chip_cookie sugar_cookie oatmeal_cookie croissant bread_pretzel
-     cutter_star cutter_heart cutter_gingerbread cutter_fluted`,
+     cutter_star cutter_heart cutter_gingerbread cutter_fluted baking_tray apron muffin_tin`,
     'flat' as Pose,
   ),
-  ...each(`rolling_pin whisk spatula ladle wooden_spoon fork spoon knife banana red_lollipop green_lollipop blue_lollipop bread_baguette`, 'long' as Pose),
+  ...each(`rolling_pin whisk spatula ladle wooden_spoon fork spoon knife banana red_lollipop green_lollipop blue_lollipop bread_baguette honey_dipper carrots`, 'long' as Pose),
 };
 
 /** Which kinds go in each scene; a kind can belong to several. */

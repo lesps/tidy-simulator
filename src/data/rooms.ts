@@ -1,12 +1,21 @@
 import type { RoomRule } from '../gen/RoomRules';
 import { Room } from '../meta/Room';
-import { ATTIC_KINDS, BATHROOM_KINDS, BEDROOM_KINDS, CRAFT_ROOM_KINDS, GARAGE_KINDS, ItemKindList, KITCHEN_KINDS, LIVING_ROOM_KINDS, STUDY_KINDS } from './catalog';
+import { ATTIC_KINDS, BATHROOM_KINDS, BEDROOM_KINDS, CRAFT_ROOM_KINDS, GARAGE_KINDS, ItemKindList, KITCHEN_KINDS, KITCHEN_PLAN_KINDS, LIVING_ROOM_KINDS, STUDY_KINDS } from './catalog';
 
-export const KITCHEN = new Room('kitchen', 'Kitchen', KITCHEN_KINDS.map((k) => k.id), [
-  { name: 'Counter', background: 'bg_kitchen' },
-  { name: 'Pantry', background: 'bg_kitchen_blue' },
-  { name: 'Breakfast table', background: 'bg_kitchen_butter' },
-]);
+// The big Kitchen's plan kinds are in the recipe box with the rest, but come only through the plans:
+// kept out of the overhead mix the way a twist's kinds are.
+export const KITCHEN = new Room(
+  'kitchen',
+  'Kitchen',
+  [...KITCHEN_KINDS, ...KITCHEN_PLAN_KINDS].map((k) => k.id),
+  [
+    { name: 'Counter', background: 'bg_kitchen' },
+    { name: 'Pantry', background: 'bg_kitchen_blue' },
+    { name: 'Breakfast table', background: 'bg_kitchen_butter' },
+  ],
+  undefined,
+  KITCHEN_PLAN_KINDS.map((k) => k.id),
+);
 
 export const LIVING_ROOM = new Room(
   'living_room',

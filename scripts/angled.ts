@@ -130,8 +130,46 @@ export function syncAngledSet(src: string, dest = resolve('public/art')): number
   const keep = ['piece', 'surface', 'id', 'pose', 'lean', 'px', 'accepts', 'world', 'screen', 'n', 'required', 'filler', 'host', 'scene'];
   const slotFile = JSON.parse(readFileSync(join(src, 'angled-kitchen-plans.json'), 'utf8'));
   const slots = Object.fromEntries(
-    (slotFile.plans as { key: string; slots: Record<string, unknown>[] }[]).map((p) => [p.key, p.slots.map((s) => Object.fromEntries(keep.filter((k) => s[k] !== undefined).map((k) => [k, s[k]])))]),
+    (slotFile.plans as { key: string; slots: Record<string, unknown>[] }[]).map((p) => [
+      p.key,
+      capRepeats(p.slots.map((s) => Object.fromEntries(keep.filter((k) => s[k] !== undefined).map((k) => [k, s[k]])))),
+    ]),
   );
-  writeFileSync('src/data/scenes/kitchen-angled-set.json', JSON.stringify({ camera: room.camera, set, plans, slots }) + '\n');
+  // Bundles: a stack drawn as one sprite, counted as so many of its base kind.
+  const bundles = Object.fromEntries(
+    Object.entries(art.items as Record<string, { bundle?: { base: string; count: number } }>)
+      .filter(([, e]) => e.bundle)
+      .map(([id, e]) => [id, e.bundle]),
+  );
+  writeFileSync('src/data/scenes/kitchen-angled-set.json', JSON.stringify({ camera: room.camera, set, plans, slots, bundles }) + '\n');
   return Object.keys(plans).length;
+}
+
+/** No kind fills more than this many slots in a plan as drawn: past it, loose filler slots take a look-alike. */
+export const REPEAT_CAP = 10;
+
+/** What a filler slot of an over-used kind takes instead: kinds of the same pose and about its size. */
+const SWAP_FOR: Record<string, string[]> = { egg: ['tomato', 'lemon', 'plum', 'orange', 'apple'] };
+
+/**
+ * Keeps a plan from repeating one kind too often: past `REPEAT_CAP`, the kind's loose filler slots (on
+ * nothing, holding nothing) are redrawn as its look-alikes in turn, later slots first.
+ */
+export function capRepeats<T extends Record<string, unknown>>(slots: T[]): T[] {
+  const held = new Set(slots.map((s) => s.host).filter((h) => h !== undefined));
+  const count = new Map<string, number>();
+  for (const s of slots) count.set(s.id as string, (count.get(s.id as string) ?? 0) + 1);
+  const out = slots.map((s) => ({ ...s }));
+  for (const [kind, swaps] of Object.entries(SWAP_FOR)) {
+    let over = (count.get(kind) ?? 0) - REPEAT_CAP;
+    let turn = 0;
+    for (let i = out.length - 1; i >= 0 && over > 0; i--) {
+      const s = out[i]!;
+      if (s.id !== kind || s.scene !== 'filler' || s.host !== undefined || held.has(s.n as never)) continue;
+      const to = swaps[turn++ % swaps.length]!;
+      Object.assign(s, { id: to, accepts: [to] });
+      over--;
+    }
+  }
+  return out;
 }

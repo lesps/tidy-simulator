@@ -1,14 +1,30 @@
 import { Item, ItemData } from './Item';
 import { LayeredPile } from './Pile';
 import { Basket, CATEGORY } from './Basket';
-import { BasketQueue } from './BasketQueue';
+import { BasketQueue, type Accepted } from './BasketQueue';
 import { Tray, TrayEntry } from './Tray';
+
+/** Where the rest of a split stack went: so many in this basket, from this slot. */
+export interface Spread {
+  basketId: number;
+  slot: number;
+  count: number;
+}
+
+/** A move's count and spread: how many went in the basket it landed in, and where the rest of a split stack went. */
+function landing(a: Accepted, count: number): { count?: number; spread?: Spread[] } {
+  const here = a.count ?? count;
+  return {
+    ...(here > 1 || a.spread?.length ? { count: here } : {}),
+    ...(a.spread?.length ? { spread: a.spread.map((s) => ({ basketId: s.basket.id, slot: s.slot, count: s.count })) } : {}),
+  };
+}
 
 export type TapEvent =
   | { type: 'blocked'; itemId: number; blockers: number[] }
-  | { type: 'toBasket'; itemId: number; basketId: number; slot: number; count?: number }
+  | { type: 'toBasket'; itemId: number; basketId: number; slot: number; count?: number; spread?: Spread[] }
   | { type: 'toTray'; itemId: number }
-  | { type: 'trayToBasket'; itemId: number; basketId: number; slot: number; count?: number }
+  | { type: 'trayToBasket'; itemId: number; basketId: number; slot: number; count?: number; spread?: Spread[] }
   | { type: 'basketClosed'; basketId: number }
   | { type: 'overflow'; itemId: number }
   | { type: 'complete'; stars: number }
@@ -361,9 +377,12 @@ export class Level {
     const kind = this.kindOf(itemId);
     if (kind === undefined) return [];
     const inTray = this.parked.has(itemId);
+    const count = this.countOf(itemId);
+    // A stack that fits no basket whole splits: it can start in any basket with room for one.
+    const split = this.queue.splits(kind, count, inTray);
     return this.queue
       .visible()
-      .filter((b) => b.fits(kind, this.countOf(itemId)) && !(inTray && b.box))
+      .filter((b) => (split ? b.room(kind) > 0 : b.fits(kind, count)) && !(inTray && b.box))
       .map((b) => b.id);
   }
 
@@ -425,7 +444,8 @@ export class Level {
     const kind = this.kindOf(itemId)!;
     const basket = this.queue.visible().find((b) => b.id === dest.basket);
     const count = this.countOf(itemId);
-    if (!basket || !basket.fits(kind, count)) return [];
+    const split = !!basket && this.queue.splits(kind, count, inTray) && basket.room(kind) > 0;
+    if (!basket || (!split && !basket.fits(kind, count))) return [];
     if (inTray && basket.box) return [{ type: 'refused', itemId, reason: 'box' }];
     let item: Item | undefined;
     if (inTray) {
@@ -433,11 +453,12 @@ export class Level {
       item = this.parked.get(itemId);
       this.parked.delete(itemId);
     } else item = this.pile.remove(itemId);
-    const slot = basket.fill(kind, count);
-    const events: TapEvent[] = [{ type: inTray ? 'trayToBasket' : 'toBasket', itemId, basketId: basket.id, slot, ...(count > 1 ? { count } : {}) }];
+    const into = split ? this.queue.spread(kind, count, basket, inTray) : { basket, slot: basket.fill(kind, count), closed: basket.isFull };
+    const events: TapEvent[] = [{ type: inTray ? 'trayToBasket' : 'toBasket', itemId, basketId: basket.id, slot: into.slot, ...landing(into, count) }];
     this.landed(item, events);
-    if (basket.isFull) {
-      events.push({ type: 'basketClosed', basketId: basket.id });
+    const closed = [into, ...(into.spread ?? [])].filter((a) => a.basket.isFull);
+    for (const a of closed) events.push({ type: 'basketClosed', basketId: a.basket.id });
+    if (closed.length) {
       this.flushTray(events);
       this.partCheck(events);
     }
@@ -479,9 +500,9 @@ export class Level {
         this.tray.remove(entry.itemId);
         const item = this.parked.get(entry.itemId);
         this.parked.delete(entry.itemId);
-        events.push({ type: 'trayToBasket', itemId: entry.itemId, basketId: placed.basket.id, slot: placed.slot, ...((entry.count ?? 1) > 1 ? { count: entry.count } : {}) });
+        events.push({ type: 'trayToBasket', itemId: entry.itemId, basketId: placed.basket.id, slot: placed.slot, ...landing(placed, entry.count ?? 1) });
         this.landed(item, events);
-        if (placed.closed) events.push({ type: 'basketClosed', basketId: placed.basket.id });
+        for (const a of [placed, ...(placed.spread ?? [])]) if (a.closed) events.push({ type: 'basketClosed', basketId: a.basket.id });
         moved = true;
         break;
       }
