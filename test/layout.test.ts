@@ -227,6 +227,39 @@ describe('fitting the game to a phone', () => {
   });
 });
 
+describe('the room fills the screen', () => {
+  it('a play screen is a 360 by FRAME_H frame that fills a current iPhone, with menus centred in it at 640', async () => {
+    const { fitView, frameOffset, FRAME_H, VIEW_W, VIEW_H } = await import('../src/render/Layout');
+    expect(FRAME_H).toBeGreaterThan(VIEW_H);
+    // iPhone 15 Pro and Pro Max: the frame fills the safe area's width and nearly all its height.
+    for (const p of [
+      { w: 393, h: 852, inset: { top: 59, right: 0, bottom: 34, left: 0 } },
+      { w: 430, h: 932, inset: { top: 59, right: 0, bottom: 34, left: 0 } },
+    ]) {
+      const v = fitView(p.w, p.h, p.inset, FRAME_H);
+      expect(v.scale).toBeCloseTo((p.w - p.inset.left - p.inset.right) / VIEW_W);
+      expect(p.h - p.inset.top - p.inset.bottom - FRAME_H * v.scale).toBeLessThan(15);
+    }
+    // A 640-tall screen sits in the middle of the frame.
+    expect(frameOffset(false)).toBe((FRAME_H - VIEW_H) / 2);
+    expect(frameOffset(true)).toBe(0);
+  });
+
+  it('a play screen draws its room out to the screen edges, and its tray and buttons move down with the room', async () => {
+    const { bleedOf, BoardLayout, FRAME_H, ROOM_EXTRA, VIEW_W } = await import('../src/render/Layout');
+    const L = new BoardLayout();
+    expect(L.trayY).toBe(562 + ROOM_EXTRA);
+    // The tray's slots end above the tool buttons, and the buttons inside the frame.
+    expect(L.trayY + 32).toBeLessThan(600 + ROOM_EXTRA);
+    expect(600 + ROOM_EXTRA + 32).toBeLessThanOrEqual(FRAME_H);
+    const b = bleedOf({ scale: 1.0917, x: 0, y: 92 }, 393, 852);
+    expect(b.top).toBeCloseTo(92 / 1.0917);
+    expect(b.bottom).toBeCloseTo((852 - 92 - FRAME_H * 1.0917) / 1.0917);
+    expect(b.left).toBeCloseTo(0);
+    expect(b.right).toBeCloseTo(393 / 1.0917 - VIEW_W);
+  });
+});
+
 describe('text fits on an iPhone screen', () => {
   it('menus and lists, fresh and with everything to show', async () => {
     const app = await boot();
@@ -337,5 +370,21 @@ describe('text fits on an iPhone screen', () => {
       }
     }
     expect(report).toEqual({});
+  });
+});
+
+describe('covered things', () => {
+  it('are drawn a little darker and with less colour, so they keep their look but read as not yet free', async () => {
+    const { shadeCovered } = await import('../src/render/AssetLoader');
+    const lum = (c: number[]) => 0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!;
+    const spread = (c: number[]) => Math.max(...c) - Math.min(...c);
+    for (const c of [[220, 60, 50], [70, 140, 220], [240, 200, 90], [120, 90, 60]]) {
+      const s = shadeCovered(c[0]!, c[1]!, c[2]!);
+      expect(lum(s) / lum(c)).toBeCloseTo(0.9, 2);
+      // A third of the colour goes: the spread between channels shrinks to 0.7 of 0.9 of it.
+      expect(spread(s) / spread(c)).toBeCloseTo(0.63, 2);
+      // The strongest channel stays the strongest, so a red thing still reads red.
+      expect(s.indexOf(Math.max(...s))).toBe(c.indexOf(Math.max(...c)));
+    }
   });
 });

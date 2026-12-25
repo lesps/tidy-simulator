@@ -3,7 +3,7 @@ import { PlaySession } from '../meta/PlaySession';
 import { BoardTarget, BoardView } from '../render/BoardView';
 import { Fx } from '../render/Fx';
 import { Icons } from '../render/Icons';
-import { Point, VIEW_H, VIEW_W } from '../render/Layout';
+import { Insets, Point, ROOM_EXTRA, VIEW_H, VIEW_W } from '../render/Layout';
 import { COMBO, Scorer } from '../run/Scorer';
 import type { App } from './App';
 import { CATEGORY } from '../core/Basket';
@@ -36,11 +36,18 @@ interface Press {
 
 type Movable = Extract<BoardTarget, { id: number }>;
 
+/** How tall a band of floor is carried on below a 640-tall backdrop. */
+const FLOOR_BAND = 80;
+const FRAME_TOTAL = VIEW_H + ROOM_EXTRA;
+
 const TOOL_LABEL: Record<ToolId, string> = { undo: 'Undo', magnifier: 'Hint', peek: 'Peek' };
 const PEEK_TIME = 3;
 
 /** Plays one level: turns taps into rule calls and rule events into animation. What the level is for comes from its mode. */
 export class GameScreen implements Screen {
+  /** Uses the whole frame, its room drawn out to the screen's edges. */
+  readonly tall = true;
+  bleed?: Insets;
   private readonly board: BoardView;
   private readonly hud: ButtonGroup;
   private readonly toolButtons = new Map<ToolId, Button>();
@@ -98,7 +105,7 @@ export class GameScreen implements Screen {
     const w = n === 3 ? 104 : 110;
     const xs = n === 3 ? [12, 128, 244] : [16, VIEW_W - 126];
     mode.bar.forEach((tool, i) => {
-      const b = new Button(xs[i]!, 600, w, 32, TOOL_LABEL[tool], () => this.useTool(tool), QUIET);
+      const b = new Button(xs[i]!, 600 + ROOM_EXTRA, w, 32, TOOL_LABEL[tool], () => this.useTool(tool), QUIET);
       this.toolButtons.set(tool, b);
     });
     this.hud = new ButtonGroup([new Button(10, 8, 44, 32, '‹', () => this.leave(), QUIET), ...this.toolButtons.values()]);
@@ -745,19 +752,33 @@ export class GameScreen implements Screen {
     });
     this.drawHud(ctx);
     this.hud.draw(ctx);
-    if (this.now < this.board.peekUntil) Text.draw(ctx, 'Peeking…', VIEW_W / 2, 584, { size: 12, color: '#fffdf7', outline: '#2a1d2c' });
+    if (this.now < this.board.peekUntil) Text.draw(ctx, 'Peeking…', VIEW_W / 2, 584 + ROOM_EXTRA, { size: 12, color: '#fffdf7', outline: '#2a1d2c' });
     if (this.label && this.now < this.label.until) this.drawLabel(ctx, this.label.text, this.label.at);
     if (this.toast && this.now < this.toast.until) this.drawToast(ctx, this.toast.text);
     this.drawReveal(ctx);
     if (this.overlay) this.drawOverlay(ctx);
   }
 
-  /** The room's backdrop at the view's place in it. Narrower art (until a wide room's is drawn) repeats. */
+  /**
+   * The room's backdrop at the view's place in it, out to the screen's edges. Narrower art (until a wide
+   * room's is drawn) repeats. Art drawn 640 tall has its floor carried on below, and its top and bottom
+   * rows run on into the status bar and home bar areas, until art with room for them is drawn.
+   */
   private drawRoom(ctx: CanvasRenderingContext2D): void {
     const bg = this.app.assets.get(this.mode.background);
     const cam = this.board.camX;
+    const b: Insets = this.bleed ?? { top: 0, right: 0, bottom: 0, left: 0 };
     const step = Math.max(VIEW_W, bg.w || VIEW_W);
-    for (let x = -(cam % step); x < VIEW_W; x += step) bg.draw(ctx, Math.round(x), 0, 1);
+    const h = bg.h || VIEW_H;
+    const bottom = FRAME_TOTAL + b.bottom;
+    for (let x = -(cam % step) - Math.ceil(b.left / step) * step; x < VIEW_W + b.right; x += step) {
+      const X = Math.round(x);
+      bg.draw(ctx, X, 0, 1);
+      // The floor carries on: its last band again, as many times as it takes.
+      for (let y = h; y < bottom; y += FLOOR_BAND) bg.drawSlice(ctx, 0, h - FLOOR_BAND, bg.w || VIEW_W, FLOOR_BAND, X, y);
+      // Above the room, its top row runs on.
+      if (b.top > 0) bg.drawSlice(ctx, 0, 0, bg.w || VIEW_W, 2, X, -b.top - 2, bg.w || VIEW_W, b.top + 4);
+    }
   }
 
   private drawHud(ctx: CanvasRenderingContext2D): void {

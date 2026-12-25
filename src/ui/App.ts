@@ -16,7 +16,7 @@ import { Updates, updates } from './Updates';
 import { Area, Room } from '../meta/Room';
 import { readJson, Store } from '../meta/Store';
 import { AssetLoader } from '../render/AssetLoader';
-import { fitView, Insets, Point, VIEW_H, VIEW_W } from '../render/Layout';
+import { bleedOf, fitView, FRAME_H, frameOffset, Insets, Point, VIEW_H, VIEW_W } from '../render/Layout';
 import { Motion } from '../render/Motion';
 import { Sfx } from '../render/Sfx';
 import { Run } from '../run/Run';
@@ -46,6 +46,7 @@ export class App {
   private loading: string | null = null;
   private scale = 1;
   private offset = { x: 0, y: 0 };
+  private bleed: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   readonly meta: Meta;
   readonly resume: Resume;
   readonly sfx = new Sfx();
@@ -371,9 +372,10 @@ export class App {
     const dpr = devicePixelRatio || 1;
     const w = innerWidth;
     const h = innerHeight;
-    const v = fitView(w, h, this.safeArea());
+    const v = fitView(w, h, this.safeArea(), FRAME_H);
     this.scale = v.scale;
     this.offset = { x: v.x, y: v.y };
+    this.bleed = bleedOf(v, w, h);
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
     this.canvas.width = Math.round(w * dpr);
@@ -400,7 +402,8 @@ export class App {
 
   private toView(e: PointerEvent): Point {
     const r = this.canvas.getBoundingClientRect();
-    return { x: (e.clientX - r.left - this.offset.x) / this.scale, y: (e.clientY - r.top - this.offset.y) / this.scale };
+    const down = frameOffset(!!this.screen?.tall);
+    return { x: (e.clientX - r.left - this.offset.x) / this.scale, y: (e.clientY - r.top - this.offset.y) / this.scale - down };
   }
 
   private render(now: number): void {
@@ -412,8 +415,15 @@ export class App {
     ctx.setTransform(this.scale * dpr, 0, 0, this.scale * dpr, this.offset.x * dpr, this.offset.y * dpr);
     ctx.imageSmoothingEnabled = false;
     ctx.save();
+    // A play screen draws its room out to the screen's edges; a menu stays inside its 640 in the frame's middle.
+    const tall = !!this.screen?.tall;
+    const b = this.bleed;
+    const h = tall ? FRAME_H : VIEW_H;
+    ctx.translate(0, frameOffset(tall));
+    if (this.screen) this.screen.bleed = tall ? b : undefined;
     ctx.beginPath();
-    ctx.rect(0, 0, VIEW_W, VIEW_H);
+    if (tall) ctx.rect(-b.left, -b.top, VIEW_W + b.left + b.right, FRAME_H + b.top + b.bottom);
+    else ctx.rect(0, 0, VIEW_W, VIEW_H);
     ctx.clip();
     this.screen?.update(now);
     this.screen?.draw(ctx);
@@ -421,12 +431,12 @@ export class App {
     const fade = Motion.reduced ? 1 : Math.min(1, (now - this.shownAt) / 0.18);
     if (fade < 1) {
       ctx.fillStyle = `rgba(239, 226, 194, ${1 - fade})`;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillRect(-b.left, -b.top - 60, VIEW_W + b.left + b.right, h + b.top + b.bottom + 120);
     }
     if (this.loading) {
       ctx.fillStyle = 'rgba(42, 29, 44, 0.6)';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      Text.draw(ctx, this.loading, VIEW_W / 2, VIEW_H / 2, { size: 20, color: '#fffdf7' });
+      ctx.fillRect(-b.left, -b.top - 60, VIEW_W + b.left + b.right, h + b.top + b.bottom + 120);
+      Text.draw(ctx, this.loading, VIEW_W / 2, h / 2, { size: 20, color: '#fffdf7' });
     }
     ctx.restore();
   }
