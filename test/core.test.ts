@@ -200,3 +200,17 @@ describe('Wide rooms', () => {
     expect(new PlaySession(Level.fromSpec(spec)).camX).toBeUndefined();
   });
 });
+
+describe('Size classes', () => {
+  it('extra large and extra extra large pieces are bigger than large, in step with their drawn size', async () => {
+    const { ItemCatalog } = await import('../src/core/ItemCatalog');
+    const cat = new ItemCatalog([
+      { id: 'l', name: 'L', size: 'L' },
+      { id: 'xl', name: 'XL', size: 'XL' },
+      { id: 'xxl', name: 'XXL', size: 'XXL' },
+    ]);
+    expect(cat.radiusOf('xl')).toBeGreaterThan(cat.radiusOf('l') * 1.2);
+    expect(cat.radiusOf('xxl')).toBeGreaterThan(cat.radiusOf('xl') * 1.15);
+    expect(cat.radiusOf('xxl')).toBeLessThan(0.2);
+  });
+});

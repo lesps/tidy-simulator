@@ -1,4 +1,4 @@
-export type SizeClass = 'S' | 'M' | 'L';
+export type SizeClass = 'S' | 'M' | 'L' | 'XL' | 'XXL';
 
 export interface ItemKind {
   id: string;
@@ -16,7 +16,8 @@ export interface ItemKind {
 }
 
 /** Footprint radius as a fraction of the pile's width. */
-const RADIUS: Record<SizeClass, number> = { S: 0.065, M: 0.085, L: 0.11 };
+/** Drawn 24, 32, 48, 64 and 80 px: statement pieces (XL, XXL) anchor a pile. */
+const RADIUS: Record<SizeClass, number> = { S: 0.065, M: 0.085, L: 0.11, XL: 0.14, XXL: 0.165 };
 
 export class ItemCatalog {
   private readonly kinds = new Map<string, ItemKind>();

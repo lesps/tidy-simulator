@@ -130,7 +130,7 @@ export class Sprite {
   }
 }
 
-const NATIVE_SIZE = { S: 24, M: 32, L: 48 } as const;
+const NATIVE_SIZE = { S: 24, M: 32, L: 48, XL: 64, XXL: 80 } as const;
 const PLACEHOLDER_COLORS = ['#e2564c', '#ee973c', '#d4a12c', '#3c8545', '#2a8586', '#3858ae', '#74479d', '#c45789'];
 
 /**
