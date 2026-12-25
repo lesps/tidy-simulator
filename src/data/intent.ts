@@ -76,6 +76,8 @@ const KITCHEN_SCENE_KINDS: Record<string, string> = {
     pitcher_glass pitcher_enamel pitcher_flowered pitcher_creamer measuring_cup glass wine_glass red_mug blue_mug yellow_mug teacup`,
   cook: `frying_pan saucepan kettle ladle spatula wooden_spoon oven_mitt salt_shaker pepper_shaker paprika_jar egg`,
   wash: `dish_towel sponge plate bowl glass wine_glass red_mug blue_mug yellow_mug frying_pan saucepan teacup`,
+  cupboard: `frying_pan saucepan kettle mixing_bowl bowl plate measuring_cup teapot cookie_jar
+    pitcher_glass pitcher_enamel pitcher_flowered`,
 };
 
 function themesOf(sceneKinds: Record<string, string>): Record<string, string[]> {
@@ -98,6 +100,7 @@ export const KITCHEN_INTENT: RoomIntent = {
     { id: 'pantry', anchors: [], row: true },
     { id: 'cook', anchors: ['frying_pan', 'saucepan'] },
     { id: 'wash', anchors: ['dish_towel'] },
+    { id: 'cupboard', anchors: [], row: true },
   ],
   holds: {
     kitchen_counter: ['baking', 'bread', 'fruit', 'breakfast', 'dessert'],
@@ -110,10 +113,12 @@ export const KITCHEN_INTENT: RoomIntent = {
     kitchen_stool: ['fruit', 'tea', 'wash'],
     kitchen_chair: ['wash', 'fruit'],
     kitchen_bench: ['wash', 'fruit', 'bread'],
-    kitchen_mat: ['wash', 'cook'],
-    floor: ['cook', 'wash', 'fruit', 'baking'],
+    kitchen_mat: ['wash', 'cupboard'],
+    // The open floor holds two kinds of thing, each with a reason: cookware set down in a row as if a
+    // cupboard's been emptied, and the washing up piled by the sink waiting to be done.
+    floor: ['cupboard', 'wash'],
   },
-  offFloor: list(`pancake cheese bread egg strawberry cherries croissant bread_pretzel bread_baguette bread_boule bread_bagel
+  offFloor: list(`apple orange lemon banana pear plum peach pancake cheese bread egg strawberry cherries croissant bread_pretzel bread_baguette bread_boule bread_bagel
     blueberry_muffin chocolate_muffin bran_muffin lemon_muffin pink_cupcake chocolate_cupcake vanilla_cupcake
     glazed_donut sprinkle_donut chocolate_donut choc_chip_cookie sugar_cookie oatmeal_cookie
     pink_macaron green_macaron yellow_macaron red_lollipop green_lollipop blue_lollipop

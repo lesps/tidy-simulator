@@ -1,6 +1,6 @@
 import { Item, ItemData } from '../core/Item';
 import { Pose, RoomIntent } from '../data/intent';
-import { Composition, compose, fits as suits } from './Compose';
+import { Composition, compose, fits as suits, kept } from './Compose';
 import { Rng } from './Rng';
 
 /**
@@ -41,11 +41,13 @@ const COVER_GAIN = 2.5;
 const COVER_HIDE = 1.2;
 /** Seen from above, a settled room with more of its open floor and tops still bare than this is made again. */
 const MAX_BARE = 0.4;
-/** Built from scenes, a room keeps open floor between its groups. */
-const SCENE_BARE = 0.6;
+/** Built from scenes, a room keeps open floor between its groups, and the floor holds little. */
+const SCENE_BARE = 0.8;
 /** What can hold something else on top: a plate, a board, a towel. Nothing stands on a mug. */
 const HOLDS: ReadonlySet<Pose> = new Set(['flat', 'disc']);
 const UPRIGHT: ReadonlySet<Pose> = new Set(['stand', 'round']);
+/** How far inside a worktop's back edge a thing stands, in pile widths. */
+export const EDGE = 0.03;
 /** Half the height of something lying on its side, for its radius. */
 export const TIPPED_HALF = 0.6;
 /** Two pictures closer than this, as a share of their radii, touch on screen. */
@@ -119,6 +121,8 @@ export class Settler {
   private readonly right: number;
   /** How much of the room the last settled pile left bare, for checking. */
   lastBare = 0;
+  /** The kind that found nowhere to go when the last pile failed to settle, if that's why. */
+  stuck: string | null = null;
   /** This stop's scenes and whose things are in each, when built with intent. */
   private plan: Composition | null = null;
   /** What's been put down in each scene so far. */
@@ -153,6 +157,7 @@ export class Settler {
     this.counts = this.surfaces.map(() => 0);
     this.density = k.density;
     this.cover = this.surfaces.some((s) => (s.scatter ?? 0) > 0) ? new CoverGrid(this.surfaces) : null;
+    this.stuck = null;
     this.plan = this.intent ? compose(kinds, this.surfaces, this.sizeOf, this.intent, rng.fork('compose')) : null;
     this.sceneBodies = this.plan ? this.plan.scenes.map(() => []) : [];
     this.tipsLeft = Math.max(1, Math.round(kinds.length / 40));
@@ -178,16 +183,15 @@ export class Settler {
       const tip = !!plan && this.tipsLeft > 0 && pose === 'stand' && this.aspect(kind) > 1.15 && rng.chance(scene < 0 ? 0.5 : 0.04);
       const first = plan ? this.intentCandidates(id, kind, base, due, open, tip, k.coverage, rng) : this.candidates(base, due, open, bury, rng);
       const most = Math.max(...due);
-      const room = (si: number) => !plan || suits(pose, this.sizeOf(kind), this.surfaces[si]!.purpose ?? 'floor', this.intent!.offFloor.includes(kind));
+      const proper = (si: number) => !plan || suits(pose, this.sizeOf(kind), this.surfaces[si]!.purpose ?? 'floor', kept(this.intent!, kind, this.surfaces[si]!));
       const rescue = () => {
-        const where = this.surfaces.map((_, si) => si).filter(room);
+        const where = this.surfaces.map((_, si) => si).filter(proper);
         const each = plan ? Math.max(8, Math.ceil(160 / Math.max(1, where.length))) : 3;
         return where.flatMap((si) => Array.from({ length: each }, () => this.anywhere(si, base, most > 0 ? Math.max(-1, due[si]! / most) : 0, rng)));
       };
-      // Last of all, a thing that's run out of room in its proper places may end up anywhere at all.
-      for (let round = 0; round < (plan ? 3 : 2) && !best; round++)
-      for (const c of round === 0 ? first : round === 1 ? rescue() : this.surfaces.flatMap((_, si) => [0, 1, 2, 3].map(() => this.anywhere(si, base, 0, rng)))) {
-        if (plan && round < 2 && !suits(pose, this.sizeOf(kind), this.surfaces[c.surface]!.purpose ?? 'floor', this.intent!.offFloor.includes(kind))) continue;
+      for (let round = 0; round < 2 && !best; round++)
+      for (const c of round === 0 ? first : rescue()) {
+        if (plan && !proper(c.surface)) continue;
         const r = base * this.scaleAt(c.surface, c.ground);
         const b = this.settle(id, kind, z, r, c.x, c.ground, c.surface, rng, c.stack ? Math.min(k.stackMax, STACK_CAP) : 0, tip);
         if (!b) continue;
@@ -215,7 +219,10 @@ export class Settler {
         const bestFits = best !== null && best.depth <= k.depthCap;
         if (!best || (fits && !bestFits) || (fits === bestFits && (fits ? score > best.score : depth < best.depth))) best = { b, depth, score, stack: c.stack, lies };
       }
-      if (!best) return null;
+      if (!best) {
+        this.stuck = kind;
+        return null;
+      }
       this.bodies.push(best.b);
       this.underOf.set(best.b.item.id, best.lies);
       for (const o of best.lies) this.covered.add(o.item.id);
@@ -234,7 +241,7 @@ export class Settler {
       }
     }
     // A crowded room may bury one item a layer deeper than asked; the grader still judges the result.
-    if (this.worst > k.depthCap + 1) return null;
+    if (this.worst > k.depthCap + (this.plan ? 3 : 1)) return null;
     // Seen from above, a room left patchy (things heaped in a few places) is tried again.
     this.lastBare = this.cover?.bareShare() ?? 0;
     if (this.lastBare > (this.plan ? SCENE_BARE : MAX_BARE)) return null;
@@ -321,7 +328,9 @@ export class Settler {
   private clamp(x: number, ground: number, surface: number, r: number, due: number): Spot {
     const s = this.surfaces[surface]!;
     // Keep the whole thing on its surface, not hanging past the edge, where the surface is wide enough.
-    const inset = Math.min(r * 0.35, (s.x1 - s.x0) / 2);
+    // Built with intent, things on furniture sit wholly on it.
+    const raised = this.plan && s.purpose !== 'floor' && s.purpose !== 'rug';
+    const inset = Math.min(r * (raised ? 0.6 : 0.35), (s.x1 - s.x0) / 2);
     const lo = Math.max(s.x0 + inset, -0.07 + r * 0.6);
     const hi = Math.min(s.x1 - inset, this.right - r * 0.6);
     return { x: Math.min(hi, Math.max(lo, x)), ground: Math.min(s.y1, Math.max(s.y0, ground)), surface, due };
@@ -370,6 +379,9 @@ export class Settler {
     if (lift > MAX_RISE) return null;
     const y = (support ? support.ground : ground) - lift - h;
     if (y - h < -0.02) return null;
+    // Built with intent, things on a worktop, a seat or a stool stand inside its back edge, not on it as if against the wall.
+    const sf = this.surfaces[surface]!;
+    if (this.plan && !floorish && sf.purpose !== 'shelf' && y + h < sf.y0 + EDGE) return null;
     const item = new Item(id, kind, x, y, z, r);
     if (tip) item.tilt = (rng.chance(0.5) ? 1 : -1) * (this.plan ? rng.range(1.42, 1.72) : rng.range(1.15, 1.45));
     else if (posed !== null) item.tilt = posed;
@@ -413,7 +425,8 @@ export class Settler {
         // Cutters and cookies turn any way; a board or a towel is drawn a little from the side, so barely.
         return big ? g(0.15, 0.3) : rng.range(-0.6, 0.6);
       case 'long':
-        return rng.chance(0.5) ? g(0.25, 0.55) : (rng.chance(0.5) ? 1 : -1) * rng.range(1.15, 1.55);
+        // Cutlery, tools and lollipops lie down: drawn upright, they're turned onto their side.
+        return (rng.chance(0.5) ? 1 : -1) * (Math.PI / 2 + g(0.15, 0.35));
     }
   }
 
@@ -472,8 +485,16 @@ export class Settler {
       }
       const m = sc.anchor !== undefined && rng.chance(0.3) ? (placed.find((b) => b.item.id === sc.anchor) ?? rng.pick(placed)) : rng.pick(placed);
       if (sc.row) {
-        const d = (m.item.r + base) * rng.range(0.8, 1.0);
-        out.push(this.clamp(m.item.x + (rng.chance(0.5) ? d : -d), m.ground, m.surface, base, dueOf(m.surface)));
+        const s = this.surfaces[m.surface]!;
+        // A shelf has a back row and a front row: things in front partly hide the ones behind.
+        if (purpose(m.surface) === 'shelf' && s.y1 - s.y0 > 0.035 && rng.chance(0.35)) {
+          const other = Math.abs(m.ground - s.y1) < 0.01 ? s.y0 : s.y1;
+          out.push(this.clamp(m.item.x + (rng.next() - 0.5) * (m.item.r + base), other, m.surface, base, dueOf(m.surface)));
+          continue;
+        }
+        // Side by side in a row, just apart, so a row doesn't become one long chain of things over things.
+        const d = (m.item.r + base) * rng.range(1.0, 1.15);
+        out.push(at(m.item.x + (rng.chance(0.5) ? d : -d), m.ground, m.surface));
         continue;
       }
       // Mostly beside or in front: what goes down later is drawn later, so it can't tuck in behind.
@@ -494,7 +515,9 @@ export class Settler {
     const cx = placed.length ? placed.reduce((a, o) => a + o.item.x, 0) / placed.length : sc.x;
     const cg = placed.length ? placed.reduce((a, o) => a + o.ground, 0) / placed.length : sc.ground;
     const dist = Math.hypot(b.item.x - cx, (b.ground - cg) * 1.3);
-    return -dist * (3 + 4 * coverage) + gain * (1.2 - coverage) + hides * COVER_HIDE * (0.5 + coverage) + (b.level > 0 ? 0.3 + coverage : 0) + rng.next() * 0.1;
+    // The same thing again close by reads as a set only in a row or a stack; otherwise it's kept apart.
+    const twins = sc.row ? 0 : this.bodies.filter((o) => o.item.kind === b.item.kind && Math.abs(o.ground - b.ground) > 0.03 && Math.hypot(o.item.x - b.item.x, o.item.y - b.item.y) < (o.item.r + b.item.r) * 1.8).length;
+    return -twins * 1.5 - dist * (3 + 4 * coverage) + gain * (1.2 - coverage) + hides * COVER_HIDE * (0.5 + coverage) + (b.level > 0 ? 0.3 + coverage : 0) + rng.next() * 0.1;
   }
 
   /**

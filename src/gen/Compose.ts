@@ -26,10 +26,28 @@ export interface Composition {
 const PER_SCENE = 5;
 /** Scene middles at least this far apart, in pile widths: groups with room between them. */
 const APART = 0.16;
+/** The most groups on the open floor. */
+const FLOOR_SCENES = 2;
 /** The share of things left lying about away from any scene: the believable mess. */
 const LOOSE = 0.08;
 
 const purposeOf = (s: Surface) => s.purpose ?? 'floor';
+
+/**
+ * Whether a thing stays off a surface on the ground: the floor and the rug hold only what belongs in
+ * one of their scenes (pans set down from a cupboard, the washing up on the mat), never food.
+ */
+export function kept(intent: RoomIntent, kind: string, surface: Surface): boolean {
+  const p = purposeOf(surface);
+  if (p !== 'floor' && p !== 'rug') return false;
+  if (intent.offFloor.includes(kind)) return true;
+  const holds = intent.holds[surface.piece ?? 'floor'] ?? intent.holds.floor ?? [];
+  return !(intent.themes[kind] ?? []).some((t) => holds.includes(t));
+}
+
+/** Whether a thing has to go on the furniture: it belongs in nothing the open floor holds. */
+export const upOnly = (intent: RoomIntent, kind: string): boolean =>
+  intent.offFloor.includes(kind) || !(intent.themes[kind] ?? []).some((t) => (intent.holds.floor ?? []).includes(t));
 
 /** Whether a thing belongs on a surface for what it's for: shelves hold small upright things, the big pieces stay off them. */
 export function fits(pose: Pose | undefined, size: string, purpose: string, offFloor = false): boolean {
@@ -62,10 +80,13 @@ export function compose(kinds: readonly string[], surfaces: readonly Surface[], 
     while (at < usable.length - 1 && (pick -= usable[at]!.s.weight ?? usable[at]!.s.x1 - usable[at]!.s.x0) > 0) at++;
     const { s, i } = usable[at]!;
     const row = purposeOf(s) === 'shelf';
+    const floorRow = purposeOf(s) === 'floor' || purposeOf(s) === 'rug';
     const inset = Math.min(0.05, (s.x1 - s.x0) / 3);
     const x = s.x0 + inset + rng.next() * Math.max(0, s.x1 - s.x0 - 2 * inset);
     const ground = row ? s.y1 : s.y0 + (0.3 + rng.next() * 0.5) * (s.y1 - s.y0);
     const apart = row ? APART * 0.8 : APART;
+    // The open floor gets at most a couple of groups, each a proper row or pile, not a sprinkling.
+    if (purposeOf(s) === 'floor' && scenes.filter((c) => purposeOf(surfaces[c.surface]!) === 'floor').length >= FLOOR_SCENES) continue;
     if (scenes.some((c) => (row && c.surface === i ? Math.abs(c.x - x) : Math.hypot(c.x - x, c.ground - ground)) < apart)) continue;
     // What it's about: something the piece is for that the stop has things for, the least used first.
     const options = holds(s).filter((t) => (demand.get(t) ?? 0) > 0);
@@ -76,7 +97,7 @@ export function compose(kinds: readonly string[], surfaces: readonly Surface[], 
     while (ti < options.length - 1 && (w -= weights[ti]!) > 0) ti++;
     const theme = options[ti]!;
     used.set(theme, (used.get(theme) ?? 0) + 1);
-    scenes.push({ theme, surface: i, x, ground, row, cap: 0 });
+    scenes.push({ theme, surface: i, x, ground, row: row || (floorRow && !!intent.scenes.find((k) => k.id === theme)?.row), cap: 0 });
   }
   // Each scene's share of the things, by how much its surface holds against the others' scenes there.
   const per = new Map<number, number>();
@@ -93,7 +114,7 @@ export function compose(kinds: readonly string[], surfaces: readonly Surface[], 
   for (let si = 0; si < scenes.length; si++) {
     const c = scenes[si]!;
     for (const a of byScene.get(c.theme)?.anchors ?? []) {
-      const id = kinds.findIndex((k, j) => k === a && sceneOf[j] === -1 && fits(intent.pose[k], sizeOf(k), purpose(c), intent.offFloor.includes(k)));
+      const id = kinds.findIndex((k, j) => k === a && sceneOf[j] === -1 && fits(intent.pose[k], sizeOf(k), purpose(c), kept(intent, k, surfaces[c.surface]!)));
       if (id < 0) continue;
       sceneOf[id] = si;
       c.anchor = id;
@@ -103,15 +124,15 @@ export function compose(kinds: readonly string[], surfaces: readonly Surface[], 
   }
   // What can only go on the furniture is given its scene first; the rest fills what room is left, and the floor.
   const ids = rng.shuffle(kinds.map((_, i) => i).filter((i) => sceneOf[i] === -1));
-  ids.sort((a, b) => Number(intent.offFloor.includes(kinds[b]!)) - Number(intent.offFloor.includes(kinds[a]!)));
+  ids.sort((a, b) => Number(upOnly(intent, kinds[b]!)) - Number(upOnly(intent, kinds[a]!)));
   const floorish = (c: Scene) => purpose(c) === 'floor' || purpose(c) === 'rug';
   for (const id of ids) {
     const kind = kinds[id]!;
     const size = sizeOf(kind);
     const pose = intent.pose[kind];
     const themes = intent.themes[kind] ?? [];
-    const off = intent.offFloor.includes(kind);
-    const ok = (si: number) => fits(pose, size, purpose(scenes[si]!), off);
+    const off = upOnly(intent, kind);
+    const ok = (si: number) => fits(pose, size, purpose(scenes[si]!), kept(intent, kind, surfaces[scenes[si]!.surface]!));
     const room = (si: number) => members[si]! < scenes[si]!.cap;
     const all = scenes.map((_, si) => si).filter(ok);
     const themed = all.filter((si) => themes.includes(scenes[si]!.theme));
@@ -120,7 +141,9 @@ export function compose(kinds: readonly string[], surfaces: readonly Surface[], 
     if (!off && size !== 'XL' && size !== 'XXL' && rng.chance(LOOSE)) options = [];
     else if (!options.length) options = off ? (themed.length ? themed : all) : all.filter((si) => room(si) && floorish(scenes[si]!));
     if (!options.length) continue;
-    const weights = options.map((si) => Math.max(0.15, scenes[si]!.cap - members[si]!) * (themes.includes(scenes[si]!.theme) ? 1 : 0.3));
+    // A repeat goes to another scene where it can, so the same thing isn't bunched up.
+    const has = (si: number) => sceneOf.some((sj, j) => sj === si && kinds[j] === kind);
+    const weights = options.map((si) => Math.max(0.15, scenes[si]!.cap - members[si]!) * (themes.includes(scenes[si]!.theme) ? 1 : 0.3) * (has(si) && !scenes[si]!.row ? 0.3 : 1));
     let w = rng.next() * weights.reduce((a, b) => a + b, 0);
     let oi = 0;
     while (oi < options.length - 1 && (w -= weights[oi]!) > 0) oi++;
