@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.3 (2026-12-25)
+
+- A fuller Kitchen, still placed with intent. Every shelf board gets its own row, so dressers and racks are filled along their length instead of holding a lone mug. A grocery bag stands in two of the Kitchen areas, and the shopping is unpacked in a row on the floor beside it: tins, jars, milk, bread, eggs and fruit. The open floor holds up to four groups, each set down by the furniture it belongs with, and a group of only one or two things joins another that suits it, so nothing stands alone in the middle of the floor.
+- When a thing's own scene is full it joins another scene it belongs in, a stop starts out asking for about what the furniture settles rather than shrinking down to it, and once a stop size has settled an unlucky try no longer makes the stop smaller. Stops no longer come out tiny: test stops hold 57 to 72 things, where 0.19.1's ran from 45 to 81, and all nine were in band.
+- Stops are about as long and as hard as 0.19.1's: in 60-run simulations they averaged 54 to 55 moves against 52 (79 in 0.19.0), with 2.12 to 2.15 stars a stop against 2.06, and 15 to 20 runs won against 18. Kitchen stops in progress start again with the new layout.
+
 ## 0.19.2 (2026-12-25)
 
 - New drawings for two Kitchen things: the cutting board now lies flat, seen from above, instead of looking propped on its edge, and the dish towel is a striped tea towel folded flat instead of hanging from a loop.

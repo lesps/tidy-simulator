@@ -13,7 +13,7 @@ import { RoomIntent } from '../data/intent';
 import { fits, kept, themedPool, upOnly } from './Compose';
 
 /** Bump whenever generator output changes for the same seed. */
-export const GENERATOR_VERSION = 11;
+export const GENERATOR_VERSION = 12;
 
 /** The biggest an item is in the free heap, before scaling: a large item's footprint. */
 const HEAP_MAX_R = 0.11;
@@ -27,12 +27,14 @@ export const TOP_SCALE = 0.84;
  * floor: things overlap and stand on plates, but don't heap. Past it a stop has fewer baskets, and
  * its difficulty comes from what's hidden under what.
  */
-const SCENE_PACK = 1.3;
+const SCENE_PACK = 2.2;
+/** How much of that a stop starts out asking for: the rest is room the rules on placing leave bare. */
+const SCENE_FILL = 0.65;
 /** Built from scenes, a stop has at most this many plates, boards or towels of one kind, and this many of anything else. */
 const MAX_COPIES = 5;
 const MAX_COPIES_UPRIGHT = 3;
 /** At most this many groups on the open floor, of about this many things each (see `Compose`). */
-const FLOOR_GROUPS = 2;
+const FLOOR_GROUPS = 4;
 const PER_FLOOR_GROUP = 7;
 /** A worktop or table holds this many times as much as other furniture of the same area. */
 const TOP_PACK = 2;
@@ -157,7 +159,8 @@ export class LevelGenerator {
         if (this.intent && !this.freeHeap) {
           const stuck = this.settler!.stuck;
           if (stuck && this.banned.size < 6) this.banned.add(stuck);
-          else knobs.baskets = Math.max(6, Math.round(knobs.baskets * 0.95));
+          // Once a stop this size has settled, another try is only unlucky, so it keeps its size.
+          else if (!best || knobs.baskets > best.spec.baskets.length) knobs.baskets = Math.max(6, Math.round(knobs.baskets * 0.95));
         }
         continue;
       }
@@ -176,7 +179,8 @@ export class LevelGenerator {
 
   /** The most baskets a room built from scenes takes: what its tops and floor hold without heaping. */
   sceneBaskets(): number {
-    return Math.max(6, Math.floor(this.room / 3));
+    // The furniture settles about two thirds of what it would hold packed solid.
+    return Math.max(6, Math.floor((this.room * SCENE_FILL) / 3));
   }
 
   /** About how many things a surface holds, built from scenes: a shelf board one row of them. */

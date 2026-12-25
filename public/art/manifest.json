@@ -21697,6 +21697,105 @@
      0.615
     ]
    ]
+  },
+  "furn_grocery_bag_a": {
+   "file": "furniture/furn_grocery_bag_a.png",
+   "fileHD": "furniture/furn_grocery_bag_a@2x.png",
+   "hdScale": 2,
+   "name": "Grocery bag",
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    0,
+    0
+   ],
+   "bbox": [
+    3,
+    7,
+    92,
+    94
+   ],
+   "group": "furniture",
+   "room": "kitchen",
+   "piece": "grocery_bag",
+   "shape": "small",
+   "style": "a",
+   "styleName": "Classic",
+   "view": "top",
+   "tops": [
+    [
+     0.146,
+     0.167,
+     0.844,
+     0.458
+    ]
+   ]
+  },
+  "furn_grocery_bag_b": {
+   "file": "furniture/furn_grocery_bag_b.png",
+   "fileHD": "furniture/furn_grocery_bag_b@2x.png",
+   "hdScale": 2,
+   "name": "Grocery bag",
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    0,
+    0
+   ],
+   "bbox": [
+    3,
+    1,
+    92,
+    94
+   ],
+   "group": "furniture",
+   "room": "kitchen",
+   "piece": "grocery_bag",
+   "shape": "small",
+   "style": "b",
+   "styleName": "Cottage",
+   "view": "top",
+   "tops": [
+    [
+     0.146,
+     0.167,
+     0.844,
+     0.458
+    ]
+   ]
+  },
+  "furn_grocery_bag_c": {
+   "file": "furniture/furn_grocery_bag_c.png",
+   "fileHD": "furniture/furn_grocery_bag_c@2x.png",
+   "hdScale": 2,
+   "name": "Grocery bag",
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    0,
+    0
+   ],
+   "bbox": [
+    3,
+    7,
+    92,
+    94
+   ],
+   "group": "furniture",
+   "room": "kitchen",
+   "piece": "grocery_bag",
+   "shape": "small",
+   "style": "c",
+   "styleName": "Retro diner",
+   "view": "top",
+   "tops": [
+    [
+     0.146,
+     0.167,
+     0.844,
+     0.458
+    ]
+   ]
   }
  }
 }

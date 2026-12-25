@@ -432,6 +432,8 @@ export class Settler {
     return HOLDS.has(under) || (pose === 'round' && under === 'round');
   }
 
+
+
   /** How a thing lies in its natural pose: upright things stand straight, flat ones turn, cutlery points any way. */
   private poseTilt(pose: Pose, resting: boolean, big: boolean, rng: Rng): number {
     const g = (sd: number, most: number) => Math.max(-most, Math.min(most, gauss(rng) * sd));
@@ -529,6 +531,19 @@ export class Settler {
       // The harder the stop, the closer things crowd in, each partly over its neighbour.
       const d = (m.item.r + base) * rng.range(0.45, 1.15 - 0.45 * coverage);
       out.push(at(m.item.x + Math.cos(a) * d, m.ground + Math.sin(a) * d * 0.7, m.surface));
+    }
+    // When its own scene is full, it can join another scene it belongs in, beside what's there.
+    const themes = this.intent?.themes[kind] ?? [];
+    const kin = plan.scenes.map((c, j) => ({ c, j })).filter(({ c, j }) => j !== si && themes.includes(c.theme) && this.sceneBodies[j]!.length > 0);
+    for (let i = 0; i < 6 && kin.length; i++) {
+      const { c, j } = rng.pick(kin);
+      const m = rng.pick(this.sceneBodies[j]!);
+      const d = (m.item.r + base) * rng.range(1.0, 1.15);
+      if (c.row) out.push(at(m.item.x + (rng.chance(0.5) ? d : -d), m.ground, m.surface));
+      else {
+        const a = rng.range(-0.2, 1.2) * Math.PI;
+        out.push(at(m.item.x + Math.cos(a) * d, m.ground + Math.sin(a) * d * 0.7, m.surface));
+      }
     }
     return out;
   }

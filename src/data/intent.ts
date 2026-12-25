@@ -76,6 +76,8 @@ const KITCHEN_SCENE_KINDS: Record<string, string> = {
     pitcher_glass pitcher_enamel pitcher_flowered pitcher_creamer measuring_cup glass wine_glass red_mug blue_mug yellow_mug teacup`,
   cook: `frying_pan saucepan kettle ladle spatula wooden_spoon oven_mitt salt_shaker pepper_shaker paprika_jar egg`,
   wash: `dish_towel sponge plate bowl glass wine_glass red_mug blue_mug yellow_mug frying_pan saucepan teacup`,
+  shopping: `apple orange lemon banana pear plum peach bread bread_baguette bread_boule bread_bagel milk_carton egg cheese
+    jar honey_jar red_tea_tin blue_tea_tin green_tea_tin paprika_jar turmeric_jar basil_jar`,
   cupboard: `frying_pan saucepan kettle mixing_bowl bowl plate measuring_cup teapot cookie_jar
     pitcher_glass pitcher_enamel pitcher_flowered`,
 };
@@ -101,6 +103,8 @@ export const KITCHEN_INTENT: RoomIntent = {
     { id: 'cook', anchors: ['frying_pan', 'saucepan'] },
     { id: 'wash', anchors: ['dish_towel'] },
     { id: 'cupboard', anchors: [], row: true },
+    // Shopping half unpacked: the bag full of fruit and bread, jars and tins set down in a row beside it.
+    { id: 'shopping', anchors: [], row: true },
   ],
   holds: {
     kitchen_counter: ['baking', 'bread', 'fruit', 'breakfast', 'dessert'],
@@ -114,9 +118,11 @@ export const KITCHEN_INTENT: RoomIntent = {
     kitchen_chair: ['wash', 'fruit'],
     kitchen_bench: ['wash', 'fruit', 'bread'],
     kitchen_mat: ['wash', 'cupboard'],
-    // The open floor holds one kind of thing, with a reason: cookware set down in a row as if a
-    // cupboard's been emptied. The washing up waits on the mat.
-    floor: ['cupboard'],
+    grocery_bag: ['shopping'],
+    // The open floor holds things with a reason to be there: cookware set down in a row as if a
+    // cupboard's been emptied, and jars and tins unpacked from the shopping beside its bag. The
+    // washing up waits on the mat.
+    floor: ['cupboard', 'shopping'],
   },
   offFloor: list(`apple orange lemon banana pear plum peach pancake cheese bread egg strawberry cherries croissant bread_pretzel bread_baguette bread_boule bread_bagel
     blueberry_muffin chocolate_muffin bran_muffin lemon_muffin pink_cupcake chocolate_cupcake vanilla_cupcake
