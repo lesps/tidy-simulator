@@ -11,7 +11,7 @@ import { Rng } from './Rng';
 import { Settler, Surface } from './Settle';
 
 /** Bump whenever generator output changes for the same seed. */
-export const GENERATOR_VERSION = 7;
+export const GENERATOR_VERSION = 8;
 /** Items in a furnished room are drawn this much smaller than in an open heap, so the furniture reads. */
 const ROOM_SCALE = 0.85;
 /** Seen from above, items are drawn smaller still, so a low carpet of them covers the room. */
@@ -52,14 +52,17 @@ export class LevelGenerator {
   private freeHeap = false;
   /** How big items are drawn on furniture, against their art: smaller seen from above, so a carpet of them fits. */
   private readonly itemScale: number;
+  /** How much floor there is, in screens: a wide room spreads the same layers over more of it. */
+  private readonly area: number;
 
   constructor(
     readonly catalog: ItemCatalog,
     readonly kindPool: readonly string[],
-    opts: { playouts?: number; surfaces?: readonly Surface[]; halfHeight?: (kind: string, r: number) => number; aspect?: (kind: string) => number; itemScale?: number } = {},
+    opts: { playouts?: number; surfaces?: readonly Surface[]; halfHeight?: (kind: string, r: number) => number; aspect?: (kind: string) => number; itemScale?: number; area?: number } = {},
   ) {
     this.grader = new Grader(opts.playouts ?? 160);
     this.itemScale = opts.itemScale ?? ROOM_SCALE;
+    this.area = opts.area ?? 1;
     const surfaces = (opts.surfaces ?? []).filter((s) => s.x1 > s.x0 && s.y1 >= s.y0);
     this.settler = surfaces.length ? new Settler(surfaces, opts.halfHeight ?? ((_k, r) => r * 0.75), opts.aspect) : null;
   }
@@ -210,7 +213,7 @@ export class LevelGenerator {
       }
       if (!chosen) {
         for (let i = 0; i < 48 && !chosen; i++) {
-          const c = this.clampToPile(rng.next(), rng.next() * PILE_HEIGHT, r);
+          const c = this.clampToPile(rng.next() * this.area, rng.next() * PILE_HEIGHT, r);
           const depth = this.maxDepthWith(placed, new Item(id, kind, c.x, c.y, z, r));
           if (depth <= k.depthCap) chosen = c;
           else if (depth < fallback!.depth) fallback = { c, depth };
@@ -249,7 +252,7 @@ export class LevelGenerator {
   private radiusScale(kinds: string[], k: Knobs): number {
     const area = kinds.reduce((sum, kind) => sum + Math.PI * this.catalog.radiusOf(kind) ** 2, 0);
     const layers = (0.9 + 0.3 * k.depthCap) * k.density;
-    return Math.min(1.15, Math.max(0.55, Math.sqrt((layers * PILE_HEIGHT) / area)));
+    return Math.min(1.15, Math.max(0.55, Math.sqrt((layers * PILE_HEIGHT * this.area) / area)));
   }
 
   private candidates(
@@ -276,7 +279,7 @@ export class LevelGenerator {
       }
     }
     for (let i = 0; i < 12; i++) {
-      const x = (rng.next() + rng.next()) / 2;
+      const x = ((rng.next() + rng.next()) / 2) * this.area;
       const y = ((rng.next() + rng.next()) / 2) * PILE_HEIGHT;
       out.push(this.clampToPile(x, y, r));
     }
@@ -284,7 +287,7 @@ export class LevelGenerator {
   }
 
   private clampToPile(x: number, y: number, r: number): { x: number; y: number } {
-    return { x: Math.min(1 - r, Math.max(r, x)), y: Math.min(PILE_HEIGHT - r, Math.max(r, y)) };
+    return { x: Math.min(this.area - r, Math.max(r, x)), y: Math.min(PILE_HEIGHT - r, Math.max(r, y)) };
   }
 
   /** Depth of every placed item, computed top-down (later placements are higher). */

@@ -31,6 +31,10 @@ Not used yet: `ui_dust_texture`, `ui_dust_puff`, `ui_box_packed`, `tool_shuffle`
 
 A room joins runs once every background and item it lists is in the manifest (`Room.art`).
 
+## Wide rooms
+
+An area with a `WIDE_SCENES` entry in `src/data/furniture.ts` scrolls once its overhead backdrop's manifest entry has `w` of that width (640 for the Kitchen); until then it plays one screen wide. Brief: the art folder's `wide-rooms.md` (backdrops 640 x 640, a back wall that doesn't repeat across the width, and four new Kitchen pieces: `kitchen_stove`, `kitchen_hutch`, `kitchen_bench`, `kitchen_cart`). A backdrop narrower than its room repeats, as a stand-in.
+
 ## Furniture
 
 Since 0.13.0 rooms are drawn from above: backdrops and furniture carry `view: "top"`, and furniture boxes are the overhead sizes in the art folder's `overhead-rooms.md` (the game draws them at 0.9). The side-view notes below still describe the fields.

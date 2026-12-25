@@ -5,6 +5,7 @@ import { BasketQueue } from '../src/core/BasketQueue';
 import { Item } from '../src/core/Item';
 import { LayeredPile } from '../src/core/Pile';
 import { Level } from '../src/core/Level';
+import { PlaySession } from '../src/meta/PlaySession';
 
 const item = (id: number, kind: string, x: number, y: number, z: number, r = 0.1) =>
   new Item(id, kind, x, y, z, r);
@@ -165,5 +166,37 @@ describe('Level', () => {
     const lv = level([item(1, 'a', 0.1, 0.1, 0)], [['a']]);
     const again = Level.fromSpec(lv.toSpec());
     expect(again.tap(1).at(-1)).toEqual({ type: 'complete', stars: 3 });
+  });
+});
+
+describe('Wide rooms', () => {
+  const spec = {
+    trayCapacity: 4,
+    window: 3,
+    items: [{ id: 0, kind: 'apple', x: 1.6, y: 0.4, z: 0, r: 0.05 }],
+    baskets: [['apple']],
+    width: 640,
+  };
+
+  it('a level keeps its room width through state, clone and spec', () => {
+    const level = Level.fromSpec(spec);
+    expect(level.width).toBe(640);
+    expect(level.toSpec().width).toBe(640);
+    expect(Level.fromState(level.toState()).width).toBe(640);
+    expect(level.clone().width).toBe(640);
+  });
+
+  it('a level without a width is one screen wide, and says nothing about it in its state', () => {
+    const level = Level.fromSpec({ ...spec, width: undefined });
+    expect(level.width).toBe(360);
+    expect('width' in level.toState()).toBe(false);
+  });
+
+  it('a session remembers where the view was', () => {
+    const s = new PlaySession(Level.fromSpec(spec));
+    s.camX = 123;
+    const back = PlaySession.fromState(JSON.parse(JSON.stringify(s.toState())));
+    expect(back.camX).toBe(123);
+    expect(new PlaySession(Level.fromSpec(spec)).camX).toBeUndefined();
   });
 });

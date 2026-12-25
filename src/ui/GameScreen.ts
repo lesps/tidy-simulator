@@ -18,6 +18,11 @@ const LONG_PRESS = 0.45;
 const IDLE_HINT = 20;
 const CLOSE_DELAY = 0.75;
 const DRAG_START = 12;
+/** Seconds, from the pointer events' own clock: frames can lag behind a quick flick. */
+const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+/** In a wide room a press in this band of the screen can pan: below the baskets, above the tray. */
+const PAN_TOP = 190;
+const PAN_BOTTOM = 532;
 
 interface Press {
   at: Point;
@@ -25,6 +30,8 @@ interface Press {
   target: BoardTarget | null;
   shown: boolean;
   dragging: boolean;
+  /** Set once the press turned into a sideways pan of a wide room: where the view started, and the finger's speed. */
+  pan?: { from: number; lastX: number; lastT: number; v: number };
 }
 
 type Movable = Extract<BoardTarget, { id: number }>;
@@ -64,6 +71,8 @@ export class GameScreen implements Screen {
     private readonly session: PlaySession,
   ) {
     this.board = new BoardView(app.assets, this.session.level);
+    // A wide room opens where it was left, or in the middle, with mess out of sight on both sides.
+    this.board.camX = this.session.camX ?? this.board.maxCam / 2;
     for (const b of this.session.level.queue.baskets) {
       for (const kind of b.wants) {
         const traits = app.catalog.has(kind) ? (app.catalog.get(kind).traits ?? []) : [];
@@ -101,6 +110,7 @@ export class GameScreen implements Screen {
   /** Saves where the level stands, so closing the app mid-move loses nothing. */
   persist(): void {
     if (this.autoplay || this.level.isComplete) return;
+    if (this.board.maxCam > 0) this.session.camX = Math.round(this.board.camX);
     this.mode.save(this.session, this.scorer.toState());
   }
 
@@ -118,9 +128,16 @@ export class GameScreen implements Screen {
     if (!this.lastAction) this.lastAction = now;
     this.board.update(now);
     const tips = this.mode.tips ?? [];
-    if (this.tipsShown === 0 && tips[0] && !this.autoplay) {
-      this.tipsShown = 1;
-      if (this.scorer.result().kinds.length === 0) this.toast = { text: tips[0], until: now + 5 };
+    if (this.tipsShown === 0 && !this.autoplay) {
+      const fresh = this.scorer.result().kinds.length === 0;
+      if (tips[0]) {
+        this.tipsShown = 1;
+        if (fresh) this.toast = { text: tips[0], until: now + 5 };
+      } else if (fresh && this.board.maxCam > 0 && !this.panned) {
+        // A room wider than the screen says so once, at the start.
+        this.tipsShown = 1;
+        this.toast = { text: 'Swipe sideways to see the rest of the room.', until: now + 4 };
+      }
     }
     if (this.press && !this.press.shown && now - this.press.t > LONG_PRESS) this.showName(this.press);
     this.fx.update(now);
@@ -157,6 +174,14 @@ export class GameScreen implements Screen {
       return;
     }
     if (this.hud.down(p)) return;
+    const edge = this.board.pickerAt(p) === null ? this.board.edgeAt(p) : null;
+    if (edge) {
+      this.board.clearChoice();
+      this.board.stepView(edge);
+      this.lastAction = this.now;
+      this.press = null;
+      return;
+    }
     // A press on a choice card beside a lifted item is only that choice, never a drag of what's under it.
     const target = this.board.pickerAt(p) !== null ? null : this.board.targetAt(p);
     this.press = { at: p, t: this.now, target, shown: false, dragging: false };
@@ -176,9 +201,25 @@ export class GameScreen implements Screen {
       this.board.drag!.at = p;
       return;
     }
-    if (Math.hypot(p.x - press.at.x, p.y - press.at.y) <= DRAG_START) return;
+    if (press.pan) return this.panTo(press, p);
+    const dx = p.x - press.at.x;
+    const dy = p.y - press.at.y;
+    if (Math.hypot(dx, dy) <= DRAG_START) return;
     const t = press.target;
-    if ((t?.type === 'item' && this.level.pile.isFree(t.id)) || t?.type === 'tray') this.startDrag(press, t, p);
+    const carry = (t?.type === 'item' && this.level.pile.isFree(t.id)) || t?.type === 'tray';
+    // In a wide room a sideways drag in the room pans it, even from an item: baskets are above and the
+    // tray below, so carrying something goes up or down. Off an item, any drag in the room pans.
+    const inRoom = press.at.y > PAN_TOP && press.at.y < PAN_BOTTOM && t?.type !== 'tray';
+    if (this.board.maxCam > 0 && inRoom && (Math.abs(dx) > Math.abs(dy) * 1.1 || !carry)) {
+      this.board.clearChoice();
+      this.board.pressedId = null;
+      this.toast = null;
+      press.shown = true;
+      press.pan = { from: this.board.camX, lastX: p.x, lastT: clock(), v: 0 };
+      this.panned = true;
+      return this.panTo(press, p);
+    }
+    if (carry) this.startDrag(press, t, p);
     else this.press = null;
   }
 
@@ -196,12 +237,32 @@ export class GameScreen implements Screen {
       this.endDrag(press.target as Movable, p);
       return;
     }
+    if (press.pan) {
+      this.panTo(press, p);
+      this.board.fling(-press.pan.v);
+      this.persist();
+      return;
+    }
     if (press.shown) return;
     const t = press.target;
     if (this.board.lifted !== null && this.chooseFor(this.board.lifted, t, p)) return;
     if (t?.type === 'item') this.tapItem(t.id);
     else if (t?.type === 'tray') this.tapTray(t.id);
     else if (t?.type === 'container') this.openContainer(t.id);
+  }
+
+  /** Moves a wide room's view with the finger, and keeps track of how fast it's going for a fling. */
+  private panTo(press: Press, p: Point): void {
+    const pan = press.pan!;
+    this.board.camX = pan.from - (p.x - press.at.x);
+    const t = clock();
+    const dt = t - pan.lastT;
+    if (dt > 0.004) {
+      pan.v = 0.5 * pan.v + 0.5 * ((p.x - pan.lastX) / dt);
+      pan.lastX = p.x;
+      pan.lastT = t;
+    }
+    this.lastAction = this.now;
   }
 
   /** A tap on a drawer opens it; the chest waits for its key. */
@@ -487,6 +548,8 @@ export class GameScreen implements Screen {
   private dustSeen = false;
   /** How many of the mode's first-run tips have shown. */
   private tipsShown = 0;
+  /** Whether the room has been panned on this screen yet. */
+  private panned = false;
   private nextFindAt = 0;
 
   private later(delay: number, run: () => void): void {
@@ -532,6 +595,8 @@ export class GameScreen implements Screen {
     const free = this.level.pile.freeItems();
     const id = this.session.hint() ?? free[Math.floor(Math.random() * free.length)]?.id;
     if (id === undefined) return;
+    const it = this.level.pile.get(id);
+    if (it) this.board.bringIntoView(it);
     const dests = this.level.destinations(id);
     const dest: Destination = dests.length ? { basket: dests[Math.floor(Math.random() * dests.length)]! } : 'tray';
     this.send(id, () => this.session.place(id, dest));
@@ -584,6 +649,8 @@ export class GameScreen implements Screen {
       }
     }
     this.board.hintId = id;
+    const hinted = id !== null ? this.level.pile.get(id) : undefined;
+    if (hinted) this.board.bringIntoView(hinted);
     this.lastAction = this.now;
     const drawer = [...this.level.containers.values()].some((c) => c.kind === 'drawer' && !c.open);
     if (id === null && asked) this.toast = { text: drawer ? 'Nothing on top fits a basket. Try opening a drawer.' : 'Nothing on top fits a basket. Park something in the tray.', until: this.now + 2.4 };
@@ -664,7 +731,7 @@ export class GameScreen implements Screen {
 
   draw(ctx: CanvasRenderingContext2D): void {
     this.runTimers();
-    this.app.assets.get(this.mode.background).draw(ctx, 0, 0, 1);
+    this.drawRoom(ctx);
     const shake = this.now < this.shakeUntil && !Motion.reduced ? Math.sin(this.now * 70) * 3 * ((this.shakeUntil - this.now) / 0.3) : 0;
     ctx.save();
     ctx.translate(shake, 0);
@@ -683,6 +750,14 @@ export class GameScreen implements Screen {
     if (this.toast && this.now < this.toast.until) this.drawToast(ctx, this.toast.text);
     this.drawReveal(ctx);
     if (this.overlay) this.drawOverlay(ctx);
+  }
+
+  /** The room's backdrop at the view's place in it. Narrower art (until a wide room's is drawn) repeats. */
+  private drawRoom(ctx: CanvasRenderingContext2D): void {
+    const bg = this.app.assets.get(this.mode.background);
+    const cam = this.board.camX;
+    const step = Math.max(VIEW_W, bg.w || VIEW_W);
+    for (let x = -(cam % step); x < VIEW_W; x += step) bg.draw(ctx, Math.round(x), 0, 1);
   }
 
   private drawHud(ctx: CanvasRenderingContext2D): void {

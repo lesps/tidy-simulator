@@ -49,6 +49,9 @@ export type Destination = { basket: number } | 'tray';
 /** The tray overflowing this many times loses the level. */
 export const MAX_OVERFLOWS = 3;
 
+/** A room one screen wide, in view pixels. */
+export const ROOM_W = 360;
+
 /** Everything needed to rebuild a level's starting position. */
 export interface LevelLayout {
   trayCapacity: number;
@@ -61,6 +64,8 @@ export interface LevelLayout {
   /** Kind -> category, for slots written `cat:<category>` (Living room). */
   categories?: Record<string, string>;
   furniture?: FurnitureData[];
+  /** How wide the room is in view pixels, when it's wider than the screen and scrolls. */
+  width?: number;
 }
 
 /** A level part-way through, as plain data, so it can be saved and picked up again later. */
@@ -77,6 +82,7 @@ export interface LevelState {
   containers?: ContainerData[];
   categories?: Record<string, string>;
   furniture?: FurnitureData[];
+  width?: number;
   /** What went into each basket slot, when a level has category slots. */
   got?: (string | null)[][];
 }
@@ -91,6 +97,8 @@ export class Level {
   readonly containers = new Map<string, ContainerData>();
   /** The area's furniture; the rules never look at it. */
   furniture: FurnitureData[] = [];
+  /** How wide the room is in view pixels: the screen's 360, or more for a room that scrolls. Drawn only. */
+  width = ROOM_W;
 
   constructor(
     readonly pile: LayeredPile,
@@ -108,11 +116,12 @@ export class Level {
       new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w, undefined, boxes.has(i), spec.categories)), spec.window),
       new Tray(spec.trayCapacity),
       spec.containers,
-    ).withFurniture(spec.furniture);
+    ).withFurniture(spec.furniture, spec.width);
   }
 
-  private withFurniture(furniture: FurnitureData[] | undefined): Level {
+  private withFurniture(furniture: FurnitureData[] | undefined, width?: number): Level {
     this.furniture = (furniture ?? []).map((f) => ({ ...f }));
+    this.width = width && width > ROOM_W ? width : ROOM_W;
     return this;
   }
 
@@ -125,9 +134,10 @@ export class Level {
   }
 
   /** Adds the room-rule fields to a layout or state only when the level has them. */
-  private extras(): { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[] } {
-    const out: { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[] } = {};
+  private extras(): { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[]; width?: number } {
+    const out: { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[]; width?: number } = {};
     if (this.furniture.length) out.furniture = this.furniture.map((f) => ({ ...f }));
+    if (this.width > ROOM_W) out.width = this.width;
     const boxes = this.boxIds();
     if (boxes.length) out.boxes = boxes;
     if (this.containers.size) out.containers = this.containerList();
@@ -174,7 +184,7 @@ export class Level {
       new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled, boxes.has(i), s.categories, s.got?.[i])), s.window),
       new Tray(s.trayCapacity, s.tray.map((e) => ({ ...e }))),
       s.containers,
-    ).withFurniture(s.furniture);
+    ).withFurniture(s.furniture, s.width);
     for (const it of parked) level.parked.set(it.id, it);
     level.overflowCount = s.overflows;
     level.wasRescued = s.rescued;
@@ -359,7 +369,7 @@ export class Level {
   }
 
   clone(): Level {
-    const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone(), this.containerList()).withFurniture(this.furniture);
+    const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone(), this.containerList()).withFurniture(this.furniture, this.width);
     copy.overflowCount = this.overflowCount;
     copy.wasRescued = this.wasRescued;
     for (const [id, it] of this.parked) copy.parked.set(id, it.clone());

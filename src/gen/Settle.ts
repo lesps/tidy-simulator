@@ -97,7 +97,12 @@ export class Settler {
     private readonly halfHeight: (kind: string, r: number) => number,
     /** How tall a kind is for its width, as drawn: the taller and thinner, the likelier it lies tipped over. */
     private readonly aspect: (kind: string) => number = () => 1,
-  ) {}
+  ) {
+    // The room's side walls: a screen's width, or further right in a room that scrolls.
+    this.right = Math.max(1.07, ...surfaces.map((s) => s.x1 + 0.02));
+  }
+
+  private readonly right: number;
 
   /** How often a kind lies on its side: cutlery and crayons usually, bottles and jars sometimes, round things never. */
   private tipChance(kind: string): number {
@@ -265,7 +270,7 @@ export class Settler {
     // Keep the whole thing on its surface, not hanging past the edge, where the surface is wide enough.
     const inset = Math.min(r * 0.35, (s.x1 - s.x0) / 2);
     const lo = Math.max(s.x0 + inset, -0.07 + r * 0.6);
-    const hi = Math.min(s.x1 - inset, 1.07 - r * 0.6);
+    const hi = Math.min(s.x1 - inset, this.right - r * 0.6);
     return { x: Math.min(hi, Math.max(lo, x)), ground: Math.min(s.y1, Math.max(s.y0, ground)), surface, due };
   }
 

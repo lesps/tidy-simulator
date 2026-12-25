@@ -1,6 +1,7 @@
 import type { FurnitureData } from '../core/Level';
 import type { Surface } from '../gen/Settle';
 import { BoardLayout } from '../render/Layout';
+import { ROOM_W } from '../core/Level';
 
 /**
  * Furniture: what stands in each area, where, and which surfaces clutter can sit on.
@@ -138,10 +139,79 @@ room('garage', p('garage_mat', 'Garage mat', 'rug'), [
   ['storage_shelves', p('metal_shelf', 'Metal shelf', 'shelf'), p('storage_bin', 'Storage bin', 'small'), 'right'],
 ]);
 
+
+/**
+ * Rooms wider than the screen, which the player scrolls across. Each is a list of pieces in the
+ * area's own arrangement: piece id, then its box's top-left corner in view pixels across the whole
+ * width; the box is the piece's overhead size unless a width and height follow. Pieces are drawn in
+ * this order, so list them back to front.
+ */
+export interface WideScene {
+  width: number;
+  pieces: readonly (readonly [string, number, number, number?, number?])[];
+}
+
+add(
+  p('kitchen_stove', 'Stove', 'top'),
+  p('kitchen_hutch', 'Kitchen hutch', 'shelf'),
+  p('kitchen_bench', 'Kitchen bench', 'seat'),
+  p('kitchen_cart', 'Kitchen cart', 'small'),
+);
+
+export const WIDE_SCENES: Record<string, WideScene> = {
+  'kitchen:counter': {
+    width: 640,
+    pieces: [
+      ['kitchen_mat', 466, 384, 162, 90],
+      ['kitchen_stove', 12, 168],
+      ['kitchen_hutch', 440, 150],
+      ['kitchen_cart', 24, 362],
+      ['kitchen_stool', 128, 374],
+      ['kitchen_counter', 232, 316],
+    ],
+  },
+  'kitchen:pantry': {
+    width: 640,
+    pieces: [
+      ['kitchen_mat', 20, 392, 160, 89],
+      ['pantry_shelf', 12, 150],
+      ['kitchen_hutch', 439, 150],
+      ['kitchen_crate', 222, 236],
+      ['kitchen_cart', 330, 232],
+      ['kitchen_bench', 204, 372],
+      ['kitchen_crate', 440, 384],
+      ['kitchen_stool', 540, 392],
+    ],
+  },
+  'kitchen:breakfast_table': {
+    width: 640,
+    pieces: [
+      ['kitchen_mat', 470, 428, 150, 76],
+      ['kitchen_hutch', 12, 150],
+      ['kitchen_bench', 212, 168],
+      ['kitchen_cart', 540, 168],
+      ['kitchen_chair', 110, 334],
+      ['breakfast_table', 212, 302],
+      ['kitchen_chair', 446, 334],
+    ],
+  },
+};
+
+/** A wide area's furniture across its whole width, at each piece's overhead size. */
+export function wideScene(areaId: string): Placed[] {
+  const scene = WIDE_SCENES[areaId];
+  if (!scene) return [];
+  return scene.pieces.map(([piece, x, y, w, h]) => {
+    const [bw, bh] = TOP_SIZE[PIECES[piece]!.shape];
+    return { piece, x, y, w: w ?? bw, h: h ?? bh };
+  });
+}
+
 /** Every piece used anywhere in a room. */
 export function roomPieces(roomId: string): string[] {
   const out = new Set<string>();
   for (const [area, placed] of Object.entries(AREA_FURNITURE)) if (area.startsWith(`${roomId}:`)) for (const f of placed) out.add(f.piece);
+  for (const [area, wide] of Object.entries(WIDE_SCENES)) if (area.startsWith(`${roomId}:`)) for (const [piece] of wide.pieces) out.add(piece);
   return [...out];
 }
 
@@ -183,7 +253,8 @@ export const TOP_TOPS: Record<Shape, readonly Top[]> = {
 const TOP_BAND = { y0: 196, y1: 505, x0: 8, x1: 352 };
 
 /** An area's furniture seen from above: the big piece against the back wall, the small one beside it, the rug in front. */
-export function topScene(areaId: string): Placed[] {
+export function topScene(areaId: string, width = ROOM_W): Placed[] {
+  if (width > ROOM_W && WIDE_SCENES[areaId]) return wideScene(areaId);
   const placed = AREA_FURNITURE[areaId];
   if (!placed) return [];
   const [rug, big, small] = placed as [Placed, Placed, Placed];
@@ -209,11 +280,11 @@ export function topScene(areaId: string): Placed[] {
   ];
 }
 
-const placedFor = (areaId: string, view: View) => (view === 'top' ? topScene(areaId) : (AREA_FURNITURE[areaId] ?? []));
+const placedFor = (areaId: string, view: View, width = ROOM_W) => (view === 'top' ? topScene(areaId, width) : (AREA_FURNITURE[areaId] ?? []));
 
 /** An area's furniture in one style, back to front, ready to store with a level. */
-export function sceneFurniture(areaId: string, style: StyleId = DEFAULT_STYLE, view: View = 'side'): FurnitureData[] {
-  return placedFor(areaId, view).map((f) => ({ sprite: spriteId(f.piece, style), x: f.x, y: f.y, w: f.w, h: f.h, ...(view === 'top' ? { top: true } : {}) }));
+export function sceneFurniture(areaId: string, style: StyleId = DEFAULT_STYLE, view: View = 'side', width = ROOM_W): FurnitureData[] {
+  return placedFor(areaId, view, width).map((f) => ({ sprite: spriteId(f.piece, style), x: f.x, y: f.y, w: f.w, h: f.h, ...(view === 'top' ? { top: true } : {}) }));
 }
 
 /** How far below a spot the drawn surface is: where an item's bottom rests. */
@@ -259,8 +330,9 @@ export function pileSurfaces(
   style: StyleId = DEFAULT_STYLE,
   topsOf: (sprite: string) => readonly Top[] | undefined = () => undefined,
   view: View = 'side',
+  width = ROOM_W,
 ): Surface[] {
-  if (view === 'top') return topSurfaces(areaId, style, topsOf);
+  if (view === 'top') return topSurfaces(areaId, style, topsOf, width);
   const L = new BoardLayout();
   const px = (x: number) => Math.min(1, Math.max(0, (x - L.pileX) / L.pileW));
   const py = (y: number) => (Math.min(FLOOR_LIMIT, y) - L.pileY) / L.pileW;
@@ -345,7 +417,7 @@ const FLOOR_CELL = 80;
  * the open floor around them, cut into cells clear of the furniture. Every surface is a band from
  * its far edge to its near edge, and its weight is its area, so the mess covers the room evenly.
  */
-function topSurfaces(areaId: string, style: StyleId, topsOf: (sprite: string) => readonly Top[] | undefined): Surface[] {
+function topSurfaces(areaId: string, style: StyleId, topsOf: (sprite: string) => readonly Top[] | undefined, width = ROOM_W): Surface[] {
   const L = new BoardLayout();
   const px = (x: number) => (x - L.pileX) / L.pileW;
   const py = (y: number) => (Math.min(FLOOR_LIMIT, y) - L.pileY) / L.pileW;
@@ -364,7 +436,7 @@ function topSurfaces(areaId: string, style: StyleId, topsOf: (sprite: string) =>
     const rise = riseV / L.pileW;
     out.push({ x0, x1, y0, y1, piece, scale: scaleAt(frontV), scaleBack: scaleAt(backV), weight: (x1 - x0) * (y1 - y0 + rise) * share, scatter: TOP_SCATTER, ...(rise > 0 ? { rise } : {}) });
   };
-  const placed = topScene(areaId);
+  const placed = topScene(areaId, width);
   for (const f of placed) {
     const shape = PIECES[f.piece]!.shape;
     // A shelf's boards are thin, but the bay above each one is what fills up with clutter.
@@ -378,7 +450,8 @@ function topSurfaces(areaId: string, style: StyleId, topsOf: (sprite: string) =>
   }
   // The open floor: the play area cut into strips at each piece's top and bottom edge, each strip's
   // stretches clear of furniture, cut again into pieces no wider than a hand so it's spread evenly.
-  const { x0, x1, y0, y1 } = TOP_BAND;
+  const { x0, y0, y1 } = TOP_BAND;
+  const x1 = TOP_BAND.x1 + Math.max(0, width - ROOM_W);
   const pad = 4;
   const boxes = placed.map((f) => ({ x0: f.x - pad, x1: f.x + f.w + pad, y0: f.y - pad, y1: f.y + f.h + pad }));
   const cuts = [...new Set([y0, y1, ...boxes.flatMap((b) => [b.y0, b.y1])])].filter((y) => y >= y0 && y <= y1).sort((a, b) => a - b);
@@ -409,6 +482,20 @@ function topSurfaces(areaId: string, style: StyleId, topsOf: (sprite: string) =>
 /** Seen from above, a stop has this many times the baskets, so the clutter carpets the whole room. */
 export const TOP_BASKETS = 1.8;
 
-export function forView<P extends { baskets: number }>(profile: P, view: View): P {
-  return view === 'top' ? { ...profile, baskets: Math.round(profile.baskets * TOP_BASKETS) } : profile;
+/** In a wide room items are drawn this much bigger, so each reads better and fewer of them carpet the floor. */
+export const WIDE_ITEM = 1.25;
+
+/**
+ * Seen from above, a stop's baskets grow with the floor there is to carpet: by TOP_BASKETS on one
+ * screen, and in a wide room by its width over a screen's, less what bigger items cover on their own.
+ */
+export function forView<P extends { baskets: number; kinds: number }>(profile: P, view: View, width = ROOM_W): P {
+  if (view !== 'top') return profile;
+  const wide = width > ROOM_W ? width / ROOM_W / WIDE_ITEM ** 2 : 1;
+  const baskets = Math.round(profile.baskets * TOP_BASKETS * wide);
+  // Plenty of different things, each turning up a few times, rather than many copies of a few.
+  return { ...profile, baskets, kinds: Math.max(profile.kinds, Math.round(baskets * TOP_VARIETY)) };
 }
+
+/** Seen from above, about this many different kinds per basket (so each kind turns up about four times), as far as the room's items go. */
+export const TOP_VARIETY = 0.75;

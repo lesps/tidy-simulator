@@ -8,7 +8,7 @@ import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { LevelGenerator } from '../src/gen/LevelGenerator';
 import { Rng } from '../src/gen/Rng';
 import { applyRule, replay } from '../src/gen/RoomRules';
-import { AREA_FURNITURE, PIECES, STYLES, forView, pileSurfaces, sceneFurniture, topScene } from '../src/data/furniture';
+import { AREA_FURNITURE, PIECES, STYLES, WIDE_ITEM, WIDE_SCENES, forView, pileSurfaces, roomPieces, sceneFurniture, topScene } from '../src/data/furniture';
 import { PILE_HEIGHT, TOP_SCALE } from '../src/gen/LevelGenerator';
 import { ItemData } from '../src/core/Item';
 import { TOOLS } from '../src/data/tools';
@@ -408,6 +408,84 @@ describe('rooms seen from above', () => {
       expect(done?.size, room.id).toBe(ruled.spec.items.length);
     }
     expect(tipped).toBeGreaterThan(3);
+  });
+
+  it('a wide area lays out its pieces across its whole width, inside the room and apart', () => {
+    for (const [area, scene] of Object.entries(WIDE_SCENES)) {
+      const placed = topScene(area, scene.width);
+      expect(placed.length, area).toBeGreaterThanOrEqual(5);
+      for (const f of placed) {
+        expect(f.x, area).toBeGreaterThanOrEqual(band.x0);
+        expect(f.x + f.w, `${area} ${f.piece}`).toBeLessThanOrEqual(scene.width - 8);
+        expect(f.y, area).toBeGreaterThanOrEqual(band.y0);
+        expect(f.y + f.h, `${area} ${f.piece}`).toBeLessThanOrEqual(band.y1);
+      }
+      for (let i = 0; i < placed.length; i++)
+        for (let j = i + 1; j < placed.length; j++) expect(overlaps(placed[i]!, placed[j]!), `${area} ${placed[i]!.piece} and ${placed[j]!.piece}`).toBe(false);
+      // Something stands in each third, so there's furniture wherever the view is.
+      for (let k = 0; k < 3; k++) {
+        const a = (k * scene.width) / 3;
+        const b = ((k + 1) * scene.width) / 3;
+        expect(placed.some((f) => f.x < b && f.x + f.w > a), `${area} third ${k}`).toBe(true);
+      }
+      for (const f of placed) expect(roomPieces(area.split(':')[0]!), f.piece).toContain(f.piece);
+      expect(sceneFurniture(area, 'a', 'top', scene.width)).toHaveLength(placed.length);
+    }
+  });
+
+  it('a wide room is carpeted across its whole width with bigger items, and still ends empty', () => {
+    const room = RUN_ROOMS[0]!;
+    for (const [area, scene] of Object.entries(WIDE_SCENES)) {
+      const surfaces = pileSurfaces(area, undefined, 'a', topsOf, 'top', scene.width);
+      const right = Math.max(...surfaces.map((s) => s.x1));
+      expect(right, area).toBeGreaterThan((scene.width - 30 - 20) / 300);
+      const opts = { playouts: 8, surfaces, halfHeight: realHalf, aspect, itemScale: TOP_SCALE * WIDE_ITEM, area: scene.width / 360 };
+      const narrow = new LevelGenerator(CATALOG, room.pool, { playouts: 8, surfaces: pileSurfaces(area, undefined, 'a', topsOf, 'top'), halfHeight: realHalf, aspect, itemScale: TOP_SCALE }).generate(`wide:${area}`, forView(curve.profileAt(0.5), 'top'));
+      const made = new LevelGenerator(CATALOG, room.pool, opts).generate(`wide:${area}`, forView(curve.profileAt(0.5), 'top', scene.width));
+      const items = made.spec.items;
+      const meanR = (xs: ItemData[]) => xs.reduce((a, it) => a + it.r, 0) / xs.length;
+      expect(meanR(items) / meanR(narrow.spec.items), `${area} bigger`).toBeGreaterThan(1.1);
+      // Every third of the width holds a fair share of the mess.
+      const xs = items.map((it) => 30 + it.x * 300);
+      for (let k = 0; k < 3; k++) {
+        const n = xs.filter((x) => x >= (k * scene.width) / 3 && x < ((k + 1) * scene.width) / 3).length;
+        expect(n, `${area} third ${k}`).toBeGreaterThan(items.length * 0.2);
+      }
+      // Little bare room, as on one screen.
+      const C = 0.02;
+      let open = 0;
+      let bare = 0;
+      for (let y = -0.2; y < 1.3; y += C)
+        for (let x = -0.1; x < right; x += C) {
+          if (!surfaces.some((sf) => x >= sf.x0 && x <= sf.x1 && y >= sf.y0 - (sf.rise ?? 0.06) && y <= sf.y1)) continue;
+          open++;
+          if (!items.some((it) => Math.hypot(it.x - x, it.y - y) < it.r)) bare++;
+        }
+      expect(bare / open, `${area} bare`).toBeLessThan(0.3);
+      const done = replay({ ...made.spec, furniture: sceneFurniture(area, 'a', 'top', scene.width), width: scene.width }, made.witness);
+      expect(done?.size, area).toBe(items.length);
+    }
+  });
+
+  it('a wide room asks for baskets in step with its floor', () => {
+    const p = curve.profileAt(0.5);
+    const one = forView(p, 'top').baskets;
+    const wide = forView(p, 'top', 640).baskets;
+    expect(wide / one).toBeGreaterThan(1);
+    expect(wide / one).toBeLessThan(1.3);
+    expect(forView(p, 'side', 640).baskets).toBe(p.baskets);
+  });
+
+  it('seen from above, a stop mixes plenty of different things, each a few times, rather than many copies of a few', () => {
+    const room = RUN_ROOMS[0]!;
+    const area = room.areas[0]!.id;
+    const surfaces = pileSurfaces(area, undefined, 'a', topsOf, 'top');
+    const profile = forView(curve.profileAt(0.5), 'top');
+    expect(profile.kinds).toBeGreaterThanOrEqual(Math.round(profile.baskets * 0.7));
+    const made = new LevelGenerator(CATALOG, room.pool, { playouts: 8, surfaces, halfHeight: realHalf, aspect, itemScale: TOP_SCALE }).generate(`variety:${area}`, profile);
+    const kinds = new Set(made.spec.items.map((it) => it.kind));
+    expect(kinds.size).toBeGreaterThanOrEqual(Math.min(room.pool.length, profile.kinds) * 0.9);
+    expect(made.spec.items.length / kinds.size).toBeLessThan(5);
   });
 
   it('the mess carpets the whole room: every shelf bay and corner holds something, and little bare room is left', () => {

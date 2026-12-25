@@ -4,12 +4,16 @@ import { Destination, Level, LevelState, TapEvent } from '../core/Level';
 export interface SessionState {
   level: LevelState;
   undos: number;
+  /** Where the view was in a room wider than the screen, in view pixels from the left. */
+  camX?: number;
 }
 
 /** One attempt at a level: wraps the rules with undo and hints. */
 export class PlaySession {
   private readonly history: Level[] = [];
   private undosLeft: number;
+  /** Where the view was in a wide room; kept so the room reopens where it was left. */
+  camX?: number;
 
   constructor(
     public level: Level,
@@ -67,11 +71,13 @@ export class PlaySession {
   }
 
   toState(): SessionState {
-    return { level: this.level.toState(), undos: this.undosLeft };
+    return { level: this.level.toState(), undos: this.undosLeft, ...(this.camX !== undefined ? { camX: this.camX } : {}) };
   }
 
   static fromState(s: SessionState): PlaySession {
-    return new PlaySession(Level.fromState(s.level), s.undos);
+    const session = new PlaySession(Level.fromState(s.level), s.undos);
+    if (typeof s.camX === 'number' && Number.isFinite(s.camX)) session.camX = s.camX;
+    return session;
   }
 
   /** A free item a basket on screen wants, if any. */

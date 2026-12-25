@@ -437,6 +437,81 @@ describe('screens', () => {
     expect(board.lifted).toBeNull();
     expect(board.pickerSpots()).toEqual([]);
   });
+  it('a wide room scrolls sideways: a sideways drag pans without moving anything, an up or down drag still carries an item', async () => {
+    (globalThis as Record<string, unknown>).window ??= {};
+    const { app, store } = await boot();
+    app.startRun();
+    const area = app.run!.area;
+    const bg = app.area(area)!.background;
+    (app.assets as unknown as { infos: Map<string, unknown> }).infos.set(bg, { view: 'top', w: 640, h: 640 });
+    expect(app.widthOf(area)).toBe(640);
+    app.playStop();
+    await settle();
+    const g = screenOf(app);
+    frame(app, 30);
+    const board = g.board;
+    expect(g.level.width).toBe(640);
+    expect(board.maxCam).toBe(280);
+    // Some of the mess is out of sight, and the view says how much on each side.
+    const off = board.offscreen();
+    expect(off.left + off.right).toBeGreaterThan(0);
+    const before = JSON.stringify(g.level.toState());
+    const cam0 = board.camX;
+    // A sideways drag starting on an item pans the room; nothing is picked up or moved.
+    const it0 = g.level.pile.freeItems().map((it: { x: number; y: number }) => board.itemPoint(it)).find((c: { x: number; y: number }) => c.x > 120 && c.x < 240 && c.y > 220 && c.y < 480);
+    const start = it0 ?? { x: 180, y: 360 };
+    const dir = cam0 > 140 ? 1 : -1;
+    g.pointerDown(start);
+    for (let k = 1; k <= 8; k++) g.pointerMove({ x: start.x + dir * k * 12, y: start.y + k });
+    g.pointerUp({ x: start.x + dir * 96, y: start.y + 8 });
+    frame(app, 3);
+    expect(board.camX).toBeCloseTo(Math.min(280, Math.max(0, cam0 - dir * 96)), -1);
+    expect(board.drag).toBeNull();
+    expect(JSON.stringify(g.level.toState())).toBe(before);
+    // Items move with the room on screen.
+    const it = g.level.pile.freeItems()[0];
+    board.camX = 100;
+    const at = board.itemPoint(it);
+    board.camX = 150;
+    expect(board.itemPoint(it).x).toBeCloseTo(at.x - 50, 5);
+    expect(board.itemPoint(it).y).toBeCloseTo(at.y, 5);
+    // An up or down drag from an item on screen carries it toward the baskets or the tray, as before.
+    const onScreen = g.level.pile.freeItems().find((x: { x: number; y: number }) => {
+      const c = board.itemPoint(x);
+      return c.x > 40 && c.x < 320 && c.y > 220 && c.y < 470;
+    });
+    expect(onScreen).toBeDefined();
+    const c = board.itemPoint(onScreen);
+    g.pointerDown(c);
+    g.pointerMove({ x: c.x + 3, y: c.y - 30 });
+    expect(board.drag).not.toBeNull();
+    g.pointerMove({ x: -1e4, y: -1e4 });
+    // Tapping an edge arrow scrolls toward what's left there.
+    board.camX = 0;
+    frame(app, 2);
+    expect(board.offscreen().right).toBeGreaterThan(0);
+    const arrow = board.edgeAt({ x: 345, y: 352 });
+    expect(arrow).toBe('right');
+    g.pointerDown({ x: 345, y: 352 });
+    g.pointerUp({ x: 345, y: 352 });
+    frame(app, 12);
+    expect(board.camX).toBeGreaterThan(100);
+    // A hint brings what it points at into view.
+    board.camX = 0;
+    const hinted = g.session.hint();
+    if (hinted !== null) {
+      g.showHint(false);
+      frame(app, 12);
+      const hp = board.itemPoint(g.level.pile.get(hinted));
+      expect(hp.x).toBeGreaterThan(0);
+      expect(hp.x).toBeLessThan(360);
+    }
+    // Where the view was is saved with the stop, and comes back with it.
+    board.camX = 177;
+    g.persist();
+    const saved = JSON.parse(String(store.load('run'))).level.camX;
+    expect(saved).toBe(177);
+  });
   it('the run screen shows the stops the route reaches next; tapping one picks it, and the shop leads back to the choice', async () => {
     const { app } = await boot();
     app.startRun();
