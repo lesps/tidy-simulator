@@ -124,7 +124,7 @@ describe("the art side's finished angled Kitchen", () => {
 
   it('draws a piece body, then what is inside or low on it, then its front, then what stands on top', () => {
     const { slots, furniture } = targetComposition(KITCHEN_TARGET, KITCHEN_ANGLED_ART);
-    const table = furniture.find((f) => f.sprite.includes('worktable'))!;
+    const table = furniture.find((f) => f.sprite.includes('_table_'))!;
     const [body, front] = table.layers!;
     const on = (surface: string) => KITCHEN_TARGET.slots.filter((s) => s.piece === 'table' && s.surface === surface).map((s) => slots.find((c) => c.slot === `n${s.n}`)!.z!);
     expect(on('shelf').every((z) => z > body!.z && z < front!.z)).toBe(true);
@@ -143,7 +143,7 @@ describe("the art side's finished angled Kitchen", () => {
 
   it('takes a tap on a solid part of a furniture layer drawn over a thing', () => {
     const lv = Level.fromSpec(runs[0]!.spec);
-    const table = lv.furniture.find((f) => f.sprite.includes('worktable'))!;
+    const table = lv.furniture.find((f) => f.sprite.includes('_table_'))!;
     const front = table.layers![1]!;
     // The worktable's top, in the middle of its front edge.
     expect(furnitureOver([table], table.x + table.w * 0.45, table.y + table.h * 0.3, front.z - 0.5)).toBe(true);
