@@ -321,6 +321,7 @@ export function targetComposition(target: AngledTarget, art: AngledArt): { slots
       // A bag or crate is never left empty: what's packed in it stays.
       required: !!p && p.split && s.surface === 'inside' ? true : undefined,
       slot: `n${s.n}`,
+      piece: s.piece,
       squash: (s.pose === 'flat' || s.pose === 'long') && SQUASHED.has(s.id) ? CAMERA.dy : undefined,
       on: host ? `n${host.n}` : undefined,
     });
@@ -343,6 +344,11 @@ export function buildTargetStop(
   const k = art.zoom ?? 1;
   if (k !== 1 && opts.sizes) opts = { ...opts, sizes: Object.fromEntries(Object.entries(opts.sizes).map(([kind, px]) => [kind, px * k])) };
   const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: art.width ?? 640, below: STRIP });
+  // A bag, crate or basket with nothing in it is left out of the room, so none shows empty.
+  const used = new Set(stop.slotOf.map((s) => s.piece));
+  const holds = (p: AngledArt['pieces'][number]) => p.split || 'inside' in p.surfaces;
+  const empty = new Set(art.pieces.filter((p) => holds(p) && !used.has(p.name)).map((p) => p.layers[0]!.id));
+  if (empty.size) stop.spec.furniture = (stop.spec.furniture ?? []).filter((f) => !empty.has(f.sprite));
   if (art.background) stop.spec.backdrop = { sprite: art.background.id, x: -art.background.bleed[0], y: -art.background.bleed[1], ...(art.background.scale ? { scale: art.background.scale } : {}) };
   return stop;
 }

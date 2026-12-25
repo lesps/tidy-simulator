@@ -46,6 +46,8 @@ export interface ComposedSlot {
   squash?: number;
   /** The slot it rests on, where the artist set it: it stays only while that one does. */
   on?: string;
+  /** The piece it sits on or in, where the art says. */
+  piece?: string;
   /** A bundle: picked up as one thing that fills this many slots. */
   count?: number;
   /** The sprite drawn for a bundle. */
@@ -174,7 +176,8 @@ export function buildSceneStop(
     // The room runs on under the tray only as far as something lies there.
     if (opts.below) {
       const low = Math.max(...items.map((it) => drawnBox(it, artOf(it.kind)).bottom));
-      if (low > ROOM_BOX.bottom) spec.below = Math.min(opts.below, Math.ceil(low - ROOM_BOX.bottom + 8));
+      // Just far enough to bring the lowest thing clear of the tray, and no further onto bare floor.
+      if (low > ROOM_BOX.bottom) spec.below = Math.min(opts.below, Math.ceil(low - ROOM_BOX.bottom + 4));
     }
     const grade = grader.grade(Level.fromSpec(spec), r.fork('grade'));
     const inBand = grade.threeStarRate >= lo && grade.threeStarRate <= hi;
