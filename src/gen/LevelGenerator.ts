@@ -11,7 +11,7 @@ import { Rng } from './Rng';
 import { Settler, Surface } from './Settle';
 
 /** Bump whenever generator output changes for the same seed. */
-export const GENERATOR_VERSION = 8;
+export const GENERATOR_VERSION = 9;
 
 /** The biggest an item is in the free heap, before scaling: a large item's footprint. */
 const HEAP_MAX_R = 0.11;
@@ -258,7 +258,9 @@ export class LevelGenerator {
   private radiusScale(kinds: string[], k: Knobs): number {
     const area = kinds.reduce((sum, kind) => sum + Math.PI * Math.min(this.catalog.radiusOf(kind), this.settler && !this.freeHeap ? Infinity : HEAP_MAX_R) ** 2, 0);
     const layers = (0.9 + 0.3 * k.depthCap) * k.density;
-    return Math.min(1.15, Math.max(0.55, Math.sqrt((layers * PILE_HEIGHT * this.area) / area)));
+    // On furniture the size is set by the room (itemScale); only the free heap spreads over a wide room's floor.
+    const floor = this.settler && !this.freeHeap ? 1 : this.area;
+    return Math.min(1.15, Math.max(0.55, Math.sqrt((layers * PILE_HEIGHT * floor) / area)));
   }
 
   private candidates(

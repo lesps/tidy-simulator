@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.1 (2026-12-25)
+
+- Harder stops in the wide Kitchen often lost their furniture layout and came out as a loose heap (up to 19 of 30 sample stops in the Pantry). The clutter now gets a second round of spots on every surface before giving up, and items in a wide room are sized by the room rather than grown further to fill its floor; 0 of 90 hard sample stops fall back. A settled room left more than 40% bare is made again.
+- The Counter's stove now stands under the range hood drawn on its wall, and the Pantry has two fewer pieces, for more open floor.
+- Stops saved on 0.18.0 are laid out again when picked up.
+
 ## 0.18.0 (2026-12-25)
 
 - Rooms you scroll across, starting with the Kitchen. Spencer asked for more variety and scrollable rooms. The Kitchen's three areas are now 640 view pixels across (the phone shows 360), each with its own wall that changes along the width and 6 to 8 pieces laid out over the whole floor, including four new pieces in all three styles: a stove, a hutch, a bench and a cart. Drag sideways anywhere in the room to look around; a drag up or down from an item still carries it to a basket or the tray, and a pan never picks up or drops anything. A fling drifts on and slows. Tabs at the screen's sides show how many things are out of sight that way, and a tap moves the view along. A hint brings what it lights up into view, the first wide stop says once to swipe sideways, and the view is saved with the stop.

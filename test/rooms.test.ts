@@ -467,6 +467,17 @@ describe('rooms seen from above', () => {
     }
   });
 
+  it('a wide room keeps its clutter on the furniture and floor even on hard stops, never falling back to a free heap', () => {
+    const room = RUN_ROOMS[0]!;
+    for (const [area, scene] of Object.entries(WIDE_SCENES)) {
+      const surfaces = pileSurfaces(area, undefined, 'a', topsOf, 'top', scene.width);
+      for (const t of [0.6, 0.95]) {
+        const made = new LevelGenerator(CATALOG, room.pool, { playouts: 8, surfaces, halfHeight: realHalf, aspect, itemScale: TOP_SCALE * WIDE_ITEM, area: scene.width / 360 }).generate(`hard:${area}:${t}`, forView(curve.profileAt(t), 'top', scene.width));
+        expect(made.spec.items.every((it) => it.surface !== undefined), `${area} at ${t}`).toBe(true);
+      }
+    }
+  }, 60000);
+
   it('a wide room asks for baskets in step with its floor', () => {
     const p = curve.profileAt(0.5);
     const one = forView(p, 'top').baskets;

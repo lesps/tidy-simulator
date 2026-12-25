@@ -35,6 +35,8 @@ const STACK_CAP = 3;
 /** Seen from above, how much covering bare room counts against hiding what's there. */
 const COVER_GAIN = 2.5;
 const COVER_HIDE = 1.2;
+/** Seen from above, a settled room with more of its open floor and tops still bare than this is made again. */
+const MAX_BARE = 0.4;
 /** Half the height of something lying on its side, for its radius. */
 export const TIPPED_HALF = 0.6;
 /** Two pictures closer than this, as a share of their radii, touch on screen. */
@@ -103,6 +105,8 @@ export class Settler {
   }
 
   private readonly right: number;
+  /** How much of the room the last settled pile left bare, for checking. */
+  lastBare = 0;
 
   /** How often a kind lies on its side: cutlery and crayons usually, bottles and jars sometimes, round things never. */
   private tipChance(kind: string): number {
@@ -141,7 +145,12 @@ export class Settler {
       const due = this.surfaces.map((_, i) => (placed * weights[i]!) / total - this.counts[i]!);
       const bury = rng.chance(Math.min(0.95, 0.18 + k.coverage * 1.4));
       let best: { b: Body; depth: number; score: number; stack?: number[]; lies: Body[] } | null = null;
-      for (const c of this.candidates(base, due, open, bury, rng)) {
+      // When nothing among the usual spots fits (a crowded room, narrow boards), every surface gets a few more tries.
+      const first = this.candidates(base, due, open, bury, rng);
+      const most = Math.max(...due);
+      const rescue = () => this.surfaces.flatMap((_, si) => [0, 1, 2].map(() => this.anywhere(si, base, most > 0 ? Math.max(-1, due[si]! / most) : 0, rng)));
+      for (let round = 0; round < 2 && !best; round++)
+      for (const c of round === 0 ? first : rescue()) {
         const r = base * this.scaleAt(c.surface, c.ground);
         const b = this.settle(id, kind, z, r, c.x, c.ground, c.surface, rng, c.stack ? Math.min(k.stackMax, STACK_CAP) : 0);
         if (!b) continue;
@@ -185,6 +194,9 @@ export class Settler {
     }
     // A crowded room may bury one item a layer deeper than asked; the grader still judges the result.
     if (this.worst > k.depthCap + 1) return null;
+    // Seen from above, a room left patchy (things heaped in a few places) is tried again.
+    this.lastBare = this.cover?.bareShare() ?? 0;
+    if (this.lastBare > MAX_BARE) return null;
     return {
       items: this.bodies.map((b) => b.item.toData()).sort((a, b) => a.id - b.id),
       stacks: stacks.filter((s) => s.length >= 2),
@@ -413,6 +425,17 @@ class CoverGrid {
       bare += this.bare[k]!;
     });
     return all ? bare / all : 0;
+  }
+
+  /** How much of the open room is still bare, 0..1. */
+  bareShare(): number {
+    let open = 0;
+    let bare = 0;
+    for (let k = 0; k < this.open.length; k++) {
+      open += this.open[k]!;
+      bare += this.bare[k]!;
+    }
+    return open ? bare / open : 0;
   }
 
   mark(x: number, y: number, r: number): void {
