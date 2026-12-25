@@ -3,8 +3,12 @@
  * box furniture drawn from the art sketch's numbers, three room plans, and the current Kitchen scenes
  * moved onto whatever surface fits them.
  */
-import type { AngledArea, SceneFile } from '../gen/AngledStop';
+import type { AngledArea, AngledArt, AngledTarget, SceneFile } from '../gen/AngledStop';
+import { registerMask } from '../core/Occlusion';
 import scenes from './scenes/kitchen-scenes.json';
+import target from './scenes/kitchen-angled-target.json';
+import art from './scenes/kitchen-angled-art.json';
+import oldSizes from './scenes/kitchen-sizes.json';
 
 const WHITE: [string, string, string] = ['#fffbf4', '#ece6dc', '#cfc7bd'];
 const HONEY: [string, string, string] = ['#f0c993', '#d29a62', '#a66d3f'];
@@ -32,3 +36,18 @@ export const KITCHEN_ANGLED: AngledArea = {
   ],
   scenes: scenes as unknown as SceneFile[],
 };
+
+/** The art side's finished counter area at the angled camera, and its rendered furniture layers. */
+export const KITCHEN_TARGET = target as unknown as AngledTarget;
+export const KITCHEN_ANGLED_ART = art as unknown as AngledArt;
+for (const p of KITCHEN_ANGLED_ART.pieces) for (const l of p.layers as { id: string; mask?: string }[]) if (l.mask) registerMask(l.id, p.w, p.hpx, l.mask);
+
+/** One size per kind at this camera: the size the art drew it, or today's size at 0.8 where it didn't. */
+export const ANGLED_SIZES: Record<string, number> = (() => {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(oldSizes as Record<string, number>)) out[k] = Math.max(22, Math.round(v * 0.8));
+  const seen = new Map<string, number[]>();
+  for (const s of KITCHEN_TARGET.slots) seen.set(s.id, [...(seen.get(s.id) ?? []), s.px]);
+  for (const [k, v] of seen) out[k] = v.sort((a, b) => a - b)[Math.floor(v.length / 2)]!;
+  return out;
+})();

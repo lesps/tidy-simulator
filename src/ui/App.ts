@@ -2,9 +2,8 @@ import { ItemCatalog } from '../core/ItemCatalog';
 import { Level, ROOM_W } from '../core/Level';
 import { ROOM_INTENT } from '../data/intent';
 import { CATALOG } from '../data/catalog';
-import { KITCHEN_ANGLED } from '../data/kitchenAngled';
-import KITCHEN_SIZES from '../data/scenes/kitchen-sizes.json';
-import { buildAngledStop, type AngledArea } from '../gen/AngledStop';
+import { ANGLED_SIZES, KITCHEN_ANGLED, KITCHEN_ANGLED_ART, KITCHEN_TARGET } from '../data/kitchenAngled';
+import { buildTargetStop, type AngledArea } from '../gen/AngledStop';
 
 /** The angled camera, on only for a look while it's built: `?angled` in the address. */
 const ANGLED_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).has('angled');
@@ -309,7 +308,7 @@ export class App {
    * and only the Kitchen so far. Stops already made keep the camera they were made with.
    */
   private angledOf(areaId: string): AngledArea | null {
-    if (!ANGLED_ON || !areaId.startsWith('kitchen:')) return null;
+    if (!ANGLED_ON || areaId !== 'kitchen:counter') return null;
     return KITCHEN_ANGLED;
   }
 
@@ -347,7 +346,7 @@ export class App {
       const width = this.widthOf(run.area);
       const angled = this.angledOf(run.area);
       const made = angled
-        ? buildAngledStop(angled, CATALOG, run.profileFor(), (k) => this.assets.info(k) ?? {}, seed, { playouts: 60, sizes: KITCHEN_SIZES, poseOf: (k) => ROOM_INTENT[angled.area]?.pose[k] })
+        ? buildTargetStop(KITCHEN_TARGET, KITCHEN_ANGLED_ART, CATALOG, run.profileFor(), (k) => this.assets.info(k) ?? {}, seed, { playouts: 60, sizes: ANGLED_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k] })
         : new LevelGenerator(CATALOG, room.pool, { playouts: 60, ...this.placing(run.area, style) }).generate(seed, forView(run.profileFor(), view, width, this.wideItem(run.area)));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(`${seed}:${room.rule}`));
       const spec = angled ? ruled.spec : { ...ruled.spec, furniture: sceneFurniture(run.area, style, view, width), width };

@@ -388,7 +388,7 @@ export class BoardView {
       // Undo the item's lean (and its mirror) to test the tap against the art.
       const t = -(it.tilt ?? 0);
       const dx = p.x - c.x;
-      const dy = p.y - c.y;
+      const dy = (p.y - c.y) / (it.squash ?? 1);
       const lx = (dx * Math.cos(t) - dy * Math.sin(t)) * (it.flip ? -1 : 1);
       const ly = dx * Math.sin(t) + dy * Math.cos(t);
       if (!this.assets.get(it.kind).hitsLocal(lx / scale, ly / scale)) continue;
@@ -561,6 +561,7 @@ export class BoardView {
       const free = pile.isFree(it.id);
       ctx.save();
       ctx.translate(x, c.y);
+      if (it.squash) ctx.scale(1, it.squash);
       if (it.tilt) ctx.rotate(it.tilt * (intro < 1 ? intro : 1));
       if (it.flip) ctx.scale(-1, 1);
       if (peeking) {

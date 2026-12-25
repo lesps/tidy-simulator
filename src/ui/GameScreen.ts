@@ -765,9 +765,20 @@ export class GameScreen implements Screen {
    * rows run on into the status bar and home bar areas, until art with room for them is drawn.
    */
   private drawRoom(ctx: CanvasRenderingContext2D): void {
-    const bg = this.app.assets.get(this.mode.background);
     const cam = this.board.camX;
     const b: Insets = this.bleed ?? { top: 0, right: 0, bottom: 0, left: 0 };
+    const own = this.level.backdrop;
+    if (own) {
+      // The room's own backdrop, bleed and all, scrolled with the room; its edges run on past the bleed.
+      const art = this.app.assets.get(own.sprite);
+      const x = Math.round(own.x - cam);
+      art.draw(ctx, x, own.y, 1);
+      const below = own.y + art.h;
+      if (below < FRAME_TOTAL + b.bottom) art.drawSlice(ctx, 0, art.h - 2, art.w, 2, x, below - 1, art.w, FRAME_TOTAL + b.bottom - below + 2);
+      if (own.y > -b.top) art.drawSlice(ctx, 0, 0, art.w, 2, x, -b.top - 2, art.w, own.y + b.top + 4);
+      return;
+    }
+    const bg = this.app.assets.get(this.mode.background);
     const step = Math.max(VIEW_W, bg.w || VIEW_W);
     const h = bg.h || VIEW_H;
     const bottom = FRAME_TOTAL + b.bottom;

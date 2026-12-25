@@ -9,7 +9,7 @@ import type { FurnitureData } from '../core/Level';
 import type { ItemCatalog } from '../core/ItemCatalog';
 import type { DifficultyProfile } from './DifficultyCurve';
 import { Rng } from './Rng';
-import { CAMERA, floorSurface, Piece, project, ROOM_DEPTH, standInLayers, Surface, surfacesOf, thingKey } from './Angled';
+import { CAMERA, drawKey, floorSurface, Piece, project, ROOM_DEPTH, standInLayers, Surface, surfacesOf, thingKey } from './Angled';
 import { buildSceneStop, ComposedSlot, SceneStop, SpriteArt } from './SceneStop';
 
 /** One slot of a scene file, relative to the front-left of the scene's footprint, in room px. */
@@ -215,4 +215,122 @@ export function buildAngledStop(
     width: area.width,
   });
   return { ...stop, composition: c };
+}
+
+/** The art side's finished area: its pieces as rendered layers and its slots in world and screen px. */
+export interface AngledTarget {
+  slots: {
+    piece: string;
+    surface: string;
+    id: string;
+    pose: string;
+    lean: number;
+    px: number;
+    accepts: string[];
+    world: [number, number, number];
+    screen: [number, number];
+    n: number;
+    scene: string;
+  }[];
+}
+
+export interface AngledArt {
+  /** The room's backdrop: a file wider and taller than the room by its bleed (left, top). */
+  background?: { id: string; bleed: [number, number] };
+  pieces: {
+    name: string;
+    X: number;
+    Y: number;
+    d: number;
+    split: boolean;
+    x: number;
+    y: number;
+    w: number;
+    hpx: number;
+    layers: { layer: 'body' | 'front'; id: string }[];
+    surfaces: Record<string, [number, number, number, number, number]>;
+  }[];
+}
+
+/** Lying flat, drawn from the front: squashed to the floor's 0.72 after turning. Discs are drawn as they are. */
+export const SQUASHED = new Set(['cutter_star', 'cutter_heart', 'cutter_gingerbread', 'cutter_fluted', 'oven_mitt', 'rolling_pin', 'wooden_spoon', 'whisk', 'spoon', 'fork', 'knife', 'spatula', 'ladle', 'bread_baguette', 'banana']);
+
+/** What sits in a bag, a crate or on a piece's lower shelf goes before the piece's front. */
+const LOW = new Set(['inside', 'shelf', 'lower', 'under']);
+
+/**
+ * The slots and furniture layers of the art side's finished area, with draw keys: the floor holds a thing
+ * at its own depth; a piece holds it at its front, its body drawn first, then what's inside it or low on
+ * it, then its front, then what stands on top; a thing resting on another goes just after it.
+ */
+export function targetComposition(target: AngledTarget, art: AngledArt): { slots: ComposedSlot[]; furniture: FurnitureData[] } {
+  const pieces = new Map(art.pieces.map((p) => [p.name, p]));
+  const frontH = (p: AngledArt['pieces'][number]) => {
+    const low = Object.entries(p.surfaces).filter(([k]) => LOW.has(k)).map(([, s]) => s[4]);
+    const top = Object.entries(p.surfaces).filter(([k]) => !LOW.has(k)).map(([, s]) => s[4]);
+    return top.length ? (Math.max(0, ...low) + Math.min(...top)) / 2 : 999;
+  };
+  const furniture: FurnitureData[] = art.pieces.map((p) => {
+    const under = p.name === 'rug';
+    return {
+      sprite: p.layers[0]!.id,
+      x: p.x,
+      y: p.y,
+      w: p.w,
+      h: p.hpx,
+      layers: p.layers.map((l) => ({ sprite: l.id, under, z: l.layer === 'body' ? drawKey(p.Y, 0, 0) : drawKey(p.Y, frontH(p), 0) })),
+    };
+  });
+  const sorted = [...target.slots].sort((a, b) => a.world[2] - b.world[2]);
+  const keyOf = new Map<number, number>();
+  const slots: ComposedSlot[] = [];
+  for (const s of sorted) {
+    const [x, y, z] = s.world;
+    const p = pieces.get(s.piece);
+    const sz = p?.surfaces[s.surface]?.[4] ?? 0;
+    const stacked = z > sz + 0.5;
+    // What it rests on: the nearest slot under it on the same surface.
+    const host = stacked
+      ? sorted
+          .filter((o) => o.piece === s.piece && o.surface === s.surface && o.world[2] < z - 0.25 && Math.hypot(o.world[0] - x, o.world[1] - y) < 26)
+          .sort((a, b) => Math.hypot(a.world[0] - x, a.world[1] - y) - Math.hypot(b.world[0] - x, b.world[1] - y))[0]
+      : undefined;
+    const base = p ? drawKey(p.Y, sz, 500 - (y - p.Y)) : drawKey(y, 0, 500);
+    const key = host && keyOf.has(host.n) ? keyOf.get(host.n)! + 0.01 + (z - host.world[2]) * 0.001 : base;
+    keyOf.set(s.n, key);
+    const flat = s.pose === 'flat' || s.pose === 'disc' || (s.pose === 'long' && SQUASHED.has(s.id));
+    slots.push({
+      fill: s.id,
+      x: s.screen[0],
+      y: s.screen[1],
+      layer: stacked ? 2 : 1,
+      pose: s.pose,
+      lean: s.lean,
+      kinds: s.accepts,
+      size: s.px,
+      anchor: flat ? 'centre' : 'base',
+      z: key,
+      required: false,
+      inside: !!p && p.split && LOW.has(s.surface),
+      slot: `n${s.n}`,
+      squash: (s.pose === 'flat' || s.pose === 'long') && SQUASHED.has(s.id) ? CAMERA.dy : undefined,
+    });
+  }
+  return { slots, furniture };
+}
+
+/** A stop from the art side's finished area: its own room, with the scene builder's filling, baskets and band. */
+export function buildTargetStop(
+  target: AngledTarget,
+  art: AngledArt,
+  catalog: ItemCatalog,
+  profile: DifficultyProfile,
+  artOf: (kind: string) => SpriteArt,
+  seed: string,
+  opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined } = {},
+): SceneStop {
+  const c = targetComposition(target, art);
+  const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: 640 });
+  if (art.background) stop.spec.backdrop = { sprite: art.background.id, x: -art.background.bleed[0], y: -art.background.bleed[1] };
+  return stop;
 }

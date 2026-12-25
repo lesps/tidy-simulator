@@ -42,6 +42,8 @@ export interface ComposedSlot {
   slot?: string;
   /** Another slot's id that takes the same kind. */
   twin?: string;
+  /** Lying flat at the angled camera: drawn this tall after its lean. */
+  squash?: number;
 }
 
 export interface ComposedScene {
@@ -138,12 +140,14 @@ export function buildSceneStop(
   let outOfOrder = profile.outOfOrder;
   let window = profile.window;
   let traySlack = profile.traySlack;
+  // Still too hard with everything eased: a shorter stop, a tenth fewer things at a time.
+  let thin = 1;
   let best: SceneStop | null = null;
   const miss = (g: Grade) => Math.max(lo - g.threeStarRate, g.threeStarRate - hi, 0);
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const r = rng.fork(`attempt${attempt}`);
     // A miss keeps the same harder or easier settings and tries other fillings.
-    const { items, kept } = fill(keepSlots(slots, profile.t, r), catalog, artOf, opts, r);
+    const { items, kept } = fill(keepSlots(slots, profile.t, r, thin), catalog, artOf, opts, r);
     if (items.length < 6) continue;
     const built = basketsFor(items, { ...profile, outOfOrder, window, traySlack }, r);
     if (!built) continue;
@@ -172,6 +176,7 @@ export function buildSceneStop(
     } else if (window < profile.window) window++;
     else if (traySlack < profile.traySlack) traySlack++;
     else if (outOfOrder > 0) outOfOrder = Math.max(0, outOfOrder - 0.1);
+    else if (thin > 0.6) thin -= 0.1;
   }
   if (!best) throw new Error(`could not build a stop from scenes for ${seed}`);
   return best;
@@ -202,8 +207,8 @@ function furnish(area: ComposedArea, items: readonly Item[], slots: readonly Com
 }
 
 /** The slots a stop fills: all the required ones and most of the rest. */
-function keepSlots(slots: readonly ComposedSlot[], t: number, rng: Rng): ComposedSlot[] {
-  const share = KEEP_LOW + (1 - KEEP_LOW) * t;
+function keepSlots(slots: readonly ComposedSlot[], t: number, rng: Rng, thin = 1): ComposedSlot[] {
+  const share = (KEEP_LOW + (1 - KEEP_LOW) * t) * thin;
   return slots.filter((s) => s.required || rng.chance(share));
 }
 
@@ -234,7 +239,7 @@ export function drawnBox(it: Item, art: SpriteArt): { left: number; right: numbe
   const pts = [[b[0]!, b[1]!], [b[2]!, b[1]!], [b[0]!, b[3]!], [b[2]!, b[3]!]].map(([x, y]) => {
     const dx = (x! - ax!) * k * (it.flip ? -1 : 1);
     const dy = (y! - ay!) * k;
-    return [PILE_X + it.x * PILE_W + dx * Math.cos(t) - dy * Math.sin(t), PILE_Y + it.y * PILE_W + dx * Math.sin(t) + dy * Math.cos(t)];
+    return [PILE_X + it.x * PILE_W + dx * Math.cos(t) - dy * Math.sin(t), PILE_Y + it.y * PILE_W + (dx * Math.sin(t) + dy * Math.cos(t)) * (it.squash ?? 1)];
   });
   const xs = pts.map((p) => p[0]!);
   const ys = pts.map((p) => p[1]!);
@@ -288,6 +293,7 @@ function fill(
     const lean = s.lean + (rng.next() - 0.5) * (s.inside ? 4 : 6);
     if (Math.abs(lean) > 0.5) it.tilt = (lean * Math.PI) / 180;
     if (s.flip) it.flip = true;
+    if (s.squash) it.squash = s.squash;
     // Its shadow sits where it meets what's under it: under a standing thing's base, under the middle of one lying down.
     it.ground = s.anchor === 'base' ? base : Math.min(drawnBox(it, art).bottom - 2, (PILE_Y + y * PILE_W) + hh * PILE_W * 0.3) / PILE_W - PILE_Y / PILE_W;
     placed.push({ s, it });

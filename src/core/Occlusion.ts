@@ -11,6 +11,26 @@ function inPoly(poly: readonly (readonly [number, number])[], x: number, y: numb
   return inside;
 }
 
+/** Each layer sprite's solid pixels, one bit per room px from its top-left: where it hides and takes taps. */
+const MASKS = new Map<string, { w: number; h: number; bits: Uint8Array }>();
+
+export function registerMask(sprite: string, w: number, h: number, base64: string): void {
+  const raw = typeof atob === 'function' ? atob(base64) : Buffer.from(base64, 'base64').toString('binary');
+  const bits = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bits[i] = raw.charCodeAt(i);
+  MASKS.set(sprite, { w, h, bits });
+}
+
+function maskHits(sprite: string, x: number, y: number): boolean | null {
+  const m = MASKS.get(sprite);
+  if (!m) return null;
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  if (i < 0 || j < 0 || i >= m.w || j >= m.h) return false;
+  const n = j * m.w + i;
+  return (m.bits[n >> 3]! & (1 << (n & 7))) !== 0;
+}
+
 /**
  * Whether an angled piece's layer drawn over draw order `z` covers the room point (x, y): a tap there
  * lands on the furniture, and a thing drawn there can't be seen.
@@ -20,6 +40,13 @@ export function furnitureOver(furniture: readonly FurnitureData[], x: number, y:
     if (!f.layers || x < f.x - 2 || x > f.x + f.w + 2 || y < f.y - 2 || y > f.y + f.h + 2) continue;
     for (const l of f.layers) {
       if (l.under || l.z <= z) continue;
+      if (l.sprite) {
+        const hit = maskHits(l.sprite, x - f.x, y - f.y);
+        if (hit !== null) {
+          if (hit) return true;
+          continue;
+        }
+      }
       if (l.faces?.some((face) => inPoly(face.poly, x, y))) return true;
     }
   }
@@ -48,7 +75,7 @@ export function hiddenByFurniture(p: Placed, z: number, furniture: readonly Furn
   for (let k = 0; k < s.pts.length; k += 2) {
     const u = s.pts[k]! * fl * p.r * PILE_W;
     const v = s.pts[k + 1]! * p.r * PILE_W;
-    if (furnitureOver(furniture, cx + u * c - v * n, cy + u * n + v * c, z)) hid++;
+    if (furnitureOver(furniture, cx + u * c - v * n, cy + (u * n + v * c) * (p.squash ?? 1), z)) hid++;
   }
   return hid / (s.pts.length / 2);
 }

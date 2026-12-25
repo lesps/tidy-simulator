@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../src/data/catalog';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { drawKey, project, standInLayers, surfacesOf, thingKey, type Piece } from '../src/gen/Angled';
-import { buildAngledStop, compose } from '../src/gen/AngledStop';
-import { KITCHEN_ANGLED } from '../src/data/kitchenAngled';
+import { buildAngledStop, buildTargetStop, compose, targetComposition } from '../src/gen/AngledStop';
+import { ANGLED_SIZES, KITCHEN_ANGLED, KITCHEN_ANGLED_ART, KITCHEN_TARGET } from '../src/data/kitchenAngled';
 import { replay } from '../src/gen/RoomRules';
 import { Rng } from '../src/gen/Rng';
 import { Level } from '../src/core/Level';
@@ -23,9 +23,9 @@ const shelf: Piece = { id: 's', shape: 'shelf', x0: 400, x1: 550, d0: 300, d1: 3
 
 describe('angled camera', () => {
   it('draws front faces flat: depth moves things right and up, height moves them up', () => {
-    expect(project(100, 0, 0)).toEqual({ x: 100, y: 660 });
-    expect(project(100, 100, 0)).toEqual({ x: 120, y: 588 });
-    expect(project(100, 100, 50)).toEqual({ x: 120, y: 538 });
+    expect(project(100, 0, 0)).toEqual({ x: 100, y: 690 });
+    expect(project(100, 100, 0)).toEqual({ x: 120, y: 618 });
+    expect(project(100, 100, 50)).toEqual({ x: 120, y: 568 });
   });
 
   it('draws what is behind first: under a table, its front, on its top, then the floor in front', () => {
@@ -114,5 +114,39 @@ describe('angled stops from stories', () => {
     // An old save, without layers, still loads and draws its furniture under everything.
     const old = Level.fromState(JSON.parse(JSON.stringify({ ...lv.toState(), furniture: [{ sprite: 'furn_table_a', x: 10, y: 300, w: 120, h: 80, top: true }] })));
     expect(old.furniture[0]!.layers).toBeUndefined();
+  });
+});
+
+describe("the art side's finished angled Kitchen", () => {
+  const made = (t: number, seed: string) =>
+    buildTargetStop(KITCHEN_TARGET, KITCHEN_ANGLED_ART, CATALOG, curve.profileAt(t), art, `target:${t}:${seed}`, { playouts: 32, sizes: ANGLED_SIZES, poseOf: (k) => KITCHEN_INTENT.pose[k] });
+  const runs = [0.2, 0.8].flatMap((t) => ['a', 'b'].map((s) => made(t, s)));
+
+  it('draws a piece body, then what is inside or low on it, then its front, then what stands on top', () => {
+    const { slots, furniture } = targetComposition(KITCHEN_TARGET, KITCHEN_ANGLED_ART);
+    const table = furniture.find((f) => f.sprite.includes('worktable'))!;
+    const [body, front] = table.layers!;
+    const on = (surface: string) => KITCHEN_TARGET.slots.filter((s) => s.piece === 'table' && s.surface === surface).map((s) => slots.find((c) => c.slot === `n${s.n}`)!.z!);
+    expect(on('shelf').every((z) => z > body!.z && z < front!.z)).toBe(true);
+    expect(on('top').every((z) => z > front!.z)).toBe(true);
+  });
+
+  it('clears, stays in reach and in view, and lands in the band at most stops', () => {
+    for (const s of runs) {
+      expect(replay(s.spec, s.witness)).not.toBeNull();
+      expect(s.spec.backdrop?.sprite).toBe('ang_bg_kitchen');
+      const lv = Level.fromSpec(s.spec);
+      for (const it of lv.pile.items()) expect(hiddenByFurniture(it, it.z, lv.furniture)).toBeLessThanOrEqual(MAX_HIDDEN);
+    }
+    expect(runs.filter((s) => s.inBand).length).toBeGreaterThanOrEqual(runs.length - 1);
+  }, 240000);
+
+  it('takes a tap on a solid part of a furniture layer drawn over a thing', () => {
+    const lv = Level.fromSpec(runs[0]!.spec);
+    const table = lv.furniture.find((f) => f.sprite.includes('worktable'))!;
+    const front = table.layers![1]!;
+    // The worktable's top, in the middle of its front edge.
+    expect(furnitureOver([table], table.x + table.w * 0.45, table.y + table.h * 0.3, front.z - 0.5)).toBe(true);
+    expect(furnitureOver([table], table.x + table.w * 0.45, table.y + table.h * 0.3, front.z + 0.5)).toBe(false);
   });
 });

@@ -26,6 +26,8 @@ export interface ItemData {
   ground?: number;
   /** Which of the area's surfaces it rests on, by index. Looks only. */
   surface?: number;
+  /** Lying flat at the angled camera: drawn this tall after its lean (the floor's 0.72). Covering and taps follow it. */
+  squash?: number;
 }
 
 export class Item implements ItemData {
@@ -37,6 +39,7 @@ export class Item implements ItemData {
   tilt?: number;
   ground?: number;
   surface?: number;
+  squash?: number;
 
   constructor(
     readonly id: number,
@@ -57,6 +60,7 @@ export class Item implements ItemData {
     if (d.tilt) it.tilt = d.tilt;
     if (d.ground !== undefined) it.ground = d.ground;
     if (d.surface !== undefined) it.surface = d.surface;
+    if (d.squash) it.squash = d.squash;
     return it;
   }
 
@@ -87,6 +91,7 @@ export class Item implements ItemData {
     if (this.tilt) d.tilt = this.tilt;
     if (this.ground !== undefined) d.ground = this.ground;
     if (this.surface !== undefined) d.surface = this.surface;
+    if (this.squash) d.squash = this.squash;
     return d;
   }
 }

@@ -88,6 +88,14 @@ export interface LevelLayout {
   furniture?: FurnitureData[];
   /** How wide the room is in view pixels, when it's wider than the screen and scrolls. */
   width?: number;
+  /** The room's own backdrop and where its top-left sits in room px (the angled camera's, with its bleed). */
+  backdrop?: Backdrop;
+}
+
+export interface Backdrop {
+  sprite: string;
+  x: number;
+  y: number;
 }
 
 /** A level part-way through, as plain data, so it can be saved and picked up again later. */
@@ -105,6 +113,7 @@ export interface LevelState {
   categories?: Record<string, string>;
   furniture?: FurnitureData[];
   width?: number;
+  backdrop?: Backdrop;
   /** What went into each basket slot, when a level has category slots. */
   got?: (string | null)[][];
 }
@@ -121,6 +130,8 @@ export class Level {
   furniture: FurnitureData[] = [];
   /** How wide the room is in view pixels: the screen's 360, or more for a room that scrolls. Drawn only. */
   width = ROOM_W;
+  /** The room's own backdrop, when it has one; otherwise the area's. Drawn only. */
+  backdrop?: Backdrop;
 
   constructor(
     readonly pile: LayeredPile,
@@ -138,11 +149,12 @@ export class Level {
       new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w, undefined, boxes.has(i), spec.categories)), spec.window),
       new Tray(spec.trayCapacity),
       spec.containers,
-    ).withFurniture(spec.furniture, spec.width);
+    ).withFurniture(spec.furniture, spec.width, spec.backdrop);
   }
 
-  private withFurniture(furniture: FurnitureData[] | undefined, width?: number): Level {
+  private withFurniture(furniture: FurnitureData[] | undefined, width?: number, backdrop?: Backdrop): Level {
     this.furniture = (furniture ?? []).map((f) => ({ ...f }));
+    if (backdrop) this.backdrop = { ...backdrop };
     this.width = width && width > ROOM_W ? width : ROOM_W;
     return this;
   }
@@ -156,8 +168,9 @@ export class Level {
   }
 
   /** Adds the room-rule fields to a layout or state only when the level has them. */
-  private extras(): { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[]; width?: number } {
-    const out: { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[]; width?: number } = {};
+  private extras(): { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[]; width?: number; backdrop?: Backdrop } {
+    const out: { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[]; width?: number; backdrop?: Backdrop } = {};
+    if (this.backdrop) out.backdrop = { ...this.backdrop };
     if (this.furniture.length) out.furniture = this.furniture.map((f) => ({ ...f }));
     if (this.width > ROOM_W) out.width = this.width;
     const boxes = this.boxIds();
@@ -206,7 +219,7 @@ export class Level {
       new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled, boxes.has(i), s.categories, s.got?.[i])), s.window),
       new Tray(s.trayCapacity, s.tray.map((e) => ({ ...e }))),
       s.containers,
-    ).withFurniture(s.furniture, s.width);
+    ).withFurniture(s.furniture, s.width, s.backdrop);
     for (const it of parked) level.parked.set(it.id, it);
     level.overflowCount = s.overflows;
     level.wasRescued = s.rescued;
@@ -391,7 +404,7 @@ export class Level {
   }
 
   clone(): Level {
-    const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone(), this.containerList()).withFurniture(this.furniture, this.width);
+    const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone(), this.containerList()).withFurniture(this.furniture, this.width, this.backdrop);
     copy.overflowCount = this.overflowCount;
     copy.wasRescued = this.wasRescued;
     for (const [id, it] of this.parked) copy.parked.set(id, it.clone());
