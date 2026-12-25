@@ -216,7 +216,14 @@ export class RunScreen extends MenuScreen {
       Text.draw(ctx, tag.name, tx + 22, y + 48, { size: 12, align: 'left', color: tag.hardness > 0 ? '#b8462b' : '#3c8545' });
       tx += 28 + Text.width(ctx, tag.name, 12);
     }
-    Text.draw(ctx, note, tx, y + 48, { size: 12, weight: 600, align: 'left', color: '#4a3a46', maxW: X + W - 10 - tx });
+    // A long badge line wraps onto a second line under the badge, rather than running off the card.
+    const room2 = X + W - 12 - tx;
+    if (Text.width(ctx, note, 12, 600) <= room2) Text.draw(ctx, note, tx, y + 48, { size: 12, weight: 600, align: 'left', color: '#4a3a46' });
+    else {
+      const [first, ...rest] = Text.wrap(ctx, note, room2, 11);
+      Text.draw(ctx, first ?? '', tx, y + 46, { size: 11, weight: 600, align: 'left', color: '#4a3a46' });
+      Text.draw(ctx, rest.join(' '), X + 56, y + 60, { size: 11, weight: 600, align: 'left', color: '#4a3a46', maxW: W - 68 });
+    }
   }
 
   /** The whole route: a column per stop, done ones green with their stars, the path so far drawn bold. */

@@ -750,6 +750,9 @@ export class GameScreen implements Screen {
     else quiet.forEach((a, i) => buttons.push(new Button(70 + i * 115, y, 105, 36, a.label, a.run, QUIET)));
     this.overlay = new ButtonGroup(buttons);
     this.overlayAt = this.now;
+    // Nothing floats behind a card: words still in the air go, and none show while it's open.
+    this.fx.clearWords();
+    this.toast = null;
     if (!this.lost && !this.autoplay && !this.breakPart && !Motion.reduced) this.fx.confetti(VIEW_W);
     this.overlayBottom = Math.max(...buttons.map((b) => b.y + b.h)) + 22;
   }
@@ -773,6 +776,8 @@ export class GameScreen implements Screen {
     ctx.translate(shake, 0);
     this.board.draw(ctx);
     ctx.restore();
+    // Words that come due after a card opened (a find, a combo) never float behind it.
+    if (this.overlay) this.fx.clearWords();
     this.fx.draw(ctx, (t, x, y, size, color) => {
       // Floating words stay on screen, shrunk a little if a long name needs it.
       const maxW = VIEW_W - 24;

@@ -81,8 +81,15 @@ export class Fx {
     }
   }
 
+  /** Floating words; a new line takes the place of one still floating at about the same spot, so they never pile up. */
   say(text: string, at: Point, color = '#fffdf7', size = 18): void {
+    this.floats = this.floats.filter((f) => Math.abs(f.y - at.y) > 24 || Math.abs(f.x - at.x) > 140);
     this.floats.push({ text, x: at.x, y: at.y, born: this.now, color, size });
+  }
+
+  /** Takes every floating word away, before a card opens over the board. */
+  clearWords(): void {
+    this.floats = [];
   }
 
   get idle(): boolean {

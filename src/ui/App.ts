@@ -2,17 +2,19 @@ import { ItemCatalog } from '../core/ItemCatalog';
 import { Level, ROOM_W } from '../core/Level';
 import { ROOM_INTENT } from '../data/intent';
 import { CATALOG } from '../data/catalog';
-import { KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES } from '../data/kitchenAngled';
-import { BIG_ROOM, buildTargetStop, planArea, planFor, type AngledArea } from '../gen/AngledStop';
+import { KITCHEN_ANGLED, PLAN_SIZES } from '../data/kitchenAngled';
+import { type AngledArea } from '../gen/AngledStop';
+import { buildBigStop } from '../gen/BigStop';
+import type { DifficultyProfile } from '../gen/DifficultyCurve';
+import type { SceneStop } from '../gen/SceneStop';
 
-/** The angled camera, on only for a look while it's built: `?angled` in the address. */
 /** The area played as the big angled room. */
 const BIG_AREA = 'kitchen:counter';
 /** The Kitchen counter is the big angled room; `?flat` in the address plays it the old way. */
 const angledOn = () => !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('flat'));
 import { RUN_ROOMS } from '../data/rooms';
 import { DifficultyCurve } from '../gen/DifficultyCurve';
-import { GENERATOR_VERSION, LevelGenerator, TOP_SCALE } from '../gen/LevelGenerator';
+import { GENERATOR_VERSION, LevelGenerator, TOP_SCALE, type LevelSpec } from '../gen/LevelGenerator';
 import { Rng } from '../gen/Rng';
 import { forView, pileSurfaces, roomPieces, sceneFurniture, SCENE_ITEM, spriteId, StyleId, View, WIDE_ITEM, WIDE_SCENES } from '../data/furniture';
 import { applyRule } from '../gen/RoomRules';
@@ -335,32 +337,72 @@ export class App {
     };
   }
 
+  /**
+   * The big room's stop, built in a worker where the browser has them so the screen keeps moving
+   * while it's made (a few seconds on a phone); here and now otherwise.
+   */
+  private bigStop(seed: string, profile: DifficultyProfile): Promise<SceneStop> {
+    const artOf = (k: string) => this.assets.info(k) ?? {};
+    if (typeof Worker === 'undefined') return Promise.resolve(buildBigStop(seed, profile, artOf));
+    return new Promise((resolve) => {
+      let worker: Worker;
+      try {
+        worker = new Worker(new URL('../gen/bigStopWorker.ts', import.meta.url), { type: 'module' });
+      } catch {
+        return resolve(buildBigStop(seed, profile, artOf));
+      }
+      const kinds = [...CATALOG.all().map((k) => k.id), ...Object.keys(PLAN_SIZES)];
+      const done = (stop: SceneStop | null) => {
+        worker.terminate();
+        resolve(stop ?? buildBigStop(seed, profile, artOf));
+      };
+      worker.onmessage = (e: MessageEvent<{ stop?: SceneStop }>) => done(e.data.stop ?? null);
+      worker.onerror = () => done(null);
+      worker.postMessage({ seed, profile, art: this.assets.itemInfos(kinds) });
+    });
+  }
+
   /** Makes the level for the run's current stop and starts it. */
   playStop(): void {
     const run = this.run;
     if (!run || run.state.status !== 'map') return;
+    if (this.angledOf(run.area)) {
+      // The big room takes a few seconds: the loading screen keeps moving while a worker builds it.
+      const seed = run.seedFor();
+      this.loading = 'Getting the room ready…';
+      this.bigStop(seed, run.profileFor())
+        .then((made) => {
+          if (this.run !== run || run.state.status !== 'map') return;
+          this.show(this.startStop(run, made, true));
+        })
+        .catch((e) => {
+          console.error(e);
+          this.loading = null;
+          this.home();
+        });
+      return;
+    }
     this.after('Making a mess…', () => {
       const room = this.roomOf(run.area) ?? RUN_ROOMS[0]!;
       const seed = run.seedFor();
       const style = this.meta.styleFor(room.id);
       const view = this.viewOf(run.area);
       const width = this.widthOf(run.area);
-      const angled = this.angledOf(run.area);
-      const made = angled
-        ? (() => {
-            // One of the room plans by the seed, the whole of it as one big room to look around.
-            const { target, art } = planArea(KITCHEN_SET, planFor(KITCHEN_SET, seed), ...BIG_ROOM);
-            return buildTargetStop(target, art, CATALOG, run.profileFor(), (k) => this.assets.info(k) ?? {}, seed, { playouts: 48, sizes: PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k] });
-          })()
-        : new LevelGenerator(CATALOG, room.pool, { playouts: 60, ...this.placing(run.area, style) }).generate(seed, forView(run.profileFor(), view, width, this.wideItem(run.area)));
+      const made = new LevelGenerator(CATALOG, room.pool, { playouts: 60, ...this.placing(run.area, style) }).generate(seed, forView(run.profileFor(), view, width, this.wideItem(run.area)));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(`${seed}:${room.rule}`));
-      const spec = angled ? ruled.spec : { ...ruled.spec, furniture: sceneFurniture(run.area, style, view, width), width };
-      const session = new PlaySession(Level.fromSpec(run.withTools(spec)), run.held('undo'));
-      run.beginStop(session.toState(), GENERATOR_VERSION);
-      this.saveRun();
-      this.resume.save({ screen: 'run' });
-      return new GameScreen(this, new RunMode(this, run), session);
+      return this.startStop(run, { ...ruled, spec: { ...ruled.spec, furniture: sceneFurniture(run.area, style, view, width), width } }, false);
     });
+  }
+
+  /** Starts a made stop: tools applied, saved, and on screen. */
+  private startStop(run: Run, made: { spec: LevelSpec }, ruleIt: boolean): GameScreen {
+    const room = this.roomOf(run.area) ?? RUN_ROOMS[0]!;
+    const spec = ruleIt ? applyRule(room.rule, made as never, CATALOG, room.kinds, Rng.fromString(`${run.seedFor()}:${room.rule}`)).spec : made.spec;
+    const session = new PlaySession(Level.fromSpec(run.withTools(spec)), run.held('undo'));
+    run.beginStop(session.toState(), GENERATOR_VERSION);
+    this.saveRun();
+    this.resume.save({ screen: 'run' });
+    return new GameScreen(this, new RunMode(this, run), session);
   }
 
   // ---- other screens ----
@@ -459,6 +501,14 @@ export class App {
       ctx.fillStyle = 'rgba(42, 29, 44, 0.6)';
       ctx.fillRect(-b.left, -b.top - 60, VIEW_W + b.left + b.right, h + b.top + b.bottom + 120);
       Text.draw(ctx, this.loading, VIEW_W / 2, h / 2, { size: 20, color: '#fffdf7' });
+      // Three dots that keep bobbing while a level is made, so a long wait never looks frozen.
+      ctx.fillStyle = '#fffdf7';
+      for (let i = 0; i < 3; i++) {
+        const lift = Motion.reduced ? 0 : Math.max(0, Math.sin(now * 6 - i * 0.9)) * 6;
+        ctx.beginPath();
+        ctx.arc(VIEW_W / 2 + (i - 1) * 16, h / 2 + 30 - lift, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }

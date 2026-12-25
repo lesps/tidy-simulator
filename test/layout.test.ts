@@ -345,6 +345,20 @@ describe('text fits on an iPhone screen', () => {
     expect(report).toEqual({});
   });
 
+  it('the run map, with every badge on its stops', async () => {
+    const { STOP_TAGS } = await import('../src/data/route');
+    const app = await boot();
+    const report: Record<string, string[]> = {};
+    app.startRun();
+    for (const tag of STOP_TAGS) {
+      for (const node of app.run.state.route[0]) node.tag = tag.id;
+      app.openRun();
+      const p = problems(app);
+      if (p.length) report[tag.id] = p;
+    }
+    expect(report).toEqual({});
+  });
+
   it('every room, with the longest stop title', async () => {
     const { RUN_ROOMS } = await import('../src/data/rooms');
     const app = await boot();

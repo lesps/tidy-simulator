@@ -202,6 +202,16 @@ export class AssetLoader {
   }
 
   /** The manifest entry for a loaded sprite, for art that carries layout data. */
+  /** Every item's info as plain data, for a worker that lays out a level. */
+  itemInfos(ids: Iterable<string>): Record<string, SpriteInfo> {
+    const out: Record<string, SpriteInfo> = {};
+    for (const id of ids) {
+      const i = this.infos.get(id);
+      if (i) out[id] = i;
+    }
+    return out;
+  }
+
   info(id: string): SpriteInfo | undefined {
     return this.infos.get(id);
   }
