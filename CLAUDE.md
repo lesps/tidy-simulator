@@ -6,7 +6,7 @@ Ad-free tidying game (TypeScript, Vite, Canvas 2D, PWA). See README.md for how i
 
 - `npm test` runs all tests (Vitest + fast-check). `npm run test:deep` runs the property tests 10,000 times.
 - `npm run build` type-checks (`tsc --noEmit`) and builds to `dist/`.
-- Bump `GENERATOR_VERSION` in `src/gen/LevelGenerator.ts` whenever the generator's output changes for the same seed.
+- Bump `GENERATOR_VERSION` in `src/gen/LevelGenerator.ts` whenever the generator's output changes for the same seed. It no longer feeds the seed: `SEED_VERSION` does, so a bump restarts saved stops without reshuffling rooms the change didn't touch. Change `SEED_VERSION` only to reshuffle every room.
 - `npm run art -- <folder>` copies sprites named in that folder's `manifest.json` into `public/art`.
 
 ## Rules for changes

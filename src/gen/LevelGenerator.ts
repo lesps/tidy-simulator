@@ -14,6 +14,11 @@ import { fits, kept, themedPool, upOnly } from './Compose';
 
 /** Bump whenever generator output changes for the same seed. */
 export const GENERATOR_VERSION = 13;
+/**
+ * Mixed into every stop's seed. Kept apart from GENERATOR_VERSION so that restarting saved stops for a
+ * layout change in one room doesn't reshuffle every other room's mess; change it only to reshuffle them all.
+ */
+const SEED_VERSION = 12;
 
 /** The biggest an item is in the free heap, before scaling: a large item's footprint. */
 const HEAP_MAX_R = 0.11;
@@ -135,7 +140,7 @@ export class LevelGenerator {
   }
 
   private attempt(seed: string, profile: DifficultyProfile): GeneratedLevel {
-    const rng = Rng.fromString(`v${GENERATOR_VERSION}:${seed}`);
+    const rng = Rng.fromString(`v${SEED_VERSION}:${seed}`);
     const knobs: Knobs = { ...profile };
     if (this.intent && !this.freeHeap && knobs.baskets > this.sceneBaskets()) {
       // A stop cut down to what the room holds makes up the difference elsewhere: more digging ahead,
