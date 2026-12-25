@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.1 (2026-12-25)
+
+- Second pass on the Kitchen's scenes. Nothing edible, no fruit, eggs or glassware, and not the mixer, goes on the floor or the mat any more. Cutlery, spatulas and lollipops lie on their side. The open floor only holds cookware set down in a row, as if a cupboard's been emptied, at most two groups of it, and the washing up waits on the mat. Things on furniture sit inside its sides and stand inside a worktop's back edge rather than against the wall, and floor things don't reach up behind furniture. The same thing turns up close by only beside its twin on the same line, as a set.
+- Every piece of furniture gets a scene that suits it, so no shelf, stool or chair stands bare, and tables and worktops take the biggest share as dense displays. A stop's things come only from its scenes. The Kitchen areas gain furnished surface: a pantry shelf by the island, a worktop and a second crate in the pantry, a crate by the breakfast table.
+- Kitchen stops are shorter: about 50 to 80 things, as many as the furniture holds without things on the floor. In a 60-run simulation they averaged 52 moves instead of 79 in 0.19.0, with 2.06 stars a stop against 2.20 and 18 runs won against 19. Seven of nine test stops were in band.
+
 ## 0.19.0 (2026-12-25)
 
 - The Kitchen is built from scenes, as Spencer asked: still made fresh every stop, but with things put down on purpose. Every Kitchen item has a natural pose (mugs, jars and muffins stand up straight; plates, cutters and boards lie flat; cutlery points any way), and only about one upright thing in 40 lies tipped over, on the floor. Each stop is about three or four kinds of scene (baking round the mixer, breakfast, tea, bread, fruit, desserts on the cake stand, jelly moulds, a pantry row, cooking, washing up), each piece of furniture holds the scenes that suit it, and shelves hold rows of small things. Only plates, boards and towels hold other things, so nothing stands on a mug, and the covering comes from muffins on plates and things in front of other things. Food, glassware and the mixer stay off the floor.

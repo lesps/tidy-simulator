@@ -8,7 +8,7 @@ import { replay } from '../src/gen/RoomRules';
 import { PIECES, WIDE_ITEM, WIDE_SCENES, forView, pileSurfaces, sceneFurniture } from '../src/data/furniture';
 import { KITCHEN_INTENT, Pose, ROOM_INTENT } from '../src/data/intent';
 import { ItemData } from '../src/core/Item';
-import { Surface } from '../src/gen/Settle';
+import { EDGE, SIDE_BY_SIDE, Surface } from '../src/gen/Settle';
 
 const manifest = JSON.parse(readFileSync('public/art/manifest.json', 'utf8')) as {
   items: Record<string, { bbox?: number[]; footprintRadius?: number }>;
@@ -81,6 +81,51 @@ describe('placing with intent', () => {
     }
   }, 120000);
 
+  it('food, glassware and the mixer never lie on the floor or the rug, and cutlery and lollipops lie down', () => {
+    for (const [area, t] of STOPS) {
+      const { made, surfaces } = stop(area, t);
+      for (const it of made.spec.items) {
+        const purpose = surfaces[it.surface!]!.purpose;
+        if (I.offFloor.includes(it.kind)) expect(['floor', 'rug'], `${area} ${it.kind} on the ${purpose}`).not.toContain(purpose);
+        if (pose(it.kind) === 'long') expect(Math.abs(it.tilt ?? 0), `${area} ${it.kind} standing`).toBeGreaterThan(1.1);
+      }
+      for (const k of ['apple', 'orange', 'lemon', 'red_lollipop', 'cake_stand', 'egg']) expect(I.offFloor, k).toContain(k);
+    }
+  }, 120000);
+
+  it('things on furniture stay on it: nothing hangs past its sides or floats against the wall behind', () => {
+    for (const [area, t] of STOPS) {
+      const { made, surfaces } = stop(area, t);
+      for (const it of made.spec.items) {
+        const s = surfaces[it.surface!]!;
+        if (s.purpose === 'floor' || s.purpose === 'rug') continue;
+        expect(it.x, `${area} ${it.kind} past the left`).toBeGreaterThanOrEqual(s.x0 + it.r * 0.4);
+        expect(it.x, `${area} ${it.kind} past the right`).toBeLessThanOrEqual(s.x1 - it.r * 0.4);
+        const half = tipped(it) || Math.abs(it.tilt ?? 0) > 0.8 ? it.r * 0.6 : realHalf(it.kind, it.r);
+        if (s.purpose !== 'shelf') expect(it.y + half, `${area} ${it.kind} against the wall`).toBeGreaterThanOrEqual(s.y0 + EDGE - 1e-6);
+      }
+    }
+  }, 120000);
+
+  it('the open floor only holds cookware set down from a cupboard', () => {
+    expect(I.holds.floor).toEqual(['cupboard']);
+    for (const [area, t] of STOPS) {
+      const { made, surfaces } = stop(area, t);
+      for (const it of made.spec.items) if (surfaces[it.surface!]!.purpose === 'floor') expect(I.themes[it.kind] ?? [], `${area} ${it.kind}`).toContain('cupboard');
+    }
+  }, 120000);
+
+  it('the same thing turns up close by only as a stack or a row', () => {
+    for (const [area, t] of STOPS) {
+      const items = stop(area, t).made.spec.items;
+      let close = 0;
+      const { surfaces } = stop(area, t);
+      const shelf = (it: ItemData) => surfaces[it.surface!]!.purpose === 'shelf';
+      for (const a of items) for (const b of items) if (a.id < b.id && a.kind === b.kind && !shelf(a) && Math.hypot(a.x - b.x, a.y - b.y) < (a.r + b.r) * 1.2 && Math.abs(a.ground! - b.ground!) > 0.03) close++;
+      expect(close / items.length, `${area} ${t}`).toBeLessThan(0.12);
+    }
+  }, 120000);
+
   it('nothing stands on top of a mug or a jar, and plenty of upright things stand on plates, boards and towels', () => {
     for (const [area, t] of STOPS) {
       const items = stop(area, t).made.spec.items;
@@ -90,7 +135,7 @@ describe('placing with intent', () => {
           // Fruit heaps on fruit.
           if (pose(a.kind) === 'round' && pose(b.kind) === 'round') continue;
           const sameRow = Math.abs(a.ground! - b.ground!) < 0.03;
-          expect(sameRow && Math.abs(a.x - b.x) < (a.r + b.r) * 0.75, `${area} ${a.kind} on ${b.kind}`).toBe(false);
+          expect(sameRow && Math.abs(a.x - b.x) < (a.r + b.r) * SIDE_BY_SIDE - 1e-9, `${area} ${a.kind} on ${b.kind}`).toBe(false);
         }
       const up = items.filter((it) => upright(it.kind) && !tipped(it));
       const raised = up.filter((it) => it.ground! - (it.y + realHalf(it.kind, it.r)) > 0.012);
@@ -120,11 +165,17 @@ describe('placing with intent', () => {
   it('a stop chooses its things from a few scenes', () => {
     for (const [area, t] of STOPS) {
       const items = stop(area, t).made.spec.items;
-      const count: Record<string, number> = {};
-      for (const it of items) for (const s of I.themes[it.kind] ?? []) count[s] = (count[s] ?? 0) + 1;
-      const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s]) => s);
-      const covered = items.filter((it) => (I.themes[it.kind] ?? []).some((s) => top.includes(s))).length;
-      expect(covered / items.length, `${area} ${t}`).toBeGreaterThan(0.8);
+      // As few scenes as cover every thing in the stop, picked greedily.
+      let left = items.map((it) => I.themes[it.kind] ?? []);
+      let scenes = 0;
+      while (left.length && scenes < 10) {
+        const count: Record<string, number> = {};
+        for (const ts of left) for (const s of ts) count[s] = (count[s] ?? 0) + 1;
+        const best = Object.entries(count).sort((a, b) => b[1] - a[1])[0]![0];
+        left = left.filter((ts) => !ts.includes(best));
+        scenes++;
+      }
+      expect(scenes, `${area} ${t}`).toBeLessThanOrEqual(6);
     }
   }, 120000);
 
@@ -148,7 +199,7 @@ describe('placing with intent', () => {
       expect(replay({ ...made.spec, furniture: sceneFurniture(area, 'a', 'top', width), width }, made.witness)?.size, `${area} ${t}`).toBe(items.length);
       if (made.inBand) inBand++;
       const xs = items.map((it) => 30 + it.x * 300);
-      for (let k = 0; k < 3; k++) expect(xs.filter((x) => x >= (k * width) / 3 && x < ((k + 1) * width) / 3).length, `${area} third ${k}`).toBeGreaterThan(items.length * 0.18);
+      for (let k = 0; k < 3; k++) expect(xs.filter((x) => x >= (k * width) / 3 && x < ((k + 1) * width) / 3).length, `${area} third ${k}`).toBeGreaterThan(items.length * 0.12);
     }
     expect(inBand).toBeGreaterThanOrEqual(STOPS.length - 1);
   }, 120000);

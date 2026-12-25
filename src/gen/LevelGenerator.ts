@@ -10,10 +10,10 @@ import { Grade, Grader } from './Grader';
 import { Rng } from './Rng';
 import { Settler, Surface } from './Settle';
 import { RoomIntent } from '../data/intent';
-import { fits, themedPool } from './Compose';
+import { fits, kept, themedPool, upOnly } from './Compose';
 
 /** Bump whenever generator output changes for the same seed. */
-export const GENERATOR_VERSION = 10;
+export const GENERATOR_VERSION = 11;
 
 /** The biggest an item is in the free heap, before scaling: a large item's footprint. */
 const HEAP_MAX_R = 0.11;
@@ -27,7 +27,17 @@ export const TOP_SCALE = 0.84;
  * floor: things overlap and stand on plates, but don't heap. Past it a stop has fewer baskets, and
  * its difficulty comes from what's hidden under what.
  */
-const SCENE_PACK = 1.9;
+const SCENE_PACK = 1.3;
+/** Built from scenes, a stop has at most this many plates, boards or towels of one kind, and this many of anything else. */
+const MAX_COPIES = 5;
+const MAX_COPIES_UPRIGHT = 3;
+/** At most this many groups on the open floor, of about this many things each (see `Compose`). */
+const FLOOR_GROUPS = 2;
+const PER_FLOOR_GROUP = 7;
+/** A worktop or table holds this many times as much as other furniture of the same area. */
+const TOP_PACK = 2;
+/** The open floor holds this share of what the same area of worktop does. */
+const FLOOR_PACK = 0.45;
 
 /** The pile area is 1 wide and this tall, in item-radius units. */
 export const PILE_HEIGHT = 1.2;
@@ -68,14 +78,22 @@ export class LevelGenerator {
   private readonly area: number;
   /** How the room's things are put down on purpose, when it's built from scenes. */
   private readonly intent?: RoomIntent;
-  /** The scenes the room's furniture holds. */
-  private readonly held: ReadonlySet<string>;
+  /** Kinds this stop left out because they found nowhere proper to go. */
+  private banned = new Set<string>();
+  /** How many baskets the stop asked to show, before any nudging. */
+  private window = 3;
+  /** The scenes each piece of the room's furniture holds. */
+  private readonly pieceHolds: readonly (readonly string[])[];
   /** The kinds a stop can choose from. */
   private readonly pool: readonly string[];
   /** About how many things the room's tops and floor hold, built from scenes. */
   private readonly room: number;
   /** How many of those the furniture holds, rather than the floor. */
   private readonly raised: number;
+  /** How many the open floor and the rugs hold. */
+  private low = 0;
+  /** How many of those the worktops, seats and stools hold, not counting shelves. */
+  private readonly tops: number;
 
   constructor(
     readonly catalog: ItemCatalog,
@@ -87,12 +105,18 @@ export class LevelGenerator {
     this.area = opts.area ?? 1;
     const surfaces = (opts.surfaces ?? []).filter((s) => s.x1 > s.x0 && s.y1 >= s.y0);
     this.intent = surfaces.length ? opts.intent : undefined;
-    this.room = surfaces.reduce((a, s) => a + this.holds(s), 0);
+    // The open floor holds a couple of groups at most, whatever its size.
+    const ground = Math.min(FLOOR_GROUPS * PER_FLOOR_GROUP, surfaces.filter((s) => s.purpose === 'floor').reduce((a, s) => a + this.holds(s), 0));
+    const rugs = surfaces.filter((s) => s.purpose === 'rug').reduce((a, s) => a + this.holds(s), 0);
     // Built from scenes, a room only has the things it has somewhere proper for: no mixer without a worktop.
     const it = this.intent;
-    this.held = new Set(it ? surfaces.flatMap((s) => it.holds[s.piece ?? 'floor'] ?? it.holds.floor ?? []) : []);
-    this.pool = it ? kindPool.filter((k) => surfaces.some((s) => fits(it.pose[k], catalog.get(k).size, s.purpose ?? 'floor', it.offFloor.includes(k)))) : kindPool;
+    const pieces = new Map(surfaces.map((s) => [s.piece ?? 'floor', it?.holds[s.piece ?? 'floor'] ?? it?.holds.floor ?? []]));
+    this.pieceHolds = [...pieces.values()].filter((h) => h.length > 0);
+    this.pool = it ? kindPool.filter((k) => surfaces.some((s) => fits(it.pose[k], catalog.get(k).size, s.purpose ?? 'floor', kept(it, k, s)))) : kindPool;
     this.raised = surfaces.filter((s) => s.purpose && s.purpose !== 'floor' && s.purpose !== 'rug').reduce((a, s) => a + this.holds(s), 0);
+    this.tops = surfaces.filter((s) => s.purpose && !['floor', 'rug', 'shelf'].includes(s.purpose)).reduce((a, s) => a + this.holds(s), 0);
+    this.low = (ground + rugs) * (it ? 1 : 0);
+    this.room = it ? this.raised + ground + rugs : surfaces.reduce((a, s) => a + this.holds(s), 0);
     this.settler = surfaces.length ? new Settler(surfaces, opts.halfHeight ?? ((_k, r) => r * 0.75), opts.aspect, this.intent, (k) => catalog.get(k).size) : null;
   }
 
@@ -111,13 +135,32 @@ export class LevelGenerator {
   private attempt(seed: string, profile: DifficultyProfile): GeneratedLevel {
     const rng = Rng.fromString(`v${GENERATOR_VERSION}:${seed}`);
     const knobs: Knobs = { ...profile };
-    if (this.intent && !this.freeHeap) knobs.baskets = Math.min(knobs.baskets, this.sceneBaskets());
+    if (this.intent && !this.freeHeap && knobs.baskets > this.sceneBaskets()) {
+      // A stop cut down to what the room holds makes up the difference elsewhere: more digging ahead,
+      // more hidden, and one basket fewer on show when it's lost half or more of its things.
+      const cut = 1 - this.sceneBaskets() / knobs.baskets;
+      knobs.baskets = this.sceneBaskets();
+      knobs.outOfOrder = Math.min(0.9, knobs.outOfOrder + cut * 0.4);
+      knobs.coverage = Math.min(0.95, knobs.coverage + cut * 0.3);
+      if (cut >= 0.5 && knobs.window > 2) knobs.window--;
+    }
+    this.window = profile.window;
+    this.banned = new Set();
     let best: GeneratedLevel | null = null;
     let tries = 0;
     for (let attempt = 0; attempt < (this.settler && !this.freeHeap ? 20 : 8) || (!best && attempt < 30); attempt++) {
       tries++;
       const built = this.build(seed, knobs, rng.fork(`attempt${attempt}`));
-      if (!built) continue;
+      if (!built) {
+        // Built from scenes, a stop that won't fit its room properly tries again without the kind that
+        // found nowhere to go (a mixer with no worktop free), or failing that, with a little less in it.
+        if (this.intent && !this.freeHeap) {
+          const stuck = this.settler!.stuck;
+          if (stuck && this.banned.size < 6) this.banned.add(stuck);
+          else knobs.baskets = Math.max(6, Math.round(knobs.baskets * 0.95));
+        }
+        continue;
+      }
       const grade = this.grader.grade(Level.fromSpec(built.spec), rng.fork(`grade${attempt}`));
       const [lo, hi] = profile.targetBand;
       const inBand = grade.threeStarRate >= lo && grade.threeStarRate <= hi;
@@ -139,8 +182,13 @@ export class LevelGenerator {
   /** About how many things a surface holds, built from scenes: a shelf board one row of them. */
   private holds(s: Surface): number {
     const r = 0.085 * this.itemScale;
-    if (s.purpose === 'shelf') return (s.x1 - s.x0) / (r * 1.7);
-    return (((s.x1 - s.x0) * (s.y1 - s.y0)) / (Math.PI * r * r)) * SCENE_PACK;
+    // A shelf board holds a row, or a back row and a front row where it's deep enough.
+    if (s.purpose === 'shelf') return ((s.x1 - s.x0) / (r * 1.7)) * (s.y1 - s.y0 > 0.035 ? 1.4 : 1);
+    // The open floor holds only what's been set down on it, so far less than a worktop.
+    const floor = s.purpose === 'floor' ? FLOOR_PACK : 1;
+    // A worktop or table is packed edge to edge: things on plates and boards and in front of each other.
+    const top = s.purpose === 'top' ? TOP_PACK : 1;
+    return (((s.x1 - s.x0) * (s.y1 - s.y0)) / (Math.PI * r * r)) * SCENE_PACK * floor * top;
   }
 
   /** Makes the next attempt harder (+1) or easier (-1). */
@@ -150,6 +198,12 @@ export class LevelGenerator {
     k.coverage = c(k.coverage + 0.08 * dir);
     k.stackRate = c(k.stackRate + 0.08 * dir);
     k.density = Math.min(2, Math.max(0.6, k.density + 0.2 * dir));
+    // Built from scenes, a stop holds fewer things, so once the pile can't get any harder the baskets
+    // on show go down to two, and back up to what the stop asked for when it's too hard.
+    if (this.intent && !this.freeHeap) {
+      if (dir === 1 && k.outOfOrder >= 0.85 && k.window > 2) k.window--;
+      else if (dir === -1 && k.window < this.window) k.window++;
+    }
   }
 
   private build(seed: string, k: Knobs, rng: Rng): { spec: LevelSpec; witness: number[] } | null {
@@ -180,36 +234,60 @@ export class LevelGenerator {
     const want = Math.min(k.kinds, slots, this.pool.length);
     const chosen: string[] = [];
     // Built from scenes, a stop is about a few of them, and its things come from those first.
-    const pool = this.intent && !this.freeHeap ? themedPool(this.pool, want, this.intent, this.held, rng) : rng.shuffle([...this.kindPool]);
+    const pool = this.intent && !this.freeHeap ? themedPool(this.pool.filter((k) => !this.banned.has(k)), want, this.intent, this.pieceHolds, rng) : rng.shuffle([...this.kindPool]);
+    // Built from scenes, food and fragile things stay off the floor, and what won't go on a shelf needs a
+    // worktop, so a stop takes no more of either than the furniture holds.
+    const off = (kind: string) => !!this.intent && !this.freeHeap && upOnly(this.intent, kind);
+    const topOnly = (kind: string) => off(kind) && !fits(this.intent!.pose[kind], this.catalog.get(kind).size, 'shelf');
+    // The floor and the mat likewise take only what they hold, and no one thing comes more than a few times.
+    const scened = !!this.intent && !this.freeHeap;
+    const offCap = scened ? this.raised * 0.8 : Infinity;
+    const topCap = scened ? this.tops * 0.8 : Infinity;
+    const lowCap = scened ? this.low * 0.9 : Infinity;
+    let offCount = 0;
+    let topCount = 0;
+    let lowCount = 0;
+    const copies = new Map<string, number>();
+    const room = (kind: string) =>
+      (!off(kind) || offCount < offCap) && (!topOnly(kind) || topCount < topCap) && (off(kind) || lowCount < lowCap) && (!scened || (copies.get(kind) ?? 0) < (this.isBase(kind) ? MAX_COPIES : MAX_COPIES_UPRIGHT));
+    const count = (kind: string) => {
+      if (off(kind)) offCount++;
+      else lowCount++;
+      if (topOnly(kind)) topCount++;
+      copies.set(kind, (copies.get(kind) ?? 0) + 1);
+    };
     for (const kind of pool) {
       if (chosen.length >= want) break;
-      if (chosen.includes(kind)) continue;
+      if (chosen.includes(kind) || !room(kind)) continue;
       chosen.push(kind);
+      count(kind);
       if (rng.chance(k.varietyRate)) {
-        for (const sib of rng.shuffle(this.catalog.siblings(kind, this.pool))) {
+        for (const sib of rng.shuffle(this.catalog.siblings(kind, this.intent && !this.freeHeap ? pool : this.pool))) {
           if (chosen.length >= want) break;
-          if (!chosen.includes(sib)) chosen.push(sib);
+          if (!chosen.includes(sib) && room(sib)) {
+            chosen.push(sib);
+            count(sib);
+          }
         }
       }
     }
     const fill = [...chosen];
     // Statement pieces (bigger than large) turn up once each; the rest repeat to fill the baskets.
     const repeats = chosen.filter((kind) => this.catalog.radiusOf(kind) <= HEAP_MAX_R);
-    // Built from scenes, food and fragile things stay off the floor, so no more of them than the furniture holds.
-    const off = (kind: string) => !!this.intent && !this.freeHeap && this.intent.offFloor.includes(kind);
-    const offCap = this.intent ? this.raised * 0.8 : Infinity;
-    let offCount = fill.filter(off).length;
     while (fill.length < slots) {
       const from = repeats.length ? repeats : chosen;
-      const ok = offCount < offCap ? from : from.filter((kind) => !off(kind));
+      const ok = from.filter(room);
+      // Built from scenes, once every place is spoken for the stop has as many baskets as it's filled.
+      if (scened && !ok.length) break;
       // Plates, boards and towels come more than once: they're what other things stand on.
       const kind = this.intent && !this.freeHeap ? this.pickBase(ok.length ? ok : from, rng) : rng.pick(ok.length ? ok : from);
-      if (off(kind)) offCount++;
+      count(kind);
       fill.push(kind);
     }
+    fill.length -= fill.length % 3;
     rng.shuffle(fill);
     const baskets: string[][] = [];
-    for (let i = 0; i < slots; i += 3) baskets.push(fill.slice(i, i + 3));
+    for (let i = 0; i < fill.length; i += 3) baskets.push(fill.slice(i, i + 3));
     return baskets;
   }
 
@@ -238,9 +316,14 @@ export class LevelGenerator {
     return { kinds, order };
   }
 
+  /** Whether a kind holds other things on top: a plate, a board, a towel. */
+  private isBase(k: string): boolean {
+    return ['flat', 'disc'].includes(this.intent?.pose[k] ?? '') && this.catalog.get(k).size !== 'S';
+  }
+
   /** A kind to repeat, plates, boards and towels more often. */
   private pickBase(kinds: readonly string[], rng: Rng): string {
-    const w = (k: string) => (['flat', 'disc'].includes(this.intent!.pose[k] ?? '') && this.catalog.get(k).size !== 'S' ? 2.5 : 1);
+    const w = (k: string) => (this.isBase(k) ? 2.5 : 1);
     let pick = rng.next() * kinds.reduce((a, k) => a + w(k), 0);
     for (const k of kinds) if ((pick -= w(k)) <= 0) return k;
     return kinds[kinds.length - 1]!;
@@ -248,7 +331,7 @@ export class LevelGenerator {
 
   /** Built from scenes, upright things tend to be tapped sooner, so they're put down later, on top of plates and boards. */
   private pickUpright(items: readonly Item[], rng: Rng): number {
-    const w = (it: Item) => ({ stand: 1.8, round: 1.6, long: 1, disc: 0.6, flat: 0.6 })[this.intent!.pose[it.kind] ?? 'stand'];
+    const w = (it: Item) => ({ stand: 2.2, round: 1.8, long: 1, disc: 0.45, flat: 0.45 })[this.intent!.pose[it.kind] ?? 'stand'];
     let pick = rng.next() * items.reduce((a, it) => a + w(it), 0);
     for (const it of items) if ((pick -= w(it)) <= 0) return it.id;
     return items[items.length - 1]!.id;
