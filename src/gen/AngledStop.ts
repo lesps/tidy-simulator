@@ -255,6 +255,9 @@ export interface AngledArt {
 /** Lying flat, drawn from the front: squashed to the floor's 0.72 after turning. Discs are drawn as they are. */
 export const SQUASHED = new Set(['cutter_star', 'cutter_heart', 'cutter_gingerbread', 'cutter_fluted', 'oven_mitt', 'rolling_pin', 'wooden_spoon', 'whisk', 'spoon', 'fork', 'knife', 'spatula', 'ladle', 'bread_baguette', 'banana']);
 
+/** How far an angled room may run on below the tray, for the player to drag up into reach. */
+export const STRIP = 120;
+
 /** What sits in a bag, a crate or on a piece's lower shelf goes before the piece's front. */
 const LOW = new Set(['inside', 'shelf', 'lower', 'under']);
 
@@ -314,6 +317,7 @@ export function targetComposition(target: AngledTarget, art: AngledArt): { slots
       inside: !!p && p.split && LOW.has(s.surface),
       slot: `n${s.n}`,
       squash: (s.pose === 'flat' || s.pose === 'long') && SQUASHED.has(s.id) ? CAMERA.dy : undefined,
+      on: host ? `n${host.n}` : undefined,
     });
   }
   return { slots, furniture };
@@ -330,7 +334,7 @@ export function buildTargetStop(
   opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined } = {},
 ): SceneStop {
   const c = targetComposition(target, art);
-  const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: 640 });
+  const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: 640, below: STRIP });
   if (art.background) stop.spec.backdrop = { sprite: art.background.id, x: -art.background.bleed[0], y: -art.background.bleed[1] };
   return stop;
 }

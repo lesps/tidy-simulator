@@ -44,6 +44,8 @@ export interface ComposedSlot {
   twin?: string;
   /** Lying flat at the angled camera: drawn this tall after its lean. */
   squash?: number;
+  /** The slot it rests on, where the artist set it: it stays only while that one does. */
+  on?: string;
 }
 
 export interface ComposedScene {
@@ -131,6 +133,8 @@ export function buildSceneStop(
     angled?: FurnitureData[];
     /** How wide the room is, in room px. */
     width?: number;
+    /** How far the room may run on below the tray, for the player to drag up. */
+    below?: number;
   } = {},
 ): SceneStop {
   const rng = Rng.fromString(`v${GENERATOR_VERSION}:${seed}`);
@@ -147,7 +151,8 @@ export function buildSceneStop(
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const r = rng.fork(`attempt${attempt}`);
     // A miss keeps the same harder or easier settings and tries other fillings.
-    const { items, kept } = fill(keepSlots(slots, profile.t, r, thin), catalog, artOf, opts, r);
+    // At the angled camera every stop is as full as the picture; gentler stops get friendlier baskets instead.
+    const { items, kept } = fill(opts.angled ? slots : keepSlots(slots, profile.t, r, thin), catalog, artOf, opts, r);
     if (items.length < 6) continue;
     const built = basketsFor(items, { ...profile, outOfOrder, window, traySlack }, r);
     if (!built) continue;
@@ -162,6 +167,11 @@ export function buildSceneStop(
       furniture: opts.angled ? layersAmong(opts.angled, kept) : furnish(area, items, kept, opts.furniture),
       width: opts.width ?? 640,
     };
+    // The room runs on under the tray only as far as something lies there.
+    if (opts.below) {
+      const low = Math.max(...items.map((it) => drawnBox(it, artOf(it.kind)).bottom));
+      if (low > ROOM_BOX.bottom) spec.below = Math.min(opts.below, Math.ceil(low - ROOM_BOX.bottom + 8));
+    }
     const grade = grader.grade(Level.fromSpec(spec), r.fork('grade'));
     const inBand = grade.threeStarRate >= lo && grade.threeStarRate <= hi;
     const stop: SceneStop = { spec, witness: built.witness, grade, inBand, slotOf: kept };
@@ -173,10 +183,10 @@ export function buildSceneStop(
       if (outOfOrder < 0.9) outOfOrder = Math.min(0.9, outOfOrder + 0.1);
       else if (traySlack > 0) traySlack--;
       else if (window > 2) window--;
-    } else if (window < profile.window) window++;
-    else if (traySlack < profile.traySlack) traySlack++;
+    } else if (window < profile.window + (opts.angled ? 1 : 0)) window++;
+    else if (traySlack < profile.traySlack + (opts.angled ? 2 : 0)) traySlack++;
     else if (outOfOrder > 0) outOfOrder = Math.max(0, outOfOrder - 0.1);
-    else if (thin > 0.6) thin -= 0.1;
+    else if (!opts.angled && thin > 0.6) thin -= 0.1;
   }
   if (!best) throw new Error(`could not build a stop from scenes for ${seed}`);
   return best;
@@ -256,7 +266,7 @@ function fill(
   slots: readonly ComposedSlot[],
   catalog: ItemCatalog,
   artOf: (kind: string) => SpriteArt,
-  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; angled?: FurnitureData[] },
+  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; angled?: FurnitureData[]; below?: number },
   rng: Rng,
 ): { items: Item[]; kept: ComposedSlot[] } {
   // One size per kind, whatever slot it fills; the kind drawn in a slot keeps the size it was drawn at.
@@ -301,7 +311,7 @@ function fill(
   const boxes = new Map(placed.map((p) => [p, drawnBox(p.it, artOf(p.it.kind))]));
   const inRoom = (p: (typeof placed)[number]) => {
     const d = boxes.get(p)!;
-    return d.left >= ROOM_BOX.left && d.right <= ROOM_BOX.right && d.top >= ROOM_BOX.top && d.bottom <= ROOM_BOX.bottom;
+    return d.left >= ROOM_BOX.left && d.right <= ROOM_BOX.right && d.top >= ROOM_BOX.top && d.bottom <= ROOM_BOX.bottom + (opts.below ?? 0);
   };
   // What a thing on an upper layer rests on: lower things its base lands on.
   const restsOn = (p: (typeof placed)[number]) => {
@@ -312,9 +322,14 @@ function fill(
   // Nothing the player needs mostly hidden behind a table's front or a shelf board.
   const seen = (p: (typeof placed)[number]) => !opts.angled || hiddenByFurniture(p.it, p.s.z ?? 0, opts.angled) <= MAX_HIDDEN;
   let keep = placed.filter((p) => inRoom(p) && seen(p));
-  for (let pass = 0; pass < 3; pass++) keep = keep.filter((p) => p.s.layer < 2 || restsOn(p).filter((o) => keep.includes(o)).every((o) => HOLDERS.includes(o.it.kind)));
+  // A thing on another stays with what it rests on: as the artist set it, or else only on a holder.
+  const bySlot = new Map(placed.filter((p) => p.s.slot).map((p) => [p.s.slot!, p]));
+  for (let pass = 0; pass < 4; pass++)
+    keep = keep.filter((p) =>
+      p.s.on !== undefined ? keep.includes(bySlot.get(p.s.on)!) : p.s.layer < 2 || restsOn(p).filter((o) => keep.includes(o)).every((o) => HOLDERS.includes(o.it.kind)),
+    );
   // Whole baskets: drop spare things from the top layers first.
-  const spare = rng.shuffle(keep.filter((p) => !p.s.required && !keep.some((o) => o !== p && o.s.layer > p.s.layer && restsOn(o).includes(p))));
+  const spare = rng.shuffle(keep.filter((p) => !p.s.required && !keep.some((o) => o !== p && (o.s.on !== undefined ? o.s.on === p.s.slot : o.s.layer > p.s.layer && restsOn(o).includes(p)))));
   spare.sort((a, b) => b.s.layer - a.s.layer);
   while (keep.length % 3 !== 0 && spare.length) keep.splice(keep.indexOf(spare.shift()!), 1);
   while (keep.length % 3 !== 0) keep.pop();

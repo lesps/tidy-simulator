@@ -31,7 +31,7 @@ interface Press {
   shown: boolean;
   dragging: boolean;
   /** Set once the press turned into a sideways pan of a wide room: where the view started, and the finger's speed. */
-  pan?: { from: number; lastX: number; lastT: number; v: number };
+  pan?: { from: number; lastX: number; lastT: number; v: number; fromY: number; vertical: boolean };
 }
 
 type Movable = Extract<BoardTarget, { id: number }>;
@@ -80,6 +80,7 @@ export class GameScreen implements Screen {
     this.board = new BoardView(app.assets, this.session.level);
     // A wide room opens where it was left, or in the middle, with mess out of sight on both sides.
     this.board.camX = this.session.camX ?? this.board.maxCam / 2;
+    this.board.camY = this.session.camY ?? 0;
     for (const b of this.session.level.queue.baskets) {
       for (const kind of b.wants) {
         const traits = app.catalog.has(kind) ? (app.catalog.get(kind).traits ?? []) : [];
@@ -118,6 +119,7 @@ export class GameScreen implements Screen {
   persist(): void {
     if (this.autoplay || this.level.isComplete) return;
     if (this.board.maxCam > 0) this.session.camX = Math.round(this.board.camX);
+    if (this.board.maxCamY > 0) this.session.camY = Math.round(this.board.camY);
     this.mode.save(this.session, this.scorer.toState());
   }
 
@@ -217,12 +219,14 @@ export class GameScreen implements Screen {
     // In a wide room a sideways drag in the room pans it, even from an item: baskets are above and the
     // tray below, so carrying something goes up or down. Off an item, any drag in the room pans.
     const inRoom = press.at.y > PAN_TOP && press.at.y < PAN_BOTTOM && t?.type !== 'tray';
-    if (this.board.maxCam > 0 && inRoom && (Math.abs(dx) > Math.abs(dy) * 1.1 || !carry)) {
+    // A room that runs on under the tray also drags up and down, but only off a free item: up or down
+    // from one carries it to a basket or the tray.
+    if ((this.board.maxCam > 0 || (this.board.maxCamY > 0 && !carry)) && inRoom && (Math.abs(dx) > Math.abs(dy) * 1.1 || !carry)) {
       this.board.clearChoice();
       this.board.pressedId = null;
       this.toast = null;
       press.shown = true;
-      press.pan = { from: this.board.camX, lastX: p.x, lastT: clock(), v: 0 };
+      press.pan = { from: this.board.camX, lastX: p.x, lastT: clock(), v: 0, fromY: this.board.camY, vertical: !carry && this.board.maxCamY > 0 };
       this.panned = true;
       return this.panTo(press, p);
     }
@@ -262,6 +266,7 @@ export class GameScreen implements Screen {
   private panTo(press: Press, p: Point): void {
     const pan = press.pan!;
     this.board.camX = pan.from - (p.x - press.at.x);
+    if (pan.vertical) this.board.camY = pan.fromY - (p.y - press.at.y);
     const t = clock();
     const dt = t - pan.lastT;
     if (dt > 0.004) {
@@ -772,10 +777,11 @@ export class GameScreen implements Screen {
       // The room's own backdrop, bleed and all, scrolled with the room; its edges run on past the bleed.
       const art = this.app.assets.get(own.sprite);
       const x = Math.round(own.x - cam);
-      art.draw(ctx, x, own.y, 1);
-      const below = own.y + art.h;
+      const top = Math.round(own.y - this.board.camY);
+      art.draw(ctx, x, top, 1);
+      const below = top + art.h;
       if (below < FRAME_TOTAL + b.bottom) art.drawSlice(ctx, 0, art.h - 2, art.w, 2, x, below - 1, art.w, FRAME_TOTAL + b.bottom - below + 2);
-      if (own.y > -b.top) art.drawSlice(ctx, 0, 0, art.w, 2, x, -b.top - 2, art.w, own.y + b.top + 4);
+      if (top > -b.top) art.drawSlice(ctx, 0, 0, art.w, 2, x, -b.top - 2, art.w, top + b.top + 4);
       return;
     }
     const bg = this.app.assets.get(this.mode.background);
