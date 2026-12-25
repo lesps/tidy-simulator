@@ -569,17 +569,13 @@ describe('the big Kitchen on screen', () => {
       let g = screenOf(app);
       expect(g.level.search).toBe(true);
       expect(g.level.parts.length).toBe(2);
-      const careful = (game: AnyScreen) => {
-        const level = game.level;
-        const free = level.pile.freeItems();
-        const soon = new Set(level.queue.upcoming(4).flatMap((b: { openKinds(): string[] }) => b.openKinds()));
-        const id = game.session.hint() ?? free.find((x: { kind: string }) => soon.has(x.kind))?.id ?? free[0]?.id;
-        if (id === undefined) return;
-        const dests: number[] = level.destinations(id);
-        game.send(id, () => game.session.place(id, dests.length ? { basket: dests[0] } : 'tray'));
-      };
-      for (let m = 0; m < 700 && !g.overlay; m++) {
-        careful(g);
+      // The stop's own perfect run, rebuilt from the same seed: it never spills, so the first break always comes.
+      const { buildBigStop } = await import('../src/gen/BigStop');
+      const witness = buildBigStop(run.seedFor(), run.profileFor(), (k) => app.assets.info(k) ?? {}).witness;
+      for (let m = 0; m < witness.length && !g.overlay; m++) {
+        const id = witness[m]!;
+        const dests: number[] = g.level.destinations(id);
+        g.send(id, () => g.session.place(id, dests.length ? { basket: dests[0] } : 'tray'));
         frame(app, 3);
       }
       frame(app, 12);
