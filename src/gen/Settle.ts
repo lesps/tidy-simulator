@@ -432,6 +432,8 @@ export class Settler {
     return HOLDS.has(under) || (pose === 'round' && under === 'round');
   }
 
+
+
   /** How a thing lies in its natural pose: upright things stand straight, flat ones turn, cutlery points any way. */
   private poseTilt(pose: Pose, resting: boolean, big: boolean, rng: Rng): number {
     const g = (sd: number, most: number) => Math.max(-most, Math.min(most, gauss(rng) * sd));

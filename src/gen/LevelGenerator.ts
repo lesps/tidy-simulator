@@ -27,12 +27,12 @@ export const TOP_SCALE = 0.84;
  * floor: things overlap and stand on plates, but don't heap. Past it a stop has fewer baskets, and
  * its difficulty comes from what's hidden under what.
  */
-const SCENE_PACK = 1.3;
+const SCENE_PACK = 1.8;
 /** Built from scenes, a stop has at most this many plates, boards or towels of one kind, and this many of anything else. */
 const MAX_COPIES = 5;
 const MAX_COPIES_UPRIGHT = 3;
 /** At most this many groups on the open floor, of about this many things each (see `Compose`). */
-const FLOOR_GROUPS = 2;
+const FLOOR_GROUPS = 4;
 const PER_FLOOR_GROUP = 7;
 /** A worktop or table holds this many times as much as other furniture of the same area. */
 const TOP_PACK = 2;
@@ -148,7 +148,7 @@ export class LevelGenerator {
     this.banned = new Set();
     let best: GeneratedLevel | null = null;
     let tries = 0;
-    for (let attempt = 0; attempt < (this.settler && !this.freeHeap ? 20 : 8) || (!best && attempt < 30); attempt++) {
+    for (let attempt = 0; attempt < (this.settler && !this.freeHeap ? (this.intent ? 32 : 20) : 8) || (!best && attempt < 30); attempt++) {
       tries++;
       const built = this.build(seed, knobs, rng.fork(`attempt${attempt}`));
       if (!built) {

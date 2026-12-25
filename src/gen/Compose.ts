@@ -31,7 +31,7 @@ const TOP_SHARE = 2;
 /** A stop is about at most this many kinds of scene. */
 const MAX_SCENE_KINDS = 5;
 /** The most groups on the open floor. */
-const FLOOR_SCENES = 2;
+const FLOOR_SCENES = 4;
 /** The share of things left lying about away from any scene: the believable mess. */
 const LOOSE = 0;
 
@@ -113,8 +113,22 @@ export function compose(kinds: readonly string[], surfaces: readonly Surface[], 
     let ti = 0;
     while (ti < options.length - 1 && (w -= weights[ti]!) > 0) ti++;
     const theme = options[ti]!;
+    // On the floor, a scene goes next to the furniture it belongs with if there is some: the shopping
+    // set down in front of its bag.
+    let [sx, sg, si] = [x, ground, i];
+    if (purposeOf(s) === 'floor') {
+      const home = surfaces.findIndex((o) => purposeOf(o) !== 'floor' && (intent.holds[o.piece ?? ''] ?? []).includes(theme));
+      if (home >= 0) {
+        const o = surfaces[home]!;
+        const near = surfaces
+          .map((f, j) => ({ f, j }))
+          .filter(({ f }) => purposeOf(f) === 'floor')
+          .sort((a, b) => Math.hypot((a.f.x0 + a.f.x1) / 2 - (o.x0 + o.x1) / 2, a.f.y0 - o.y1) - Math.hypot((b.f.x0 + b.f.x1) / 2 - (o.x0 + o.x1) / 2, b.f.y0 - o.y1))[0];
+        if (near && scenes.every((c) => c.surface !== near.j)) [sx, sg, si] = [(near.f.x0 + near.f.x1) / 2, (near.f.y0 + near.f.y1) / 2, near.j];
+      }
+    }
     used.set(theme, (used.get(theme) ?? 0) + 1);
-    scenes.push({ theme, surface: i, x, ground, row: row || (floorRow && !!intent.scenes.find((k) => k.id === theme)?.row), cap: 0 });
+    scenes.push({ theme, surface: si, x: sx, ground: sg, row: row || (floorRow && !!intent.scenes.find((k) => k.id === theme)?.row), cap: 0 });
   }
   // Each scene's share of the things, by how much its surface holds against the others' scenes there.
   const per = new Map<number, number>();
@@ -167,6 +181,21 @@ export function compose(kinds: readonly string[], surfaces: readonly Surface[], 
     while (oi < options.length - 1 && (w -= weights[oi]!) > 0) oi++;
     sceneOf[id] = options[oi]!;
     members[options[oi]!] = members[options[oi]!]! + 1;
+  }
+  // A group on the open floor with only one or two things in it reads as something left behind, so its
+  // things join another floor group of the same kind, or another group that suits them.
+  for (const [si, c] of scenes.entries()) {
+    if (purpose(c) !== 'floor') continue;
+    const mine = sceneOf.map((sj, id) => (sj === si ? id : -1)).filter((id) => id >= 0);
+    if (mine.length === 0 || mine.length >= 3) continue;
+    for (const id of mine) {
+      const kind = kinds[id]!;
+      const fit = (sj: number) => sj !== si && fits(intent.pose[kind], sizeOf(kind), purpose(scenes[sj]!), kept(intent, kind, surfaces[scenes[sj]!.surface]!));
+      const same = scenes.map((_, sj) => sj).filter((sj) => fit(sj) && scenes[sj]!.theme === c.theme && sceneOf.filter((x) => x === sj).length >= 2);
+      const other = scenes.map((_, sj) => sj).filter((sj) => fit(sj) && (intent.themes[kind] ?? []).includes(scenes[sj]!.theme));
+      const to = same[0] ?? other[0];
+      if (to !== undefined) sceneOf[id] = to;
+    }
   }
   return { scenes, sceneOf };
 }

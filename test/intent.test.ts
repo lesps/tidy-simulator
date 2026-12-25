@@ -107,11 +107,11 @@ describe('placing with intent', () => {
     }
   }, 120000);
 
-  it('the open floor only holds cookware set down from a cupboard', () => {
-    expect(I.holds.floor).toEqual(['cupboard']);
+  it('the open floor only holds cookware set down from a cupboard and unpacked shopping', () => {
+    expect(I.holds.floor).toEqual(['cupboard', 'shopping']);
     for (const [area, t] of STOPS) {
       const { made, surfaces } = stop(area, t);
-      for (const it of made.spec.items) if (surfaces[it.surface!]!.purpose === 'floor') expect(I.themes[it.kind] ?? [], `${area} ${it.kind}`).toContain('cupboard');
+      for (const it of made.spec.items) if (surfaces[it.surface!]!.purpose === 'floor') expect((I.themes[it.kind] ?? []).some((t) => t === 'cupboard' || t === 'shopping'), `${area} ${it.kind}`).toBe(true);
     }
   }, 120000);
 
@@ -120,7 +120,8 @@ describe('placing with intent', () => {
       const items = stop(area, t).made.spec.items;
       let close = 0;
       const { surfaces } = stop(area, t);
-      const shelf = (it: ItemData) => surfaces[it.surface!]!.purpose === 'shelf';
+      // A shelf's rows and a bag or crate full of the same fruit are sets in themselves.
+      const shelf = (it: ItemData) => surfaces[it.surface!]!.purpose === 'shelf' || ['grocery_bag', 'kitchen_crate'].includes(surfaces[it.surface!]!.piece ?? '');
       for (const a of items) for (const b of items) if (a.id < b.id && a.kind === b.kind && !shelf(a) && Math.hypot(a.x - b.x, a.y - b.y) < (a.r + b.r) * 1.2 && Math.abs(a.ground! - b.ground!) > 0.03) close++;
       expect(close / items.length, `${area} ${t}`).toBeLessThan(0.12);
     }
