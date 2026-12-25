@@ -2,7 +2,7 @@
 
 ## 0.18.1 (2026-12-25)
 
-- Harder stops in the wide Kitchen often lost their furniture layout and came out as a loose heap (up to 19 of 30 sample stops in the Pantry). The clutter now gets a second round of spots on every surface before giving up, and items in a wide room are sized by the room rather than grown further to fill its floor; 0 of 90 hard sample stops fall back. A settled room left more than 40% bare is made again.
+- Harder stops in the wide Kitchen often lost their furniture layout and came out as a loose heap (up to 19 of 30 sample stops in the Pantry). The clutter now gets a second round of spots on every surface before giving up, and items in a wide room are sized by the room rather than grown further to fill its floor (about 15% bigger than on one screen, on average); 0 of 90 hard sample stops fall back. A settled room left more than 40% bare is made again.
 - The Counter's stove now stands under the range hood drawn on its wall, and the Pantry has two fewer pieces, for more open floor.
 - Stops saved on 0.18.0 are laid out again when picked up.
 

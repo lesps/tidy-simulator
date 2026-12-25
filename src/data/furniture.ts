@@ -156,9 +156,47 @@ add(
   p('kitchen_hutch', 'Kitchen hutch', 'shelf'),
   p('kitchen_bench', 'Kitchen bench', 'seat'),
   p('kitchen_cart', 'Kitchen cart', 'small'),
+  p('media_console', 'Media console', 'top'),
+  p('display_cabinet', 'Display cabinet', 'shelf'),
+  p('loveseat', 'Loveseat', 'seat'),
+  p('pouf', 'Pouf', 'small'),
 );
 
 export const WIDE_SCENES: Record<string, WideScene> = {
+  'living_room:sofa': {
+    width: 640,
+    pieces: [
+      ['living_rug', 420, 384, 200, 111],
+      ['side_table', 52, 190],
+      ['sofa', 160, 168],
+      ['display_cabinet', 440, 150],
+      ['pouf', 24, 380],
+      ['coffee_table', 180, 330],
+    ],
+  },
+  'living_room:bookshelf': {
+    width: 640,
+    pieces: [
+      ['living_rug', 20, 392, 160, 89],
+      ['bookshelf', 12, 150],
+      ['media_console', 412, 168],
+      ['armchair', 230, 230],
+      ['loveseat', 200, 372],
+      ['ottoman', 460, 400],
+    ],
+  },
+  'living_room:coffee_table': {
+    width: 640,
+    pieces: [
+      ['living_rug', 460, 430, 160, 74],
+      ['display_cabinet', 12, 150],
+      ['loveseat', 212, 168],
+      ['side_table', 540, 168],
+      ['armchair', 100, 330],
+      ['coffee_table', 212, 300],
+      ['ottoman', 454, 334],
+    ],
+  },
   'kitchen:counter': {
     width: 640,
     pieces: [

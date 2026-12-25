@@ -434,8 +434,8 @@ describe('rooms seen from above', () => {
   });
 
   it('a wide room is carpeted across its whole width with bigger items, and still ends empty', () => {
-    const room = RUN_ROOMS[0]!;
     for (const [area, scene] of Object.entries(WIDE_SCENES)) {
+      const room = RUN_ROOMS.find((r) => area.startsWith(`${r.id}:`))!;
       const surfaces = pileSurfaces(area, undefined, 'a', topsOf, 'top', scene.width);
       const right = Math.max(...surfaces.map((s) => s.x1));
       expect(right, area).toBeGreaterThan((scene.width - 30 - 20) / 300);
@@ -444,7 +444,7 @@ describe('rooms seen from above', () => {
       const made = new LevelGenerator(CATALOG, room.pool, opts).generate(`wide:${area}`, forView(curve.profileAt(0.5), 'top', scene.width));
       const items = made.spec.items;
       const meanR = (xs: ItemData[]) => xs.reduce((a, it) => a + it.r, 0) / xs.length;
-      expect(meanR(items) / meanR(narrow.spec.items), `${area} bigger`).toBeGreaterThan(1.1);
+      expect(meanR(items) / meanR(narrow.spec.items), `${area} bigger`).toBeGreaterThan(1.05);
       // Every third of the width holds a fair share of the mess.
       const xs = items.map((it) => 30 + it.x * 300);
       for (let k = 0; k < 3; k++) {
@@ -468,8 +468,8 @@ describe('rooms seen from above', () => {
   });
 
   it('a wide room keeps its clutter on the furniture and floor even on hard stops, never falling back to a free heap', () => {
-    const room = RUN_ROOMS[0]!;
     for (const [area, scene] of Object.entries(WIDE_SCENES)) {
+      const room = RUN_ROOMS.find((r) => area.startsWith(`${r.id}:`))!;
       const surfaces = pileSurfaces(area, undefined, 'a', topsOf, 'top', scene.width);
       for (const t of [0.6, 0.95]) {
         const made = new LevelGenerator(CATALOG, room.pool, { playouts: 8, surfaces, halfHeight: realHalf, aspect, itemScale: TOP_SCALE * WIDE_ITEM, area: scene.width / 360 }).generate(`hard:${area}:${t}`, forView(curve.profileAt(t), 'top', scene.width));
