@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.2 (2026-12-25)
+
+- New drawings for two Kitchen things: the cutting board now lies flat, seen from above, instead of looking propped on its edge, and the dish towel is a striped tea towel folded flat instead of hanging from a loop.
+
 ## 0.19.1 (2026-12-25)
 
 - Second pass on the Kitchen's scenes. Nothing edible, no fruit, eggs or glassware, and not the mixer, goes on the floor or the mat any more. Cutlery, spatulas and lollipops lie on their side. The open floor only holds cookware set down in a row, as if a cupboard's been emptied, at most two groups of it, and the washing up waits on the mat. Things on furniture sit inside its sides and stand inside a worktop's back edge rather than against the wall, and floor things don't reach up behind furniture. The same thing turns up close by only beside its twin on the same line, as a set.
