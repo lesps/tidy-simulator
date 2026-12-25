@@ -21,11 +21,12 @@ export function registerMask(sprite: string, w: number, h: number, base64: strin
   MASKS.set(sprite, { w, h, bits });
 }
 
-function maskHits(sprite: string, x: number, y: number): boolean | null {
+function maskHits(sprite: string, x: number, y: number, w: number, h: number): boolean | null {
   const m = MASKS.get(sprite);
   if (!m) return null;
-  const i = Math.floor(x);
-  const j = Math.floor(y);
+  // The layer may be drawn larger or smaller than its art (a room shown zoomed).
+  const i = Math.floor((x * m.w) / (w || m.w));
+  const j = Math.floor((y * m.h) / (h || m.h));
   if (i < 0 || j < 0 || i >= m.w || j >= m.h) return false;
   const n = j * m.w + i;
   return (m.bits[n >> 3]! & (1 << (n & 7))) !== 0;
@@ -41,7 +42,7 @@ export function furnitureOver(furniture: readonly FurnitureData[], x: number, y:
     for (const l of f.layers) {
       if (l.under || l.z <= z) continue;
       if (l.sprite) {
-        const hit = maskHits(l.sprite, x - f.x, y - f.y);
+        const hit = maskHits(l.sprite, x - f.x, y - f.y, f.w, f.h);
         if (hit !== null) {
           if (hit) return true;
           continue;

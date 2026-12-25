@@ -98,6 +98,8 @@ export interface Backdrop {
   sprite: string;
   x: number;
   y: number;
+  /** Drawn this much larger than its art: a room shown zoomed in. */
+  scale?: number;
 }
 
 /** A level part-way through, as plain data, so it can be saved and picked up again later. */

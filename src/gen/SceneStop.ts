@@ -240,6 +240,8 @@ export function poseClass(pose: string | undefined): string | undefined {
  */
 /** The most of a thing's drawing that furniture in front of it may hide. */
 export const MAX_HIDDEN = 0.5;
+/** For a thing packed in a bag or crate: only its top needs to show over the front. */
+export const INSIDE_HIDDEN = 0.8;
 
 export const ROOM_BOX = { left: 0, right: 640, top: 145, bottom: 580 };
 
@@ -326,7 +328,8 @@ function fill(
     return placed.filter((o) => o.s.layer < p.s.layer && Math.abs(PILE_X + o.it.x * PILE_W - x) < boxes.get(o)!.right - boxes.get(o)!.left && base > boxes.get(o)!.top && base < boxes.get(o)!.bottom + 4);
   };
   // Nothing the player needs mostly hidden behind a table's front or a shelf board.
-  const seen = (p: (typeof placed)[number]) => !opts.angled || hiddenByFurniture(p.it, p.s.z ?? 0, opts.angled) <= MAX_HIDDEN;
+  // Things packed in a bag or crate show only their tops over its front, and a bag never starts empty.
+  const seen = (p: (typeof placed)[number]) => !opts.angled || hiddenByFurniture(p.it, p.s.z ?? 0, opts.angled) <= (p.s.inside ? INSIDE_HIDDEN : MAX_HIDDEN);
   let keep = placed.filter((p) => inRoom(p) && seen(p));
   // A thing on another stays with what it rests on: as the artist set it, or else only on a holder.
   const bySlot = new Map(placed.filter((p) => p.s.slot).map((p) => [p.s.slot!, p]));

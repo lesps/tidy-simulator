@@ -236,9 +236,11 @@ export interface AngledTarget {
 
 export interface AngledArt {
   /** The room's backdrop: a file wider and taller than the room by its bleed (left, top). */
-  background?: { id: string; bleed: [number, number] };
+  background?: { id: string; bleed: [number, number]; scale?: number };
   /** How wide the room is, when it isn't 640. */
   width?: number;
+  /** Drawn this much larger than the art: things and furniture alike, so their sizes keep to each other. */
+  zoom?: number;
   pieces: {
     name: string;
     X: number;
@@ -315,8 +317,9 @@ export function targetComposition(target: AngledTarget, art: AngledArt): { slots
       size: s.px,
       anchor: flat ? 'centre' : 'base',
       z: key,
-      required: false,
       inside: !!p && p.split && LOW.has(s.surface),
+      // A bag or crate is never left empty: what's packed in it stays.
+      required: !!p && p.split && s.surface === 'inside' ? true : undefined,
       slot: `n${s.n}`,
       squash: (s.pose === 'flat' || s.pose === 'long') && SQUASHED.has(s.id) ? CAMERA.dy : undefined,
       on: host ? `n${host.n}` : undefined,
@@ -336,8 +339,11 @@ export function buildTargetStop(
   opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined } = {},
 ): SceneStop {
   const c = targetComposition(target, art);
+  // At a zoom, every kind's one size grows with the room.
+  const k = art.zoom ?? 1;
+  if (k !== 1 && opts.sizes) opts = { ...opts, sizes: Object.fromEntries(Object.entries(opts.sizes).map(([kind, px]) => [kind, px * k])) };
   const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: art.width ?? 640, below: STRIP });
-  if (art.background) stop.spec.backdrop = { sprite: art.background.id, x: -art.background.bleed[0], y: -art.background.bleed[1] };
+  if (art.background) stop.spec.backdrop = { sprite: art.background.id, x: -art.background.bleed[0], y: -art.background.bleed[1], ...(art.background.scale ? { scale: art.background.scale } : {}) };
   return stop;
 }
 
@@ -352,8 +358,20 @@ export interface AngledSet {
  * One room plan as an area to build from, cut to a window of the plan `width` wide from `x0`: its pieces
  * placed from the set, its backdrop, and the slots whose things lie in the window and in reach.
  */
-export function planArea(data: AngledSet, key: string, x0 = 0, width = 640, lowest = CAMERA.floorY + 20): { target: AngledTarget; art: AngledArt } {
+export function planArea(
+  data: AngledSet,
+  key: string,
+  x0 = 0,
+  width = 640,
+  lowest = CAMERA.floorY + 20,
+  /** Shown this much larger, with the art's y 580 (the tray's top) drawn at `bottom`: things then reach down behind the tray. */
+  frame: { zoom?: number; bottom?: number } = {},
+): { target: AngledTarget; art: AngledArt } {
   const plan = data.plans[key]!;
+  const k = frame.zoom ?? 1;
+  const bottom = frame.bottom ?? 580;
+  const tx = (x: number) => (x - x0) * k;
+  const ty = (y: number) => bottom - (580 - y) * k;
   const pieces = Object.entries(plan.pieces).map(([name, at]) => {
     const p = data.set[name]!;
     const body = p.layers[0]!;
@@ -363,14 +381,33 @@ export function planArea(data: AngledSet, key: string, x0 = 0, width = 640, lowe
       Y: at.y,
       d: p.size.d,
       split: p.container,
-      x: at.x + CAMERA.dx * at.y - p.pad - x0,
-      y: CAMERA.floorY - CAMERA.dy * at.y - p.base,
-      w: body.w,
-      hpx: body.h,
+      x: tx(at.x + CAMERA.dx * at.y - p.pad),
+      y: ty(CAMERA.floorY - CAMERA.dy * at.y - p.base),
+      w: body.w * k,
+      hpx: body.h * k,
       layers: p.layers.map((l) => ({ layer: l.layer, id: l.id })),
       surfaces: p.surfaces,
     };
   });
-  const slots = data.slots[key]!.filter((s) => s.screen[0] >= x0 + 6 && s.screen[0] <= x0 + width - 6 && s.screen[1] <= lowest).map((s) => ({ ...s, screen: [s.screen[0] - x0, s.screen[1]] as [number, number] }));
-  return { target: { slots }, art: { pieces, width, background: { id: plan.room.id, bleed: [-plan.room.topLeft[0] + x0, -plan.room.topLeft[1]] } } };
+  const slots = data.slots[key]!
+    .filter((s) => s.screen[0] >= x0 + 6 && s.screen[0] <= x0 + width - 6 && s.screen[1] <= lowest && ty(s.screen[1]) <= 580 + STRIP - 10)
+    .map((s) => ({ ...s, px: s.px * k, screen: [tx(s.screen[0]), ty(s.screen[1])] as [number, number] }));
+  const [bx, by] = plan.room.topLeft;
+  return {
+    target: { slots },
+    art: { pieces, width: Math.round(width * k), zoom: k, background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}) } },
+  };
 }
+
+/** Which of the room's plans a stop uses: one of them by its seed, so stops rotate through them. */
+export function planFor(data: AngledSet, seed: string): string {
+  const keys = Object.keys(data.plans).sort();
+  return Rng.fromString(`plan:${seed}`).pick(keys);
+}
+
+/**
+ * The smaller room being tried: a window of a plan 480 wide from x 40, things to just above the tray's
+ * reach, shown 1.25 times larger with the art's tray line drawn at 680, so the room fills the screen top
+ * to bottom and what lies behind the tray comes up with a drag.
+ */
+export const SMALL_ROOM = [40, 480, 640, { zoom: 1.25, bottom: 680 }] as const;

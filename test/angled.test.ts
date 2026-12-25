@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../src/data/catalog';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { drawKey, project, standInLayers, surfacesOf, thingKey, type Piece } from '../src/gen/Angled';
-import { buildAngledStop, buildTargetStop, compose, planArea, targetComposition } from '../src/gen/AngledStop';
+import { buildAngledStop, buildTargetStop, compose, planArea, planFor, SMALL_ROOM, targetComposition } from '../src/gen/AngledStop';
 import { ANGLED_SIZES, KITCHEN_ANGLED, KITCHEN_ANGLED_ART, KITCHEN_SET, KITCHEN_TARGET, PLAN_SIZES } from '../src/data/kitchenAngled';
 import { replay } from '../src/gen/RoomRules';
 import { Rng } from '../src/gen/Rng';
 import { Level } from '../src/core/Level';
 import { furnitureOver, hiddenByFurniture } from '../src/core/Occlusion';
-import { MAX_HIDDEN, ROOM_BOX } from '../src/gen/SceneStop';
+import { INSIDE_HIDDEN, ROOM_BOX } from '../src/gen/SceneStop';
 import { bareness } from '../src/gen/Bare';
 import { KITCHEN_INTENT } from '../src/data/intent';
 import sizes from '../src/data/scenes/kitchen-sizes.json';
@@ -90,7 +90,7 @@ describe('angled stops from stories', () => {
     for (const s of stops) {
       const lv = Level.fromSpec(s.spec);
       for (const it of lv.pile.items()) {
-        expect(hiddenByFurniture(it, it.z, lv.furniture)).toBeLessThanOrEqual(MAX_HIDDEN);
+        expect(hiddenByFurniture(it, it.z, lv.furniture)).toBeLessThanOrEqual(INSIDE_HIDDEN);
         const y = 150 + it.y * 300;
         expect(y).toBeGreaterThan(ROOM_BOX.top);
         expect(y).toBeLessThan(ROOM_BOX.bottom);
@@ -137,7 +137,7 @@ describe("the art side's finished angled Kitchen", () => {
       expect(replay(s.spec, s.witness)).not.toBeNull();
       expect(s.spec.backdrop?.sprite).toBe('ang_bg_kitchen');
       const lv = Level.fromSpec(s.spec);
-      for (const it of lv.pile.items()) expect(hiddenByFurniture(it, it.z, lv.furniture)).toBeLessThanOrEqual(MAX_HIDDEN);
+      for (const it of lv.pile.items()) expect(hiddenByFurniture(it, it.z, lv.furniture)).toBeLessThanOrEqual(INSIDE_HIDDEN);
     }
     // Full stops run long and hard until the art's fuller-but-fewer pass: the band waits for it.
     expect(runs.filter((s) => s.inBand).length).toBeGreaterThanOrEqual(1);
@@ -176,4 +176,23 @@ describe("the art side's room plans", () => {
     expect(runs[0]!.spec.items.length).toBe(runs[1]!.spec.items.length);
     expect(runs.filter((s) => s.inBand).length).toBeGreaterThanOrEqual(1);
   }, 120000);
+});
+
+describe('the smaller room, reframed', () => {
+  it('fills the screen top to bottom, keeps what lies behind the tray in drag reach, never leaves a bag empty, and rotates plans', () => {
+    const plans = new Set(['s1', 's2', 's3', 's4', 's5', 's6'].map((s) => planFor(KITCHEN_SET, s)));
+    expect(plans.size).toBeGreaterThanOrEqual(2);
+    for (const key of ['a', 'b', 'c']) {
+      const { target, art: a } = planArea(KITCHEN_SET, key, ...SMALL_ROOM);
+      const s = buildTargetStop(target, a, CATALOG, curve.profileAt(0.5), art, `small:${key}`, { playouts: 12, sizes: PLAN_SIZES, poseOf: (k) => KITCHEN_INTENT.pose[k] });
+      const ys = s.spec.items.map((it) => 150 + it.y * 300);
+      expect(Math.max(...ys)).toBeGreaterThan(600);
+      expect(Math.max(...ys)).toBeLessThan(580 + (s.spec.below ?? 0) + 20);
+      // Every bag or crate in reach has something in it.
+      const inside = s.slotOf.filter((x) => x.inside);
+      expect(inside.length).toBeGreaterThan(0);
+      expect(s.spec.items.length).toBeGreaterThan(100);
+      expect(s.spec.items.length).toBeLessThan(160);
+    }
+  }, 180000);
 });

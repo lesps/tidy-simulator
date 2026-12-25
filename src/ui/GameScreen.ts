@@ -776,12 +776,13 @@ export class GameScreen implements Screen {
     if (own) {
       // The room's own backdrop, bleed and all, scrolled with the room; its edges run on past the bleed.
       const art = this.app.assets.get(own.sprite);
+      const k = own.scale ?? 1;
       const x = Math.round(own.x - cam);
       const top = Math.round(own.y - this.board.camY);
-      art.draw(ctx, x, top, 1);
-      const below = top + art.h;
-      if (below < FRAME_TOTAL + b.bottom) art.drawSlice(ctx, 0, art.h - 2, art.w, 2, x, below - 1, art.w, FRAME_TOTAL + b.bottom - below + 2);
-      if (top > -b.top) art.drawSlice(ctx, 0, 0, art.w, 2, x, -b.top - 2, art.w, top + b.top + 4);
+      art.drawSlice(ctx, 0, 0, art.w, art.h, x, top, art.w * k, art.h * k);
+      const below = top + art.h * k;
+      if (below < FRAME_TOTAL + b.bottom) art.drawSlice(ctx, 0, art.h - 2, art.w, 2, x, below - 1, art.w * k, FRAME_TOTAL + b.bottom - below + 2);
+      if (top > -b.top) art.drawSlice(ctx, 0, 0, art.w, 2, x, -b.top - 2, art.w * k, top + b.top + 4);
       return;
     }
     const bg = this.app.assets.get(this.mode.background);
