@@ -6,10 +6,11 @@
  */
 import type { FurnitureLayer } from '../core/Level';
 
-export const CAMERA = { dx: 0.2, dy: 0.62, floorY: 600 } as const;
+/** The art side's camera (art/angled-camera.md): 0.72 matches the rim ellipses the items are drawn with. */
+export const CAMERA = { dx: 0.2, dy: 0.72, floorY: 660 } as const;
 
 /** How deep a room is: the back wall's d. */
-export const ROOM_DEPTH = 470;
+export const ROOM_DEPTH = 440;
 
 /** Where a world point is drawn, in view px of the room (before scrolling). */
 export function project(x: number, d: number, h: number): { x: number; y: number } {
@@ -98,7 +99,8 @@ export function surfacesOf(p: Piece): Surface[] {
 
 /** The open floor between the pieces, as strips the scenes can use. */
 export function floorSurface(width: number, depth = ROOM_DEPTH): Surface {
-  return { id: 'floor', kind: 'floor', h: 0, x0: 8, x1: width - 8, d0: 40, d1: depth - 30, frontD: 40 };
+  // The front strip lies under the tray and buttons: things start where the screen's tappable band does.
+  return { id: 'floor', kind: 'floor', h: 0, x0: 8, x1: width - 8, d0: 118, d1: depth - 20, frontD: 118 };
 }
 
 type Pt = [number, number];

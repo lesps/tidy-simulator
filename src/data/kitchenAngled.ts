@@ -18,17 +18,17 @@ export const KITCHEN_ANGLED: AngledArea = {
   pieces: [
     { id: 'dresser', shape: 'shelf', w: 150, depth: 56, h: 170, boards: [20, 90], colour: WHITE, holds: ['kitchen_hutch'] },
     { id: 'counter', shape: 'counter', w: 230, depth: 100, h: 120, colour: WHITE, holds: ['kitchen_stove', 'kitchen_counter'] },
-    { id: 'island', shape: 'table', w: 250, depth: 120, h: 110, colour: HONEY, holds: ['kitchen_counter', 'kitchen_cart'] },
+    { id: 'island', shape: 'table', w: 250, depth: 110, h: 110, colour: HONEY, holds: ['kitchen_counter', 'kitchen_cart'] },
     { id: 'cart', shape: 'table', w: 110, depth: 70, h: 95, colour: OAK, holds: ['kitchen_cart', 'kitchen_chair'] },
     { id: 'stool', shape: 'stool', w: 72, depth: 50, h: 80, colour: OAK, holds: ['kitchen_stool', 'kitchen_chair'] },
     { id: 'crate', shape: 'crate', w: 110, depth: 70, h: 45, colour: KRAFT, holds: ['kitchen_crate'] },
     { id: 'bag', shape: 'bag', w: 88, depth: 50, h: 70, colour: KRAFT, holds: ['grocery_bag'] },
-    { id: 'rug', shape: 'rug', w: 260, depth: 200, h: 0, colour: SKY, holds: [] },
+    { id: 'rug', shape: 'rug', w: 260, depth: 170, h: 0, colour: SKY, holds: [] },
   ],
   layouts: [
-    { name: 'baking corner', at: { dresser: [30, 300], counter: [320, 290], island: [170, 130], cart: [460, 170], stool: [90, 205], crate: [460, 40], bag: [30, 50], rug: [190, 60] } },
-    { name: 'long counter', at: { counter: [20, 290], dresser: [400, 300], island: [260, 140], cart: [60, 170], stool: [490, 220], crate: [40, 40], bag: [510, 50], rug: [240, 50] } },
-    { name: 'island by the window', at: { counter: [160, 290], dresser: [405, 300], island: [30, 140], cart: [380, 150], stool: [300, 230], crate: [300, 40], bag: [520, 60], rug: [30, 50] } },
+    { name: 'baking corner', at: { dresser: [30, 345], counter: [300, 330], island: [160, 195], cart: [450, 215], stool: [80, 245], crate: [450, 118], bag: [30, 122], rug: [180, 125] } },
+    { name: 'long counter', at: { counter: [20, 330], dresser: [390, 345], island: [250, 200], cart: [50, 215], stool: [480, 250], crate: [30, 118], bag: [500, 122], rug: [230, 125] } },
+    { name: 'island by the window', at: { counter: [150, 330], dresser: [395, 345], island: [25, 200], cart: [370, 210], stool: [290, 260], crate: [290, 118], bag: [515, 125], rug: [25, 125] } },
   ],
   scenes: scenes as unknown as SceneFile[],
 };

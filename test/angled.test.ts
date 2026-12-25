@@ -23,9 +23,9 @@ const shelf: Piece = { id: 's', shape: 'shelf', x0: 400, x1: 550, d0: 300, d1: 3
 
 describe('angled camera', () => {
   it('draws front faces flat: depth moves things right and up, height moves them up', () => {
-    expect(project(100, 0, 0)).toEqual({ x: 100, y: 600 });
-    expect(project(100, 100, 0)).toEqual({ x: 120, y: 538 });
-    expect(project(100, 100, 50)).toEqual({ x: 120, y: 488 });
+    expect(project(100, 0, 0)).toEqual({ x: 100, y: 660 });
+    expect(project(100, 100, 0)).toEqual({ x: 120, y: 588 });
+    expect(project(100, 100, 50)).toEqual({ x: 120, y: 538 });
   });
 
   it('draws what is behind first: under a table, its front, on its top, then the floor in front', () => {

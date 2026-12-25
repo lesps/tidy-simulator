@@ -9,7 +9,7 @@ import type { FurnitureData } from '../core/Level';
 import type { ItemCatalog } from '../core/ItemCatalog';
 import type { DifficultyProfile } from './DifficultyCurve';
 import { Rng } from './Rng';
-import { floorSurface, Piece, project, ROOM_DEPTH, standInLayers, Surface, surfacesOf, thingKey } from './Angled';
+import { CAMERA, floorSurface, Piece, project, ROOM_DEPTH, standInLayers, Surface, surfacesOf, thingKey } from './Angled';
 import { buildSceneStop, ComposedSlot, SceneStop, SpriteArt } from './SceneStop';
 
 /** One slot of a scene file, relative to the front-left of the scene's footprint, in room px. */
@@ -145,7 +145,7 @@ export function compose(area: AngledArea, rng: Rng): Composition {
       const floor = floorSurface(area.width);
       for (const sl of scene.spill.slots) {
         const x = extra.piece.x0 + (flip ? sw - sl.x : sl.x) * k;
-        const d = Math.max(floor.d0, extra.piece.d0 + sl.y / 0.62);
+        const d = Math.max(floor.d0, extra.piece.d0 + sl.y / CAMERA.dy);
         if (open(x, d)) lay(sl, d, x, 0, floor);
       }
     }
@@ -184,7 +184,7 @@ export function compose(area: AngledArea, rng: Rng): Composition {
     const sc = rng.pick(floorScenes);
     const left = floor.x0 + rng.next() * Math.max(0, floor.x1 - floor.x0 - sc.size[0]);
     const d0 = floor.d0 + rng.next() * (ROOM_DEPTH * 0.45);
-    place(sc, { ...floor, d0, d1: d0 + sc.size[1] / 0.62, frontD: d0 }, left, sc.size[0]);
+    place(sc, { ...floor, d0, d1: d0 + sc.size[1] / CAMERA.dy, frontD: d0 }, left, sc.size[0]);
   }
 
   const furniture: FurnitureData[] = pieces.map((p) => {
