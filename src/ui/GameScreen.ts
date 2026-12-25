@@ -418,6 +418,8 @@ export class GameScreen implements Screen {
 
   /** Runs one move on the item and animates what happened. `from` is where a drag let go. */
   private send(id: number, move: () => TapEvent[], from?: Point): TapEvent[] {
+    // Once a stop is done, lost or at a break, no more moves until its card is dealt with.
+    if (this.doneAt !== null) return [];
     const b = this.board;
     const item = this.level.pile.get(id);
     const inTray = this.level.tray.contents().find((e) => e.itemId === id);
