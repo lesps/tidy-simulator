@@ -31,7 +31,8 @@ export class PlayerModel {
     // Category slots (the Living room's) take kinds by their category, so those levels ask the baskets each time.
     const shown = level.queue.visible();
     const room = new Map<string, number>();
-    for (const b of shown) for (const k of new Set(b.openKinds())) room.set(k, Math.max(room.get(k) ?? 0, b.room(k)));
+    // Room across the baskets on show: a stack that fits none whole splits across them.
+    for (const b of shown) for (const k of new Set(b.openKinds())) room.set(k, (room.get(k) ?? 0) + b.room(k));
     const plain = ![...room.keys()].some((k) => k.startsWith(CATEGORY));
     const wants = plain ? (kind: string, count = 1) => (room.get(kind) ?? 0) >= count : (kind: string, count = 1) => level.queue.wants(kind, count);
     const useful = free.filter((it) => wants(it.kind, it.count ?? 1));

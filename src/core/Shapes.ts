@@ -58,6 +58,8 @@ export function shapeOf(kind: string): Shape | null {
 /** Where an item is drawn: its middle, size, turn and mirror, as the board draws it. */
 export interface Placed {
   kind: string;
+  /** A bundle's own sprite, whose outline it has. */
+  look?: string;
   x: number;
   y: number;
   r: number;
@@ -97,8 +99,8 @@ function lands(a: Placed, sa: Shape, b: Placed, sb: Shape): boolean {
  * so the caller can fall back to a circle.
  */
 export function picturesOverlap(a: Placed, b: Placed): boolean | null {
-  const sa = shapeOf(a.kind);
-  const sb = shapeOf(b.kind);
+  const sa = shapeOf(a.look ?? a.kind);
+  const sb = shapeOf(b.look ?? b.kind);
   if (!sa || !sb) return null;
   const far = sa.reach * a.r + sb.reach * b.r;
   if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= far * far) return false;

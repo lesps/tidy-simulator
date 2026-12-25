@@ -30,7 +30,7 @@ function coverMap(items: readonly ItemData[], h: number): Uint8Array {
   const rows = Math.ceil(h / STEP);
   const map = new Uint8Array(cols * rows);
   for (const it of items) {
-    const s = shapeOf(it.kind);
+    const s = shapeOf(it.look ?? it.kind);
     const cx = 30 + it.x * 300;
     const cy = 150 + it.y * 300;
     const k = it.r * 300;

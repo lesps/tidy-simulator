@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.0 (2026-12-25)
+
+- The art side's new big Kitchen plans: three rooms ("Baking morning" and two more) with about 300 things each from about 95 kinds, so far fewer repeats, and no scene twice in a plan. Sixteen new Kitchen things come with them (baking tray, apron, muffin tin, colander, casserole, berry pie, watermelon, pineapple, utensil crock, cabbage, grapes, carrots, grater, egg cup, honey dipper and tomato); only the plans place them, and they join the Kitchen's recipe box.
+- Things the artist set on others (a saucer under its cup, eggs in a bowl) rest exactly where drawn (`host` in the plans), and stacks of plates, bowls and cutting boards are bundles of three. A stack goes whole into one basket where it can; when loose ones have taken a slot in each basket it might have gone in, it splits across the baskets on show, so it is never stranded.
+- In a room for searching, things may hide up to 70% behind a chair or a table's front (half elsewhere), so the art's hiding spots under the chair and behind the table stay in. A Hint points at the wanted thing that shows the most.
+- Plan a repeats no kind more than ten times as drawn: five of its fifteen eggs, loose on the floor, are fruit instead.
+- In a 24-run simulation of a casual player, a cleared Kitchen took about 281 moves (380 in 0.20.0) and a short stop about 78, so a full run is about 440 moves. Runs won 25 to 29% (17%), coins 17 to 18 a run (about 16.5). 11 of 12 test stops landed in band, the twelfth 0.01 easier than its band; builds took 0.2 to 1.9 seconds on a computer. Every thing becomes reachable in each test stop's perfect run; in that run's order, 6 of about 830 things show less than 80 square points when taken (they come forward once what stands in front is put away).
+
 ## 0.20.0 (2026-12-25)
 
 - The big Kitchen, as Spencer picked ("Big rooms, fewer stops. Finding the items is part of the game"). The Kitchen counter is one room drawn at an angle, about two screens wide and tall, with 366 to 390 things; the art side's three room plans take turns. `?flat` in the address plays it the old way.

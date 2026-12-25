@@ -132,7 +132,7 @@ describe('a run', () => {
     expect(r.stopCount).toBe(6);
     for (let i = 0; i < 6; i++) {
       expect(r.state.status).toBe('map');
-      r.beginStop({ level: Level.fromSpec(r.withTools(new LevelGenerator(CATALOG, KITCHEN.kinds, { playouts: 4 }).generate(r.seedFor(), r.profileFor()).spec)).toState(), undos: 0 });
+      r.beginStop({ level: Level.fromSpec(r.withTools(new LevelGenerator(CATALOG, KITCHEN.pool, { playouts: 4 }).generate(r.seedFor(), r.profileFor()).spec)).toState(), undos: 0 });
       expect(r.state.status).toBe('playing');
       r.finishStop(tally({ stars: 3 }));
       if (i < 5) {
@@ -245,7 +245,7 @@ describe('a run', () => {
 
 describe('bought tools only add options', () => {
   it('a level stays solvable with 3 stars after Bigger tray and Wider counter are added', () => {
-    const gen = new LevelGenerator(CATALOG, KITCHEN.kinds, { playouts: 4 });
+    const gen = new LevelGenerator(CATALOG, KITCHEN.pool, { playouts: 4 });
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 1e6 }), (seed) => {
         const r = start(['narrow_counter']);
@@ -268,7 +268,7 @@ describe('bought tools only add options', () => {
 
 describe('trinket stacks', () => {
   it('every stack makes solvable levels, and hotter stacks are harder for the casual player', () => {
-    const gen = new LevelGenerator(CATALOG, KITCHEN.kinds, { playouts: 30 });
+    const gen = new LevelGenerator(CATALOG, KITCHEN.pool, { playouts: 30 });
     const grader = new Grader(60);
     const stacks = [[], ['cozy_blanket'], ['small_tray'], ['small_tray', 'narrow_counter'], ['small_tray', 'narrow_counter', 'deep_clean', 'look_alikes']];
     const rates: number[] = [];

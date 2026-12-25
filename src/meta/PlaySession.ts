@@ -1,3 +1,4 @@
+import { shownShare } from '../core/Occlusion';
 import { Destination, Level, LevelState, TapEvent } from '../core/Level';
 
 /** A session saved mid-level. Undo history isn't kept: it starts again from here. */
@@ -83,8 +84,19 @@ export class PlaySession {
     return session;
   }
 
-  /** A free item a basket on screen wants, if any. */
+  /** A free item a basket on screen wants, if any: the one that shows most, so a finger can reach it. */
   hint(): number | null {
-    return this.level.usefulNow()[0]?.id ?? null;
+    const useful = this.level.usefulNow();
+    if (useful.length <= 1) return useful[0]?.id ?? null;
+    const all = this.level.pile.items();
+    const fur = this.level.furniture ?? [];
+    let best = useful[0]!;
+    let most = -1;
+    for (const it of useful) {
+      const share = shownShare(it, all, fur);
+      if (share > most + 1e-9) (best = it), (most = share);
+      if (most >= 0.999) break;
+    }
+    return best.id;
   }
 }

@@ -48,7 +48,8 @@ const STOPS = AREAS.flatMap((a) => [0.3, 0.6].map((t) => [a, t] as const));
 describe('placing with intent', () => {
   it('every Kitchen kind has a natural pose and belongs in at least one scene, and every scene has somewhere to go', () => {
     expect(ROOM_INTENT.kitchen).toBe(I);
-    for (const k of kitchen.kinds) {
+    // What the overhead Kitchen mixes in: the big room's plan kinds come only through its plans.
+    for (const k of kitchen.pool) {
       expect(I.pose[k], k).toBeDefined();
       expect(I.themes[k]?.length ?? 0, k).toBeGreaterThan(0);
     }
