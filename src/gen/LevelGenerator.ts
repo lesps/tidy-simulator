@@ -148,7 +148,7 @@ export class LevelGenerator {
     this.banned = new Set();
     let best: GeneratedLevel | null = null;
     let tries = 0;
-    for (let attempt = 0; attempt < (this.settler && !this.freeHeap ? 20 : 8) || (!best && attempt < 30); attempt++) {
+    for (let attempt = 0; attempt < (this.settler && !this.freeHeap ? (this.intent ? 32 : 20) : 8) || (!best && attempt < 30); attempt++) {
       tries++;
       const built = this.build(seed, knobs, rng.fork(`attempt${attempt}`));
       if (!built) {
