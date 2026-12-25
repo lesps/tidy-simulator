@@ -429,6 +429,9 @@ describe('rooms seen from above', () => {
         expect(placed.some((f) => f.x < b && f.x + f.w > a), `${area} third ${k}`).toBe(true);
       }
       for (const f of placed) expect(roomPieces(area.split(':')[0]!), f.piece).toContain(f.piece);
+      // Until the area plays wide, its wide-only pieces don't hold back the room's styles.
+      const narrow = roomPieces(area.split(':')[0]!, () => false);
+      for (const f of placed) if (!Object.values(AREA_FURNITURE).flat().some((x) => x.piece === f.piece)) expect(narrow, f.piece).not.toContain(f.piece);
       expect(sceneFurniture(area, 'a', 'top', scene.width)).toHaveLength(placed.length);
     }
   });

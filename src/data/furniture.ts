@@ -243,11 +243,12 @@ export function wideScene(areaId: string): Placed[] {
   });
 }
 
-/** Every piece used anywhere in a room. */
-export function roomPieces(roomId: string): string[] {
+/** Every piece used anywhere in a room; `wideIn` says which areas play wide (all, unless told). */
+export function roomPieces(roomId: string, wideIn: (areaId: string) => boolean = () => true): string[] {
   const out = new Set<string>();
   for (const [area, placed] of Object.entries(AREA_FURNITURE)) if (area.startsWith(`${roomId}:`)) for (const f of placed) out.add(f.piece);
-  for (const [area, wide] of Object.entries(WIDE_SCENES)) if (area.startsWith(`${roomId}:`)) for (const [piece] of wide.pieces) out.add(piece);
+  // A wide layout's pieces count once that area plays wide, so a style stays on offer while its wide art is drawn.
+  for (const [area, wide] of Object.entries(WIDE_SCENES)) if (area.startsWith(`${roomId}:`) && wideIn(area)) for (const [piece] of wide.pieces) out.add(piece);
   return [...out];
 }
 

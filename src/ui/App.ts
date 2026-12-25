@@ -59,7 +59,7 @@ export class App {
   ) {
     this.ctx = canvas.getContext('2d')!;
     for (const r of RUN_ROOMS) for (const a of r.areas) this.areas.set(a.id, a);
-    this.meta = new Meta(store, (id) => this.roomReady(id), (room, style) => roomPieces(room).every((p) => this.assets.has(spriteId(p, style as StyleId))));
+    this.meta = new Meta(store, (id) => this.roomReady(id), (room, style) => roomPieces(room, (area) => this.widthOf(area) > ROOM_W).every((p) => this.assets.has(spriteId(p, style as StyleId))));
     // Stars from the fixed levels earlier versions had become keepsakes.
     this.meta.absorbStars(oldStars(readJson(store, 'progress')));
     this.sfx.enabled = this.meta.data.sound;
