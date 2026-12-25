@@ -12,6 +12,9 @@ import { Settler, Surface } from './Settle';
 
 /** Bump whenever generator output changes for the same seed. */
 export const GENERATOR_VERSION = 8;
+
+/** The biggest an item is in the free heap, before scaling: a large item's footprint. */
+const HEAP_MAX_R = 0.11;
 /** Items in a furnished room are drawn this much smaller than in an open heap, so the furniture reads. */
 const ROOM_SCALE = 0.85;
 /** Seen from above, items are drawn smaller still, so a low carpet of them covers the room. */
@@ -150,7 +153,9 @@ export class LevelGenerator {
       }
     }
     const fill = [...chosen];
-    while (fill.length < slots) fill.push(rng.pick(chosen));
+    // Statement pieces (bigger than large) turn up once each; the rest repeat to fill the baskets.
+    const repeats = chosen.filter((kind) => this.catalog.radiusOf(kind) <= HEAP_MAX_R);
+    while (fill.length < slots) fill.push(rng.pick(repeats.length ? repeats : chosen));
     rng.shuffle(fill);
     const baskets: string[][] = [];
     for (let i = 0; i < slots; i += 3) baskets.push(fill.slice(i, i + 3));
@@ -196,7 +201,8 @@ export class LevelGenerator {
     for (let z = 0; z < reversed.length; z++) {
       const id = reversed[z]!;
       const kind = kinds[id]!;
-      const r = this.catalog.radiusOf(kind) * scale;
+      // In the free heap nothing anchors a pile, so statement pieces (XL, XXL) are drawn no bigger than large.
+      const r = Math.min(this.catalog.radiusOf(kind), HEAP_MAX_R) * scale;
       const cands = this.candidates(r, placed, open, k, rng);
       let chosen: (typeof cands)[number] | null = null;
       let fallback: { c: (typeof cands)[number]; depth: number } | null = null;
@@ -250,7 +256,7 @@ export class LevelGenerator {
 
   /** Shrinks or grows items so the pile has roughly the number of layers the difficulty asks for. */
   private radiusScale(kinds: string[], k: Knobs): number {
-    const area = kinds.reduce((sum, kind) => sum + Math.PI * this.catalog.radiusOf(kind) ** 2, 0);
+    const area = kinds.reduce((sum, kind) => sum + Math.PI * Math.min(this.catalog.radiusOf(kind), this.settler && !this.freeHeap ? Infinity : HEAP_MAX_R) ** 2, 0);
     const layers = (0.9 + 0.3 * k.depthCap) * k.density;
     return Math.min(1.15, Math.max(0.55, Math.sqrt((layers * PILE_HEIGHT * this.area) / area)));
   }

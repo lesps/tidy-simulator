@@ -33,7 +33,7 @@ A room joins runs once every background and item it lists is in the manifest (`R
 
 ## Wide rooms
 
-An area with a `WIDE_SCENES` entry in `src/data/furniture.ts` scrolls once its overhead backdrop's manifest entry has `w` of that width (640 for the Kitchen); until then it plays one screen wide. Brief: the art folder's `wide-rooms.md` (backdrops 640 x 640, a back wall that doesn't repeat across the width, and four new Kitchen pieces: `kitchen_stove`, `kitchen_hutch`, `kitchen_bench`, `kitchen_cart`). A backdrop narrower than its room repeats, as a stand-in.
+An area with a `WIDE_SCENES` entry in `src/data/furniture.ts` scrolls once its overhead backdrop's manifest entry has `w` of that width (640 for the Kitchen); until then it plays one screen wide. Brief: the art folder's `wide-rooms.md` (backdrops 640 x 640, a back wall that doesn't repeat across the width, and four new Kitchen pieces: `kitchen_stove`, `kitchen_hutch`, `kitchen_bench`, `kitchen_cart`). A backdrop narrower than its room repeats, as a stand-in. The Kitchen's are in (0.18.0). Items may have `sizeClass` `XL` (64 px) or `XXL` (80 px) for statement pieces; they turn up once a stop. Families whose members differ in shape: the art folder's `item-variety.md`.
 
 ## Furniture
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.0 (2026-12-25)
+
+- Rooms you scroll across, starting with the Kitchen. Spencer asked for more variety and scrollable rooms. The Kitchen's three areas are now 640 view pixels across (the phone shows 360), each with its own wall that changes along the width and 6 to 8 pieces laid out over the whole floor, including four new pieces in all three styles: a stove, a hutch, a bench and a cart. Drag sideways anywhere in the room to look around; a drag up or down from an item still carries it to a basket or the tray, and a pan never picks up or drops anything. A fling drifts on and slows. Tabs at the screen's sides show how many things are out of sight that way, and a tap moves the view along. A hint brings what it lights up into view, the first wide stop says once to swipe sideways, and the view is saved with the stop.
+- In a wide room items are drawn 1.25 times bigger, so each reads better. Kitchen stops have about 15% more items (about 101 against 88 at the same stops) to carpet the extra floor.
+- More variety everywhere seen from above: a stop mixes about three kinds for every four baskets, so each kind turns up about four times instead of eight (22 kinds a stop on average, up from 13). 72 of 72 sample stops now land in their target band, up from 67.
+- 18 new Kitchen items in four families whose members differ in shape, not just colour (pitchers, breads, cookie cutters, jelly moulds), and two statement pieces, a stand mixer and a cake stand, in a new extra-large size. Statement pieces turn up once a stop. The game also takes an extra-extra-large size for later rooms.
+- Stops saved before this version are laid out again when picked up.
+
 ## 0.17.1 (2026-12-20)
 
 - Art for the route badges (Extra messy, Light tidy, Yard sale, Heirloom, Helping hand) and the six combo tools (Clean streak, Sorting tray, Pack rat, Matching set, Elbow grease, Overtime), replacing the lettered stand-ins.

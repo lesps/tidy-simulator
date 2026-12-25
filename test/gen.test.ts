@@ -115,7 +115,7 @@ describe('Grading', () => {
   it('accepted levels sit inside their target band, and most seeds are accepted', () => {
     for (const n of [0, 5, 11]) {
       let accepted = 0;
-      for (let s = 0; s < 12; s++) {
+      for (let s = 0; s < 24; s++) {
         const profile = curve.profileAt(n / 35);
         const g = gen.generate(`g:${n}:${s}`, profile);
         if (g.inBand) {
@@ -124,9 +124,9 @@ describe('Grading', () => {
           expect(g.grade.threeStarRate).toBeLessThanOrEqual(profile.targetBand[1]);
         }
       }
-      expect(accepted).toBeGreaterThanOrEqual(6);
+      expect(accepted).toBeGreaterThanOrEqual(12);
     }
-  });
+  }, 60000);
   it('harder levels grade lower for the simulated player', () => {
     const rate = (n: number) => {
       let sum = 0;
@@ -226,5 +226,19 @@ describe('placing on furniture surfaces', () => {
     const tiny = [{ x0: 0.4, y0: 0.4, x1: 0.42, y1: 0.4 }];
     const g = new LevelGenerator(CATALOG, KITCHEN.pool, { playouts: 10, surfaces: tiny }).generate('tiny', curve.profileAt(1));
     expect(g.spec.items.length).toBeGreaterThan(20);
+  });
+});
+
+describe('Statement pieces', () => {
+  it('a piece bigger than large turns up at most once in a stop', () => {
+    const pool = [...KITCHEN.pool];
+    const big = pool.filter((k) => CATALOG.radiusOf(k) > 0.11);
+    expect(big.length).toBeGreaterThan(0);
+    const g = new LevelGenerator(CATALOG, pool, { playouts: 8 });
+    for (let s = 0; s < 6; s++) {
+      const baskets = g.fillBaskets({ ...new DifficultyCurve().profileAt(0.6), kinds: pool.length } as never, Rng.fromString(`big:${s}`));
+      const all = baskets.flat();
+      for (const k of big) expect(all.filter((x) => x === k).length, k).toBeLessThanOrEqual(1);
+    }
   });
 });

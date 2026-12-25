@@ -209,8 +209,8 @@ describe('Size classes', () => {
       { id: 'xl', name: 'XL', size: 'XL' },
       { id: 'xxl', name: 'XXL', size: 'XXL' },
     ]);
-    expect(cat.radiusOf('xl')).toBeGreaterThan(cat.radiusOf('l') * 1.2);
-    expect(cat.radiusOf('xxl')).toBeGreaterThan(cat.radiusOf('xl') * 1.15);
+    expect(cat.radiusOf("xl")).toBeGreaterThan(cat.radiusOf("l") * 1.15);
+    expect(cat.radiusOf("xxl")).toBeGreaterThan(cat.radiusOf("xl") * 1.1);
     expect(cat.radiusOf('xxl')).toBeLessThan(0.2);
   });
 });

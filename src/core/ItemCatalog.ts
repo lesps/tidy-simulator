@@ -17,7 +17,7 @@ export interface ItemKind {
 
 /** Footprint radius as a fraction of the pile's width. */
 /** Drawn 24, 32, 48, 64 and 80 px: statement pieces (XL, XXL) anchor a pile. */
-const RADIUS: Record<SizeClass, number> = { S: 0.065, M: 0.085, L: 0.11, XL: 0.14, XXL: 0.165 };
+const RADIUS: Record<SizeClass, number> = { S: 0.065, M: 0.085, L: 0.11, XL: 0.13, XXL: 0.15 };
 
 export class ItemCatalog {
   private readonly kinds = new Map<string, ItemKind>();

@@ -93,6 +93,25 @@ export const KITCHEN_KINDS: ItemKind[] = [
   { id: 'cherries', name: 'Cherries', size: 'S' },
   { id: 'strawberry', name: 'Strawberry', size: 'S' },
   { id: 'croissant', name: 'Croissant', size: 'S' },
+  // Families of four different shapes (Dec 25), and two statement pieces.
+  { id: 'pitcher_glass', name: 'Glass pitcher', size: 'L', group: 'pitchers' },
+  { id: 'pitcher_creamer', name: 'Cow creamer', size: 'S', group: 'pitchers' },
+  { id: 'pitcher_enamel', name: 'Enamel jug', size: 'M', group: 'pitchers' },
+  { id: 'pitcher_flowered', name: 'Flowered pitcher', size: 'L', group: 'pitchers' },
+  { id: 'bread_baguette', name: 'Baguette', size: 'L', group: 'breads' },
+  { id: 'bread_boule', name: 'Round loaf', size: 'M', group: 'breads' },
+  { id: 'bread_bagel', name: 'Bagel', size: 'S', group: 'breads' },
+  { id: 'bread_pretzel', name: 'Pretzel', size: 'M', group: 'breads' },
+  { id: 'cutter_star', name: 'Star cutter', size: 'S', group: 'cutters' },
+  { id: 'cutter_heart', name: 'Heart cutter', size: 'S', group: 'cutters' },
+  { id: 'cutter_gingerbread', name: 'Gingerbread cutter', size: 'S', group: 'cutters' },
+  { id: 'cutter_fluted', name: 'Fluted cutter', size: 'S', group: 'cutters' },
+  { id: 'mould_ring', name: 'Jelly ring', size: 'M', group: 'moulds' },
+  { id: 'mould_fish', name: 'Jelly fish', size: 'M', group: 'moulds' },
+  { id: 'mould_castle', name: 'Jelly castle', size: 'M', group: 'moulds' },
+  { id: 'mould_rabbit', name: 'Jelly rabbit', size: 'M', group: 'moulds' },
+  { id: 'stand_mixer', name: 'Stand mixer', size: 'XL' },
+  { id: 'cake_stand', name: 'Cake stand', size: 'XL' },
 ];
 
 /**
