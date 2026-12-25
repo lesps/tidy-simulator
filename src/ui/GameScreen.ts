@@ -31,7 +31,7 @@ interface Press {
   shown: boolean;
   dragging: boolean;
   /** Set once the press turned into a sideways pan of a wide room: where the view started, and the finger's speed. */
-  pan?: { from: number; lastX: number; lastT: number; v: number; fromY: number; vertical: boolean };
+  pan?: { from: number; lastX: number; lastT: number; v: number; fromY: number; vertical: boolean; lastY: number; vy: number };
 }
 
 type Movable = Extract<BoardTarget, { id: number }>;
@@ -221,12 +221,15 @@ export class GameScreen implements Screen {
     const inRoom = press.at.y > PAN_TOP && press.at.y < PAN_BOTTOM && t?.type !== 'tray';
     // A room that runs on under the tray also drags up and down, but only off a free item: up or down
     // from one carries it to a basket or the tray.
-    if ((this.board.maxCam > 0 || (this.board.maxCamY > 0 && !carry)) && inRoom && (Math.abs(dx) > Math.abs(dy) * 1.1 || !carry)) {
+    // In a room for searching every drag in the room moves the view, any way, and a tap picks things up:
+    // looking around never lifts something by accident.
+    const search = this.level.search && inRoom;
+    if (search || ((this.board.maxCam > 0 || (this.board.maxCamY > 0 && !carry)) && inRoom && (Math.abs(dx) > Math.abs(dy) * 1.1 || !carry))) {
       this.board.clearChoice();
       this.board.pressedId = null;
       this.toast = null;
       press.shown = true;
-      press.pan = { from: this.board.camX, lastX: p.x, lastT: clock(), v: 0, fromY: this.board.camY, vertical: !carry && this.board.maxCamY > 0 };
+      press.pan = { from: this.board.camX, lastX: p.x, lastT: clock(), v: 0, fromY: this.board.camY, vertical: (search || !carry) && this.board.maxCamY > 0, lastY: p.y, vy: 0 };
       this.panned = true;
       return this.panTo(press, p);
     }
@@ -250,7 +253,7 @@ export class GameScreen implements Screen {
     }
     if (press.pan) {
       this.panTo(press, p);
-      this.board.fling(-press.pan.v);
+      this.board.fling(-press.pan.v, press.pan.vertical ? -press.pan.vy : 0);
       this.persist();
       return;
     }
@@ -271,7 +274,9 @@ export class GameScreen implements Screen {
     const dt = t - pan.lastT;
     if (dt > 0.004) {
       pan.v = 0.5 * pan.v + 0.5 * ((p.x - pan.lastX) / dt);
+      pan.vy = 0.5 * pan.vy + 0.5 * ((p.y - pan.lastY) / dt);
       pan.lastX = p.x;
+      pan.lastY = p.y;
       pan.lastT = t;
     }
     this.lastAction = this.now;
@@ -662,7 +667,8 @@ export class GameScreen implements Screen {
     }
     this.board.hintId = id;
     const hinted = id !== null ? this.level.pile.get(id) : undefined;
-    if (hinted) this.board.bringIntoView(hinted);
+    // An asked-for hint goes to the thing wherever it is; one that comes up by itself never moves the view.
+    if (hinted && (asked || !this.level.search)) this.board.bringIntoView(hinted);
     this.lastAction = this.now;
     const drawer = [...this.level.containers.values()].some((c) => c.kind === 'drawer' && !c.open);
     if (id === null && asked) this.toast = { text: drawer ? 'Nothing on top fits a basket. Try opening a drawer.' : 'Nothing on top fits a basket. Park something in the tray.', until: this.now + 2.4 };

@@ -3,7 +3,7 @@ import { Level, ROOM_W } from '../core/Level';
 import { ROOM_INTENT } from '../data/intent';
 import { CATALOG } from '../data/catalog';
 import { KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES } from '../data/kitchenAngled';
-import { buildTargetStop, planArea, planFor, SMALL_ROOM, type AngledArea } from '../gen/AngledStop';
+import { BIG_ROOM, buildTargetStop, planArea, planFor, type AngledArea } from '../gen/AngledStop';
 
 /** The angled camera, on only for a look while it's built: `?angled` in the address. */
 const ANGLED_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).has('angled');
@@ -347,9 +347,9 @@ export class App {
       const angled = this.angledOf(run.area);
       const made = angled
         ? (() => {
-            // One of the room plans by the seed, cut to the smaller room and shown a little larger.
-            const { target, art } = planArea(KITCHEN_SET, planFor(KITCHEN_SET, seed), ...SMALL_ROOM);
-            return buildTargetStop(target, art, CATALOG, run.profileFor(), (k) => this.assets.info(k) ?? {}, seed, { playouts: 60, sizes: PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k] });
+            // One of the room plans by the seed, the whole of it as one big room to look around.
+            const { target, art } = planArea(KITCHEN_SET, planFor(KITCHEN_SET, seed), ...BIG_ROOM);
+            return buildTargetStop(target, art, CATALOG, run.profileFor(), (k) => this.assets.info(k) ?? {}, seed, { playouts: 48, sizes: PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k] });
           })()
         : new LevelGenerator(CATALOG, room.pool, { playouts: 60, ...this.placing(run.area, style) }).generate(seed, forView(run.profileFor(), view, width, this.wideItem(run.area)));
       const ruled = applyRule(room.rule, made, CATALOG, room.kinds, Rng.fromString(`${seed}:${room.rule}`));

@@ -120,7 +120,7 @@ describe('angled stops from stories', () => {
 
 describe("the art side's finished angled Kitchen", () => {
   const made = (t: number, seed: string) =>
-    buildTargetStop(KITCHEN_TARGET, KITCHEN_ANGLED_ART, CATALOG, curve.profileAt(t), art, `target:${t}:${seed}`, { playouts: 32, sizes: ANGLED_SIZES, poseOf: (k) => KITCHEN_INTENT.pose[k] });
+    buildTargetStop(KITCHEN_TARGET, { ...KITCHEN_ANGLED_ART, search: true }, CATALOG, curve.profileAt(t), art, `target:${t}:${seed}`, { playouts: 32, sizes: ANGLED_SIZES, poseOf: (k) => KITCHEN_INTENT.pose[k] });
   const runs = [0.2, 0.8].flatMap((t) => ['a', 'b'].map((s) => made(t, s)));
 
   it('draws a piece body, then what is inside or low on it, then its front, then what stands on top', () => {
@@ -139,8 +139,8 @@ describe("the art side's finished angled Kitchen", () => {
       const lv = Level.fromSpec(s.spec);
       for (const it of lv.pile.items()) expect(hiddenByFurniture(it, it.z, lv.furniture)).toBeLessThanOrEqual(INSIDE_HIDDEN);
     }
-    // Full stops run long and hard until the art's fuller-but-fewer pass: the band waits for it.
-    expect(runs.filter((s) => s.inBand).length).toBeGreaterThanOrEqual(1);
+    // The whole picture is a room for searching: baskets' things spread around it, and most stops in band.
+    expect(runs.filter((s) => s.inBand).length).toBeGreaterThanOrEqual(3);
   }, 240000);
 
   it('takes a tap on a solid part of a furniture layer drawn over a thing', () => {

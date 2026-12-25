@@ -241,6 +241,10 @@ export interface AngledArt {
   width?: number;
   /** Drawn this much larger than the art: things and furniture alike, so their sizes keep to each other. */
   zoom?: number;
+  /** How far the room runs on below the tray, for the player to drag up into reach, when it isn't `STRIP`. */
+  below?: number;
+  /** A room bigger than the screen, where finding things is the game: baskets' things are spread around it. */
+  search?: boolean;
   pieces: {
     name: string;
     X: number;
@@ -322,6 +326,7 @@ export function targetComposition(target: AngledTarget, art: AngledArt): { slots
       required: !!p && p.split && s.surface === 'inside' ? true : undefined,
       slot: `n${s.n}`,
       piece: s.piece,
+      depth: y * (art.zoom ?? 1),
       squash: (s.pose === 'flat' || s.pose === 'long') && SQUASHED.has(s.id) ? CAMERA.dy : undefined,
       on: host ? `n${host.n}` : undefined,
     });
@@ -343,7 +348,7 @@ export function buildTargetStop(
   // At a zoom, every kind's one size grows with the room.
   const k = art.zoom ?? 1;
   if (k !== 1 && opts.sizes) opts = { ...opts, sizes: Object.fromEntries(Object.entries(opts.sizes).map(([kind, px]) => [kind, px * k])) };
-  const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: art.width ?? 640, below: STRIP });
+  const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: art.width ?? 640, below: art.below ?? STRIP, search: art.search });
   // A bag, crate or basket with nothing in it is left out of the room, so none shows empty.
   const used = new Set(stop.slotOf.map((s) => s.piece));
   const holds = (p: AngledArt['pieces'][number]) => p.split || 'inside' in p.surfaces;
@@ -371,11 +376,12 @@ export function planArea(
   width = 640,
   lowest = CAMERA.floorY + 20,
   /** Shown this much larger, with the art's y 580 (the tray's top) drawn at `bottom`: things then reach down behind the tray. */
-  frame: { zoom?: number; bottom?: number } = {},
+  frame: { zoom?: number; bottom?: number; below?: number; search?: boolean } = {},
 ): { target: AngledTarget; art: AngledArt } {
   const plan = data.plans[key]!;
   const k = frame.zoom ?? 1;
   const bottom = frame.bottom ?? 580;
+  const below = frame.below ?? STRIP;
   const tx = (x: number) => (x - x0) * k;
   const ty = (y: number) => bottom - (580 - y) * k;
   const pieces = Object.entries(plan.pieces).map(([name, at]) => {
@@ -396,12 +402,12 @@ export function planArea(
     };
   });
   const slots = data.slots[key]!
-    .filter((s) => s.screen[0] >= x0 + 6 && s.screen[0] <= x0 + width - 6 && s.screen[1] <= lowest && ty(s.screen[1]) <= 580 + STRIP - 10)
+    .filter((s) => s.screen[0] >= x0 + 6 && s.screen[0] <= x0 + width - 6 && s.screen[1] <= lowest && ty(s.screen[1]) <= 580 + below - 10)
     .map((s) => ({ ...s, px: s.px * k, screen: [tx(s.screen[0]), ty(s.screen[1])] as [number, number] }));
   const [bx, by] = plan.room.topLeft;
   return {
     target: { slots },
-    art: { pieces, width: Math.round(width * k), zoom: k, background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}) } },
+    art: { pieces, width: Math.round(width * k), zoom: k, ...(below !== STRIP ? { below } : {}), ...(frame.search ? { search: true } : {}), background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}) } },
   };
 }
 
@@ -417,3 +423,10 @@ export function planFor(data: AngledSet, seed: string): string {
  * to bottom and what lies behind the tray comes up with a drag.
  */
 export const SMALL_ROOM = [40, 480, 640, { zoom: 1.25, bottom: 680 }] as const;
+
+/**
+ * The big room: a whole plan as one room to move around in, shown 1.25 times larger, the art's tray line
+ * drawn at 680 and the room running on far below it. Finding things is the game: each basket's things are
+ * spread around it.
+ */
+export const BIG_ROOM = [0, 640, 900, { zoom: 1.25, bottom: 680, below: 420, search: true }] as const;

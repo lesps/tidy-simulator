@@ -1,7 +1,7 @@
 import { hiddenByFurniture } from '../core/Occlusion';
 import { Item, ItemData } from '../core/Item';
 import { ItemCatalog } from '../core/ItemCatalog';
-import { FurnitureData, Level } from '../core/Level';
+import { FurnitureData, Level, ROOM_W } from '../core/Level';
 import { LayeredPile } from '../core/Pile';
 import { DifficultyProfile } from './DifficultyCurve';
 import { Grade, Grader } from './Grader';
@@ -48,6 +48,8 @@ export interface ComposedSlot {
   on?: string;
   /** The piece it sits on or in, where the art says. */
   piece?: string;
+  /** How far back in the room it stands, in room px, at the angled camera: it covers only what it is heaped with. */
+  depth?: number;
   /** A bundle: picked up as one thing that fills this many slots. */
   count?: number;
   /** The sprite drawn for a bundle. */
@@ -83,6 +85,8 @@ export interface SceneStop {
   inBand: boolean;
   /** The slot each item fills, by item id. */
   slotOf: ComposedSlot[];
+  /** How many fillings were tried before this one. */
+  attempts?: number;
 }
 
 /** Room px to pile units: view x = 30 + x * 300, view y = 150 + y * 300. */
@@ -91,6 +95,10 @@ const PILE_Y = 150;
 const PILE_W = 300;
 /** How many tries a stop gets to land in its difficulty band. */
 const ATTEMPTS = 24;
+/** Tries before a long stop settles for one just outside its band. */
+const SEARCH_ATTEMPTS = 6;
+/** How far outside the band counts as within grading noise for a long stop. */
+const NEAR_BAND = 0.08;
 /** Share of the spare slots kept at the gentlest stop; the hardest keeps them all. */
 const KEEP_LOW = 0.8;
 /** How often a filled slot keeps the kind the artist drew in it. */
@@ -141,6 +149,8 @@ export function buildSceneStop(
     width?: number;
     /** How far the room may run on below the tray, for the player to drag up. */
     below?: number;
+    /** A room bigger than the screen: each basket's things are spread around it, to be looked for. */
+    search?: boolean;
   } = {},
 ): SceneStop {
   const rng = Rng.fromString(`v${GENERATOR_VERSION}:${seed}`);
@@ -148,8 +158,16 @@ export function buildSceneStop(
   const slots = area.scenes.flatMap((s) => s.slots).filter((s) => kindsFor(s.kinds, catalog).length > 0);
   const [lo, hi] = profile.targetBand;
   let outOfOrder = profile.outOfOrder;
-  let window = profile.window;
+  // A room bigger than the screen shows a basket more from the start: more to look for at once.
+  let window = profile.window + (opts.search ? 1 : 0);
   let traySlack = profile.traySlack;
+  // Still too hard with everything else eased, in a room that long: one more tray slot.
+  let trayExtra = 0;
+  // A long gentle stop starts where its easing always ends up, which saves building it several times.
+  if (opts.search && profile.t < 0.3) {
+    window++;
+    trayExtra = 1;
+  }
   // Still too hard with everything eased: a shorter stop, a tenth fewer things at a time.
   let thin = 1;
   let best: SceneStop | null = null;
@@ -160,18 +178,19 @@ export function buildSceneStop(
     // At the angled camera every stop is as full as the picture; gentler stops get friendlier baskets instead.
     const { items, kept } = fill(opts.angled ? slots : keepSlots(slots, profile.t, r, thin), catalog, artOf, opts, r);
     if (items.length < 6) continue;
-    const built = basketsFor(items, { ...profile, outOfOrder, window, traySlack }, r);
+    const built = basketsFor(items, { ...profile, trayCapacity: profile.trayCapacity + trayExtra, outOfOrder, window, traySlack }, r, opts.search ? { opener: profile.t < 0.3 ? 6 : 0 } : undefined);
     if (!built) continue;
     const spec: LevelSpec = {
       version: GENERATOR_VERSION,
       seed,
-      trayCapacity: profile.trayCapacity,
+      trayCapacity: profile.trayCapacity + trayExtra,
       window,
       items: items.map((it) => it.toData()),
       baskets: built.baskets,
       stacks: [],
       furniture: opts.angled ? layersAmong(opts.angled, kept) : furnish(area, items, kept, opts.furniture),
       width: opts.width ?? 640,
+      ...(opts.search ? { search: true } : {}),
     };
     // The room runs on under the tray only as far as something lies there.
     if (opts.below) {
@@ -179,19 +198,22 @@ export function buildSceneStop(
       // Just far enough to bring the lowest thing clear of the tray, and no further onto bare floor.
       if (low > ROOM_BOX.bottom) spec.below = Math.min(opts.below, Math.ceil(low - ROOM_BOX.bottom + 4));
     }
-    const grade = grader.grade(Level.fromSpec(spec), r.fork('grade'));
+    const grade = grader.grade(Level.fromSpec(spec), r.fork('grade'), [lo, hi]);
     const inBand = grade.threeStarRate >= lo && grade.threeStarRate <= hi;
-    const stop: SceneStop = { spec, witness: built.witness, grade, inBand, slotOf: kept };
+    const stop: SceneStop = { spec, witness: built.witness, grade, inBand, slotOf: kept, attempts: attempt + 1 };
     if (!best || miss(grade) < miss(best.grade)) best = stop;
     if (inBand) return stop;
+    // A long stop is slow to build: after a few tries, one within grading noise of the band will do.
+    if (opts.search && attempt + 1 >= SEARCH_ATTEMPTS && miss(best.grade) <= NEAR_BAND) return best;
     // Too easy: more things wanted out of turn, then the perfect run allowed the whole tray, then fewer
     // baskets on show. Too hard: back the other way.
     if (grade.threeStarRate > hi) {
       if (outOfOrder < 0.9) outOfOrder = Math.min(0.9, outOfOrder + 0.1);
       else if (traySlack > 0) traySlack--;
       else if (window > 2) window--;
-    } else if (window < profile.window + (opts.angled ? 1 : 0)) window++;
+    } else if (window < profile.window + (opts.angled ? 1 : 0) + (opts.search ? 1 : 0)) window++;
     else if (traySlack < profile.traySlack + (opts.angled ? 2 : 0)) traySlack++;
+    else if (opts.search && trayExtra < 1) trayExtra++;
     else if (outOfOrder > 0) outOfOrder = Math.max(0, outOfOrder - 0.1);
     else if (!opts.angled && thin > 0.6) thin -= 0.1;
   }
@@ -244,6 +266,9 @@ export function poseClass(pose: string | undefined): string | undefined {
 /** The most of a thing's drawing that furniture in front of it may hide. */
 export const MAX_HIDDEN = 0.5;
 /** For a thing packed in a bag or crate: only its top needs to show over the front. */
+/** Half a thing's depth on the floor or a top, as a share of its longest side: a little under half, so things set side by side don't count as heaped. */
+export const REST_DEPTH = 0.3;
+
 export const INSIDE_HIDDEN = 0.8;
 
 export const ROOM_BOX = { left: 0, right: 640, top: 145, bottom: 580 };
@@ -313,6 +338,7 @@ function fill(
     if (Math.abs(lean) > 0.5) it.tilt = (lean * Math.PI) / 180;
     if (s.flip) it.flip = true;
     if (s.squash) it.squash = s.squash;
+    if (s.depth !== undefined) it.rest = [Math.round(s.depth), Math.round(REST_DEPTH * sizeOf(kind, s))];
     if (s.count && s.count > 1) it.count = s.count;
     if (s.look) it.look = s.look;
     // Its shadow sits where it meets what's under it: under a standing thing's base, under the middle of one lying down.
@@ -325,10 +351,15 @@ function fill(
     return d.left >= ROOM_BOX.left && d.right <= (opts.width ?? ROOM_BOX.right) && d.top >= ROOM_BOX.top && d.bottom <= ROOM_BOX.bottom + (opts.below ?? 0);
   };
   // What a thing on an upper layer rests on: lower things its base lands on.
+  const restCache = new Map<(typeof placed)[number], (typeof placed)[number][]>();
   const restsOn = (p: (typeof placed)[number]) => {
+    const hit = restCache.get(p);
+    if (hit) return hit;
     const base = boxes.get(p)!.bottom;
     const x = PILE_X + p.it.x * PILE_W;
-    return placed.filter((o) => o.s.layer < p.s.layer && Math.abs(PILE_X + o.it.x * PILE_W - x) < boxes.get(o)!.right - boxes.get(o)!.left && base > boxes.get(o)!.top && base < boxes.get(o)!.bottom + 4);
+    const out = placed.filter((o) => o.s.layer < p.s.layer && Math.abs(PILE_X + o.it.x * PILE_W - x) < boxes.get(o)!.right - boxes.get(o)!.left && base > boxes.get(o)!.top && base < boxes.get(o)!.bottom + 4);
+    restCache.set(p, out);
+    return out;
   };
   // Nothing the player needs mostly hidden behind a table's front or a shelf board.
   // Things packed in a bag or crate show only their tops over its front, and a bag never starts empty.
@@ -336,12 +367,21 @@ function fill(
   let keep = placed.filter((p) => inRoom(p) && seen(p));
   // A thing on another stays with what it rests on: as the artist set it, or else only on a holder.
   const bySlot = new Map(placed.filter((p) => p.s.slot).map((p) => [p.s.slot!, p]));
-  for (let pass = 0; pass < 4; pass++)
+  for (let pass = 0; pass < 4; pass++) {
+    const kept = new Set(keep);
     keep = keep.filter((p) =>
-      p.s.on !== undefined ? keep.includes(bySlot.get(p.s.on)!) : p.s.layer < 2 || restsOn(p).filter((o) => keep.includes(o)).every((o) => HOLDERS.includes(o.it.kind)),
+      p.s.on !== undefined ? kept.has(bySlot.get(p.s.on)!) : p.s.layer < 2 || restsOn(p).filter((o) => kept.has(o)).every((o) => HOLDERS.includes(o.it.kind)),
     );
+  }
   // Whole baskets: drop spare things from the top layers first.
-  const spare = rng.shuffle(keep.filter((p) => !p.s.required && !keep.some((o) => o !== p && (o.s.on !== undefined ? o.s.on === p.s.slot : o.s.layer > p.s.layer && restsOn(o).includes(p)))));
+  const holding = new Set<(typeof placed)[number]>();
+  for (const o of keep) {
+    if (o.s.on !== undefined) {
+      const h = bySlot.get(o.s.on);
+      if (h) holding.add(h);
+    } else for (const h of restsOn(o)) if (o.s.layer > h.s.layer) holding.add(h);
+  }
+  const spare = rng.shuffle(keep.filter((p) => !p.s.required && !holding.has(p)));
   spare.sort((a, b) => b.s.layer - a.s.layer);
   const units = () => keep.reduce((a, p) => a + (p.it.count ?? 1), 0);
   while (units() % 3 !== 0 && spare.length) keep.splice(keep.indexOf(spare.shift()!), 1);
@@ -362,13 +402,47 @@ function fill(
  * perfect run parks it in the tray until that basket slides in. That run is the witness, and it's
  * played through once more to be sure.
  */
-function basketsFor(items: readonly Item[], k: DifficultyProfile, rng: Rng): { baskets: string[][]; witness: number[] } | null {
+/** A room bigger than the screen, where finding things is the game. */
+export interface SearchRoom {
+  /** How many things at the start come from the opening screen, so the first baskets are easy to fill. */
+  opener: number;
+}
+
+const toPx = (it: Item): [number, number] => [PILE_X + it.x * PILE_W, PILE_Y + it.y * PILE_W];
+
+/**
+ * The perfect run in a room bigger than the screen: each thing it takes is far from the last two, so a
+ * basket's three are spread around the room and have to be looked for. The first few come from the
+ * opening screen, so a gentle stop eases in.
+ */
+function searchPick(free: Item[], order: Item[], search: SearchRoom, rng: Rng): Item {
+  if (order.length < search.opener) {
+    const near = free.filter((it) => {
+      const [x, y] = toPx(it);
+      return x < ROOM_W - 10 && y < ROOM_BOX.bottom - 10;
+    });
+    if (near.length) return rng.pick(near);
+  }
+  const last = order.slice(-2).map(toPx);
+  const sample = Array.from({ length: Math.min(SEARCH_SAMPLE, free.length) }, () => rng.pick(free));
+  if (!last.length) return sample[0]!;
+  const far = (it: Item) => {
+    const [x, y] = toPx(it);
+    return Math.min(...last.map(([lx, ly]) => Math.hypot(x - lx, y - ly)));
+  };
+  return sample.reduce((a, b) => (far(b) > far(a) ? b : a));
+}
+
+/** How many free things the search run weighs for each pick: more spreads a basket's three further apart. */
+const SEARCH_SAMPLE = 4;
+
+function basketsFor(items: readonly Item[], k: DifficultyProfile, rng: Rng, search?: SearchRoom): { baskets: string[][]; witness: number[] } | null {
   const pile = new LayeredPile(items.map((it) => it.clone()));
   const order: Item[] = [];
   while (pile.size) {
     const free = pile.freeItems();
     // Mostly what's in front first, as a person tidying would.
-    const it = rng.chance(0.6) ? free.reduce((a, b) => (b.y > a.y ? b : a)) : rng.pick(free);
+    const it = search ? searchPick(free, order, search, rng) : rng.chance(0.6) ? free.reduce((a, b) => (b.y > a.y ? b : a)) : rng.pick(free);
     order.push(it);
     pile.remove(it.id);
   }

@@ -118,6 +118,7 @@ export class BoardView {
   /** How far the view has moved up into the strip under the tray, and where it's gliding to. */
   private camV = 0;
   private camGoalY: number | null = null;
+  private camSpeedY = 0;
 
   constructor(
     private readonly assets: AssetLoader,
@@ -157,6 +158,7 @@ export class BoardView {
   set camY(y: number) {
     this.camV = Math.min(this.maxCamY, Math.max(0, y));
     this.camGoalY = null;
+    this.camSpeedY = 0;
   }
 
   /** Glides the view up or down to y; with reduced motion it jumps. */
@@ -192,10 +194,12 @@ export class BoardView {
     }
   }
 
-  /** Lets go of a pan still moving at v view pixels a second: the room drifts on and slows. */
-  fling(v: number): void {
+  /** Lets go of a pan still moving at v (and vy) view pixels a second: the room drifts on and slows. */
+  fling(v: number, vy = 0): void {
     this.camGoal = null;
     this.camSpeed = this.calm || Math.abs(v) < 150 ? 0 : Math.max(-2400, Math.min(2400, v));
+    this.camGoalY = null;
+    this.camSpeedY = this.calm || Math.abs(vy) < 150 || this.maxCamY <= 0 ? 0 : Math.max(-2400, Math.min(2400, vy));
   }
 
   /** Brings a point of the room (in view pixels across the whole width) into the middle of the screen. */
@@ -211,12 +215,13 @@ export class BoardView {
     if (this.maxCamY > 0 && (s.y > BAND_BOTTOM - 30 || s.y < BAND_TOP + 30)) this.glideToY(this.camV + s.y - (BAND_TOP + BAND_BOTTOM) / 2);
   }
 
-  /** How many things in the pile are out of sight to each side. */
-  offscreen(): { left: number; right: number; up: number; down: number } {
+  /** How many things in the pile are out of sight to each side: all of them, or only what a basket on show wants. */
+  offscreen(wanted = false): { left: number; right: number; up: number; down: number } {
     const out = { left: 0, right: 0, up: 0, down: 0 };
     if (this.maxCam <= 0 && this.maxCamY <= 0) return out;
     for (const it of this.level.pile.items()) {
       if (it.hidden) continue;
+      if (wanted && !this.level.queue.wants(it.kind, it.count ?? 1)) continue;
       const c = this.itemPoint(it);
       const r = this.layout.radiusPx(it.r) * 0.6;
       if (c.x + r < 0) out.left++;
@@ -254,6 +259,10 @@ export class BoardView {
         this.camV = this.camGoalY;
         this.camGoalY = null;
       } else this.camV += d * Math.min(1, dt * 10);
+    } else if (this.camSpeedY !== 0) {
+      this.camV = Math.min(this.maxCamY, Math.max(0, this.camV + this.camSpeedY * dt));
+      this.camSpeedY *= Math.max(0, 1 - FLING_DRAG * dt);
+      if (Math.abs(this.camSpeedY) < 20 || this.camV <= 0 || this.camV >= this.maxCamY) this.camSpeedY = 0;
     }
     if (this.camGoal !== null) {
       const d = this.camGoal - this.cam;
@@ -781,13 +790,16 @@ export class BoardView {
   /** The cards beside a lifted item: each basket's slots, the one this item would fill ringed. */
   /** In a wide room, a soft tab at each side with more mess out of sight there: an arrow and how many. */
   private drawEdges(ctx: CanvasRenderingContext2D): void {
-    const off = this.offscreen();
+    // While peeking in a room for searching, the tabs count only what the baskets on show want: help for a hard find.
+    const finding = this.level.search && this.now < this.peekUntil;
+    const off = this.offscreen(finding);
+    const tab = finding ? 'rgba(196, 122, 24, 0.92)' : 'rgba(42, 29, 44, 0.62)';
     // A tab at the bottom of the band, or the top, with how much is out of reach that way.
     for (const side of ['down', 'up'] as const) {
       const n = side === 'down' ? off.down : off.up;
       if (n <= 0) continue;
       const cy = side === 'down' ? BAND_BOTTOM - EDGE_W / 2 : BAND_TOP + EDGE_W / 2;
-      ctx.fillStyle = 'rgba(42, 29, 44, 0.62)';
+      ctx.fillStyle = tab;
       ctx.beginPath();
       ctx.roundRect(VIEW_W / 2 - EDGE_H / 2, cy - EDGE_W / 2, EDGE_H, EDGE_W, 10);
       ctx.fill();
@@ -811,7 +823,7 @@ export class BoardView {
       const n = side === 'left' ? off.left : off.right;
       if (n <= 0) continue;
       const x = side === 'left' ? 0 : VIEW_W - EDGE_W;
-      ctx.fillStyle = 'rgba(42, 29, 44, 0.62)';
+      ctx.fillStyle = tab;
       ctx.beginPath();
       if (side === 'left') ctx.roundRect(x - 8, EDGE_Y - EDGE_H / 2, EDGE_W + 8, EDGE_H, 10);
       else ctx.roundRect(x, EDGE_Y - EDGE_H / 2, EDGE_W + 8, EDGE_H, 10);

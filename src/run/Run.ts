@@ -271,12 +271,12 @@ export class Run {
     return `run:${this.state.seed}:${stop}`;
   }
 
-  /** Bought tools that change the board are applied after the level is made, so they only ever help. */
+  /** Bought tools that change the board are applied after the level is made, so they only ever help (never below what the level was made with). */
   withTools(spec: LevelSpec): LevelSpec {
     return {
       ...spec,
-      trayCapacity: Math.min(LIMITS.trayMax, spec.trayCapacity + this.held('bigger_tray')),
-      window: Math.min(LIMITS.windowMax, spec.window + this.held('wider_counter')),
+      trayCapacity: Math.max(spec.trayCapacity, Math.min(LIMITS.trayMax, spec.trayCapacity + this.held('bigger_tray'))),
+      window: Math.max(spec.window, Math.min(LIMITS.windowMax, spec.window + this.held('wider_counter'))),
     };
   }
 

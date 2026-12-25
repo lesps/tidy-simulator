@@ -32,6 +32,12 @@ export interface ItemData {
   count?: number;
   /** The sprite drawn for it, when it isn't its kind's own (a bundle's stack). */
   look?: string;
+  /**
+   * At the angled camera: how far back in the room it stands and half its own depth, in room px. A thing
+   * covers only what its own depth reaches, so what it rests on or is heaped with, never a thing it merely
+   * stands in front of: anything behind with a part showing can be picked.
+   */
+  rest?: [number, number];
 }
 
 export class Item implements ItemData {
@@ -44,6 +50,7 @@ export class Item implements ItemData {
   ground?: number;
   surface?: number;
   squash?: number;
+  rest?: [number, number];
   count?: number;
   look?: string;
 
@@ -67,6 +74,7 @@ export class Item implements ItemData {
     if (d.ground !== undefined) it.ground = d.ground;
     if (d.surface !== undefined) it.surface = d.surface;
     if (d.squash) it.squash = d.squash;
+    if (d.rest) it.rest = d.rest;
     if (d.count && d.count > 1) it.count = d.count;
     if (d.look) it.look = d.look;
     return it;
@@ -74,6 +82,7 @@ export class Item implements ItemData {
 
   /** Whether the two pictures overlap as drawn; a circle stands in for art that isn't in yet. */
   overlaps(other: Item): boolean {
+    if (this.rest && other.rest && Math.abs(this.rest[0] - other.rest[0]) >= this.rest[1] + other.rest[1]) return false;
     const drawn = picturesOverlap(this, other);
     if (drawn !== null) return drawn;
     const reach = (this.r + other.r) * OVERLAP;
@@ -100,6 +109,7 @@ export class Item implements ItemData {
     if (this.ground !== undefined) d.ground = this.ground;
     if (this.surface !== undefined) d.surface = this.surface;
     if (this.squash) d.squash = this.squash;
+    if (this.rest) d.rest = this.rest;
     if (this.count) d.count = this.count;
     if (this.look) d.look = this.look;
     return d;

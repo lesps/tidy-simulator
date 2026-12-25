@@ -74,6 +74,9 @@ export const MAX_OVERFLOWS = 3;
 /** A room one screen wide, in view pixels. */
 export const ROOM_W = 360;
 
+/** How tall the room's part of the screen is, between the baskets and the tray, in view pixels. */
+export const VIEW_H = 430;
+
 /** Everything needed to rebuild a level's starting position. */
 export interface LevelLayout {
   trayCapacity: number;
@@ -92,6 +95,8 @@ export interface LevelLayout {
   backdrop?: Backdrop;
   /** How far the room runs on below the tray, in view px: the player drags it up to reach what's there. */
   below?: number;
+  /** A room bigger than the screen where finding things is the game: the view moves freely and baskets' things are spread out. */
+  search?: boolean;
 }
 
 export interface Backdrop {
@@ -119,6 +124,7 @@ export interface LevelState {
   width?: number;
   backdrop?: Backdrop;
   below?: number;
+  search?: boolean;
   /** What went into each basket slot, when a level has category slots. */
   got?: (string | null)[][];
 }
@@ -156,11 +162,12 @@ export class Level {
       new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w, undefined, boxes.has(i), spec.categories)), spec.window),
       new Tray(spec.trayCapacity),
       spec.containers,
-    ).withFurniture(spec.furniture, spec.width, spec.backdrop, spec.below);
+    ).withFurniture(spec.furniture, spec.width, spec.backdrop, spec.below, spec.search);
   }
 
-  private withFurniture(furniture: FurnitureData[] | undefined, width?: number, backdrop?: Backdrop, below?: number): Level {
+  private withFurniture(furniture: FurnitureData[] | undefined, width?: number, backdrop?: Backdrop, below?: number, search?: boolean): Level {
     if (below && below > 0) this.below = below;
+    if (search) this.search = true;
     this.furniture = (furniture ?? []).map((f) => ({ ...f }));
     if (backdrop) this.backdrop = { ...backdrop };
     this.width = width && width > ROOM_W ? width : ROOM_W;
@@ -176,8 +183,9 @@ export class Level {
   }
 
   /** Adds the room-rule fields to a layout or state only when the level has them. */
-  private extras(): { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[]; width?: number; backdrop?: Backdrop; below?: number } {
-    const out: { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[]; width?: number; backdrop?: Backdrop; below?: number } = {};
+  private extras(): { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[]; width?: number; backdrop?: Backdrop; below?: number; search?: boolean } {
+    const out: { boxes?: number[]; containers?: ContainerData[]; categories?: Record<string, string>; furniture?: FurnitureData[]; width?: number; backdrop?: Backdrop; below?: number; search?: boolean } = {};
+    if (this.search) out.search = true;
     if (this.backdrop) out.backdrop = { ...this.backdrop };
     if (this.below > 0) out.below = this.below;
     if (this.furniture.length) out.furniture = this.furniture.map((f) => ({ ...f }));
@@ -228,11 +236,21 @@ export class Level {
       new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled, boxes.has(i), s.categories, s.got?.[i])), s.window),
       new Tray(s.trayCapacity, s.tray.map((e) => ({ ...e }))),
       s.containers,
-    ).withFurniture(s.furniture, s.width, s.backdrop, s.below);
+    ).withFurniture(s.furniture, s.width, s.backdrop, s.below, s.search);
     for (const it of parked) level.parked.set(it.id, it);
     level.overflowCount = s.overflows;
     level.wasRescued = s.rescued;
     return level;
+  }
+
+  /** A room bigger than the screen where finding things is the game. Drawn, dragged and graded only. */
+  search = false;
+
+  /** About how much of the room one screen shows: all of a room that doesn't scroll. */
+  get viewShare(): number {
+    const across = Math.min(1, ROOM_W / Math.max(ROOM_W, this.width));
+    const down = VIEW_H / (VIEW_H + (this.below ?? 0));
+    return across * down;
   }
 
   get rescued(): boolean {
@@ -419,7 +437,7 @@ export class Level {
   }
 
   clone(): Level {
-    const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone(), this.containerList()).withFurniture(this.furniture, this.width, this.backdrop, this.below);
+    const copy = new Level(this.pile.clone(), this.queue.clone(), this.tray.clone(), this.containerList()).withFurniture(this.furniture, this.width, this.backdrop, this.below, this.search);
     copy.overflowCount = this.overflowCount;
     copy.wasRescued = this.wasRescued;
     for (const [id, it] of this.parked) copy.parked.set(id, it.clone());

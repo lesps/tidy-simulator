@@ -17,8 +17,14 @@ export class BasketQueue {
     return this.baskets.filter((b) => !b.isFull);
   }
 
+  /** Every basket before this one is full: baskets never empty again, so the scan for open ones starts here. */
+  private firstOpen = 0;
+
   visible(): Basket[] {
-    return this.open().slice(0, this.window);
+    while (this.firstOpen < this.baskets.length && this.baskets[this.firstOpen]!.isFull) this.firstOpen++;
+    const out: Basket[] = [];
+    for (let i = this.firstOpen; i < this.baskets.length && out.length < this.window; i++) if (!this.baskets[i]!.isFull) out.push(this.baskets[i]!);
+    return out;
   }
 
   /** The baskets that will slide in next, in order. */
