@@ -1,4 +1,6 @@
 import { Item, ItemData } from '../core/Item';
+import { Pose, RoomIntent } from '../data/intent';
+import { Composition, compose, fits as suits } from './Compose';
 import { Rng } from './Rng';
 
 /**
@@ -26,6 +28,8 @@ export interface Surface {
   scatter?: number;
   /** Seen from above, how far above its back edge things on it show, in pile widths: a shelf's bay. */
   rise?: number;
+  /** What it's for, from its furniture's shape (`top`, `shelf`, `seat`, `small`, `rug`) or `floor`. */
+  purpose?: string;
 }
 
 /** How high anything sits above its ground, in pile widths (about 60 px): a mess is wide and low. */
@@ -37,6 +41,11 @@ const COVER_GAIN = 2.5;
 const COVER_HIDE = 1.2;
 /** Seen from above, a settled room with more of its open floor and tops still bare than this is made again. */
 const MAX_BARE = 0.4;
+/** Built from scenes, a room keeps open floor between its groups. */
+const SCENE_BARE = 0.6;
+/** What can hold something else on top: a plate, a board, a towel. Nothing stands on a mug. */
+const HOLDS: ReadonlySet<Pose> = new Set(['flat', 'disc']);
+const UPRIGHT: ReadonlySet<Pose> = new Set(['stand', 'round']);
 /** Half the height of something lying on its side, for its radius. */
 export const TIPPED_HALF = 0.6;
 /** Two pictures closer than this, as a share of their radii, touch on screen. */
@@ -99,6 +108,9 @@ export class Settler {
     private readonly halfHeight: (kind: string, r: number) => number,
     /** How tall a kind is for its width, as drawn: the taller and thinner, the likelier it lies tipped over. */
     private readonly aspect: (kind: string) => number = () => 1,
+    /** How the room's things are put down on purpose: poses and scenes. Without it, clutter is scattered. */
+    private readonly intent?: RoomIntent,
+    private readonly sizeOf: (kind: string) => string = () => 'M',
   ) {
     // The room's side walls: a screen's width, or further right in a room that scrolls.
     this.right = Math.max(1.07, ...surfaces.map((s) => s.x1 + 0.02));
@@ -107,6 +119,16 @@ export class Settler {
   private readonly right: number;
   /** How much of the room the last settled pile left bare, for checking. */
   lastBare = 0;
+  /** This stop's scenes and whose things are in each, when built with intent. */
+  private plan: Composition | null = null;
+  /** What's been put down in each scene so far. */
+  private sceneBodies: Body[][] = [];
+  /** How many more upright things may lie tipped over this stop: a few, on purpose. */
+  private tipsLeft = 0;
+
+  private poseOf(kind: string): Pose {
+    return this.intent?.pose[kind] ?? 'stand';
+  }
 
   /** How often a kind lies on its side: cutlery and crayons usually, bottles and jars sometimes, round things never. */
   private tipChance(kind: string): number {
@@ -131,6 +153,9 @@ export class Settler {
     this.counts = this.surfaces.map(() => 0);
     this.density = k.density;
     this.cover = this.surfaces.some((s) => (s.scatter ?? 0) > 0) ? new CoverGrid(this.surfaces) : null;
+    this.plan = this.intent ? compose(kinds, this.surfaces, this.sizeOf, this.intent, rng.fork('compose')) : null;
+    this.sceneBodies = this.plan ? this.plan.scenes.map(() => []) : [];
+    this.tipsLeft = Math.max(1, Math.round(kinds.length / 40));
     const stacks: number[][] = [];
     const open: number[][] = [];
     const reversed = [...order].reverse();
@@ -146,13 +171,25 @@ export class Settler {
       const bury = rng.chance(Math.min(0.95, 0.18 + k.coverage * 1.4));
       let best: { b: Body; depth: number; score: number; stack?: number[]; lies: Body[] } | null = null;
       // When nothing among the usual spots fits (a crowded room, narrow boards), every surface gets a few more tries.
-      const first = this.candidates(base, due, open, bury, rng);
+      const plan = this.plan;
+      const pose = this.poseOf(kind);
+      const scene = plan ? plan.sceneOf[id]! : -1;
+      // A few tall things lie tipped over on the floor, on purpose: mostly ones left lying about.
+      const tip = !!plan && this.tipsLeft > 0 && pose === 'stand' && this.aspect(kind) > 1.15 && rng.chance(scene < 0 ? 0.5 : 0.04);
+      const first = plan ? this.intentCandidates(id, kind, base, due, open, tip, k.coverage, rng) : this.candidates(base, due, open, bury, rng);
       const most = Math.max(...due);
-      const rescue = () => this.surfaces.flatMap((_, si) => [0, 1, 2].map(() => this.anywhere(si, base, most > 0 ? Math.max(-1, due[si]! / most) : 0, rng)));
-      for (let round = 0; round < 2 && !best; round++)
-      for (const c of round === 0 ? first : rescue()) {
+      const room = (si: number) => !plan || suits(pose, this.sizeOf(kind), this.surfaces[si]!.purpose ?? 'floor', this.intent!.offFloor.includes(kind));
+      const rescue = () => {
+        const where = this.surfaces.map((_, si) => si).filter(room);
+        const each = plan ? Math.max(8, Math.ceil(160 / Math.max(1, where.length))) : 3;
+        return where.flatMap((si) => Array.from({ length: each }, () => this.anywhere(si, base, most > 0 ? Math.max(-1, due[si]! / most) : 0, rng)));
+      };
+      // Last of all, a thing that's run out of room in its proper places may end up anywhere at all.
+      for (let round = 0; round < (plan ? 3 : 2) && !best; round++)
+      for (const c of round === 0 ? first : round === 1 ? rescue() : this.surfaces.flatMap((_, si) => [0, 1, 2, 3].map(() => this.anywhere(si, base, 0, rng)))) {
+        if (plan && round < 2 && !suits(pose, this.sizeOf(kind), this.surfaces[c.surface]!.purpose ?? 'floor', this.intent!.offFloor.includes(kind))) continue;
         const r = base * this.scaleAt(c.surface, c.ground);
-        const b = this.settle(id, kind, z, r, c.x, c.ground, c.surface, rng, c.stack ? Math.min(k.stackMax, STACK_CAP) : 0);
+        const b = this.settle(id, kind, z, r, c.x, c.ground, c.surface, rng, c.stack ? Math.min(k.stackMax, STACK_CAP) : 0, tip);
         if (!b) continue;
         const lies = this.bodies.filter((o) => b.item.overlaps(o.item));
         // A stack only grows where the new picture really lies over the one on top.
@@ -167,7 +204,9 @@ export class Settler {
         // Hiding only counts where that part of the room is still short of its share of the mess.
         const hides = bury && under > 0 && c.due > -0.6 ? 1.2 + k.coverage - (under > 2 ? 0.8 : 0) : 0;
         // Seen from above, the mess is one carpet: what counts most is how much bare room it covers.
-        const score = this.cover
+        const score = plan
+          ? this.sceneScore(b, scene, c.due, hides, k.coverage, rng)
+          : this.cover
           ? this.cover.gain(b.item.x, b.item.y, b.item.r) * COVER_GAIN + c.due * 0.6 + hides * COVER_HIDE + (c.stack ? 0.4 : 0) + rng.next() * 0.05
           : c.stack
             ? 9
@@ -183,10 +222,12 @@ export class Settler {
       this.worst = best.depth;
       this.cover?.mark(best.b.item.x, best.b.item.y, best.b.item.r);
       this.counts[best.b.surface]!++;
+      if (plan && scene >= 0) this.sceneBodies[scene]!.push(best.b);
+      if (plan && Math.abs(best.b.item.tilt ?? 0) > 0.8 && pose === 'stand') this.tipsLeft--;
       if (best.stack) {
         best.stack.push(id);
         if (best.stack.length >= Math.min(k.stackMax, STACK_CAP)) open.splice(open.indexOf(best.stack), 1);
-      } else if (rng.chance(k.stackRate)) {
+      } else if ((!plan || HOLDS.has(pose)) && rng.chance(k.stackRate)) {
         const s = [id];
         stacks.push(s);
         open.push(s);
@@ -196,7 +237,7 @@ export class Settler {
     if (this.worst > k.depthCap + 1) return null;
     // Seen from above, a room left patchy (things heaped in a few places) is tried again.
     this.lastBare = this.cover?.bareShare() ?? 0;
-    if (this.lastBare > MAX_BARE) return null;
+    if (this.lastBare > (this.plan ? SCENE_BARE : MAX_BARE)) return null;
     return {
       items: this.bodies.map((b) => b.item.toData()).sort((a, b) => a.id - b.id),
       stacks: stacks.filter((s) => s.length >= 2),
@@ -294,17 +335,20 @@ export class Settler {
    * a stack (`stackCap` > 0) is the one exception. Returns null where its picture would touch
    * something further forward in the room, which is drawn before it and would wrongly end up behind it.
    */
-  private settle(id: number, kind: string, z: number, r: number, x: number, ground: number, surface: number, rng: Rng, stackCap: number): Body | null {
+  private settle(id: number, kind: string, z: number, r: number, x: number, ground: number, surface: number, rng: Rng, stackCap: number, wantTip = false): Body | null {
     const same = (b: Body) => b.surface === surface && Math.abs(b.ground - ground) < 0.03;
     const overhead = (this.surfaces[surface]!.scatter ?? 0) > 0;
     const upright = this.halfHeight(kind, r);
+    const pose = this.poseOf(kind);
     let lift = 0;
     let support: Body | null = null;
     for (const b of this.bodies) {
       if (!same(b)) continue;
-      if (stackCap > 0 ? b.level >= stackCap - 1 : b.level > 0) continue;
       const reach = (b.item.r + r) * (stackCap > 0 ? 0.62 : 0.75);
       const dx = Math.abs(b.item.x - x);
+      // Built with intent, only a plate, a board or a towel holds something; nothing goes into a mug's place.
+      if (this.plan && dx < (b.item.r + r) * 0.75 && !this.canRestOn(pose, b)) return null;
+      if (stackCap > 0 ? b.level >= stackCap - 1 : b.level > 0) continue;
       if (dx >= reach) continue;
       // Seen from above, something lying on another rises only a little on screen.
       const top = b.ground - (b.item.y - b.h);
@@ -319,13 +363,16 @@ export class Settler {
       lift = 0;
       support = null;
     }
-    const tip = !support && rng.chance(this.tipChance(kind));
-    const h = tip ? r * TIPPED_HALF : upright;
+    const floorish = ['floor', 'rug'].includes(this.surfaces[surface]!.purpose ?? '');
+    const tip = this.plan ? wantTip && !support && floorish : !support && rng.chance(this.tipChance(kind));
+    const posed = this.plan && !tip ? this.poseTilt(pose, support !== null, this.sizeOf(kind) !== 'S', rng) : null;
+    const h = tip || (posed !== null && Math.abs(posed) > 0.8) ? r * TIPPED_HALF : upright;
     if (lift > MAX_RISE) return null;
     const y = (support ? support.ground : ground) - lift - h;
     if (y - h < -0.02) return null;
     const item = new Item(id, kind, x, y, z, r);
-    if (tip) item.tilt = (rng.chance(0.5) ? 1 : -1) * rng.range(1.15, 1.45);
+    if (tip) item.tilt = (rng.chance(0.5) ? 1 : -1) * (this.plan ? rng.range(1.42, 1.72) : rng.range(1.15, 1.45));
+    else if (posed !== null) item.tilt = posed;
     // Leaning against what it rests on, it tips away from that one's middle; on flat ground, barely at all.
     else {
       const scatter = this.surfaces[surface]!.scatter ?? 0;
@@ -340,6 +387,114 @@ export class Settler {
       if (body.ground < b.ground - 1e-9) return null;
     }
     return body;
+  }
+
+  /**
+   * Built with intent, what may rest on what: anything on a plate, a board or a towel, and fruit
+   * heaped on fruit. Nothing stands on a mug, and nothing lies on something tipped over.
+   */
+  private canRestOn(pose: Pose, b: Body): boolean {
+    const under = this.poseOf(b.item.kind);
+    if (Math.abs(b.item.tilt ?? 0) > 0.8 && under === 'stand') return false;
+    return HOLDS.has(under) || (pose === 'round' && under === 'round');
+  }
+
+  /** How a thing lies in its natural pose: upright things stand straight, flat ones turn, cutlery points any way. */
+  private poseTilt(pose: Pose, resting: boolean, big: boolean, rng: Rng): number {
+    const g = (sd: number, most: number) => Math.max(-most, Math.min(most, gauss(rng) * sd));
+    switch (pose) {
+      case 'stand':
+        return resting ? g(0.025, 0.06) : g(0.02, 0.05);
+      case 'round':
+        return g(0.15, 0.4);
+      case 'disc':
+        return g(0.12, 0.35);
+      case 'flat':
+        // Cutters and cookies turn any way; a board or a towel is drawn a little from the side, so barely.
+        return big ? g(0.15, 0.3) : rng.range(-0.6, 0.6);
+      case 'long':
+        return rng.chance(0.5) ? g(0.25, 0.55) : (rng.chance(0.5) ? 1 : -1) * rng.range(1.15, 1.55);
+    }
+  }
+
+  /**
+   * Spots to try for a thing in a scene: the scene's middle for its first thing; then on one of its
+   * plates or boards, or beside something already in it, in a row along a shelf. Things left lying
+   * about go on the floor, now and then near a scene as if dropped from it.
+   */
+  private intentCandidates(id: number, kind: string, base: number, due: number[], open: number[][], tip: boolean, coverage: number, rng: Rng): Spot[] {
+    const plan = this.plan!;
+    const out: Spot[] = [];
+    const most = Math.max(...due);
+    const dueOf = (i: number) => (most > 0 ? Math.max(-1, due[i]! / most) : 0);
+    const pose = this.poseOf(kind);
+    const purpose = (i: number) => this.surfaces[i]!.purpose ?? 'floor';
+    const at = (x: number, ground: number, from: number) => {
+      const si = purpose(from) === 'floor' || purpose(from) === 'rug' ? this.nearestSurface(x, ground, from) : from;
+      return this.clamp(x, ground, si, base, dueOf(si));
+    };
+    if (open.length > 0 && HOLDS.has(pose) && rng.chance(0.5)) {
+      const byId = new Map(this.bodies.map((b) => [b.item.id, b]));
+      const stack = rng.pick(open);
+      const top = byId.get(stack[stack.length - 1]!)!;
+      if (HOLDS.has(this.poseOf(top.item.kind)) && plan.sceneOf[top.item.id] === plan.sceneOf[id])
+        out.push({ x: top.item.x + rng.range(-1, 1) * top.item.r * 0.25, ground: top.ground, surface: top.surface, stack, due: dueOf(top.surface) });
+    }
+    const si = plan.sceneOf[id]!;
+    if (si < 0 || tip) {
+      const floors = this.surfaces.map((_, i) => i).filter((i) => purpose(i) === 'floor' || purpose(i) === 'rug');
+      const pool = floors.length ? floors : this.surfaces.map((_, i) => i);
+      for (let i = 0; i < 6; i++) {
+        const s = rng.pick(pool);
+        out.push(this.anywhere(s, base, dueOf(s), rng));
+      }
+      for (let i = 0; i < 4 && plan.scenes.length; i++) {
+        const sc = plan.scenes[rng.int(plan.scenes.length)]!;
+        const a = rng.next() * Math.PI * 2;
+        const d = rng.range(0.1, 0.2);
+        out.push(at(sc.x + Math.cos(a) * d, sc.ground + Math.abs(Math.sin(a)) * d, sc.surface));
+      }
+      return out;
+    }
+    const sc = plan.scenes[si]!;
+    const placed = this.sceneBodies[si]!;
+    if (!placed.length) {
+      for (let i = 0; i < 6; i++) out.push(at(sc.x + gauss(rng) * 0.02, sc.ground + (sc.row ? 0 : gauss(rng) * 0.015), sc.surface));
+      return out;
+    }
+    const bases = placed.filter((b) => HOLDS.has(this.poseOf(b.item.kind)) && b.level === 0 && b.item.r >= base * 0.5);
+    for (let i = 0; i < 12; i++) {
+      if (!sc.row && bases.length && pose !== 'long' && (UPRIGHT.has(pose) || base < bases[0]!.item.r) && rng.chance(0.65)) {
+        // On a plate, a board or a towel.
+        const b = rng.pick(bases);
+        out.push(this.clamp(b.item.x + gauss(rng) * b.item.r * 0.3, b.ground, b.surface, base, dueOf(b.surface)));
+        continue;
+      }
+      const m = sc.anchor !== undefined && rng.chance(0.3) ? (placed.find((b) => b.item.id === sc.anchor) ?? rng.pick(placed)) : rng.pick(placed);
+      if (sc.row) {
+        const d = (m.item.r + base) * rng.range(0.8, 1.0);
+        out.push(this.clamp(m.item.x + (rng.chance(0.5) ? d : -d), m.ground, m.surface, base, dueOf(m.surface)));
+        continue;
+      }
+      // Mostly beside or in front: what goes down later is drawn later, so it can't tuck in behind.
+      const a = rng.range(-0.2, 1.2) * Math.PI;
+      // The harder the stop, the closer things crowd in, each partly over its neighbour.
+      const d = (m.item.r + base) * rng.range(0.45, 1.15 - 0.45 * coverage);
+      out.push(at(m.item.x + Math.cos(a) * d, m.ground + Math.sin(a) * d * 0.7, m.surface));
+    }
+    return out;
+  }
+
+  /** Close to the middle of its scene, on something where it can be, and hiding what the stop asks for. */
+  private sceneScore(b: Body, scene: number, due: number, hides: number, coverage: number, rng: Rng): number {
+    const gain = this.cover ? this.cover.gain(b.item.x, b.item.y, b.item.r) : 0;
+    if (scene < 0) return gain * COVER_GAIN + hides * COVER_HIDE + due * 0.4 + rng.next() * 0.05;
+    const sc = this.plan!.scenes[scene]!;
+    const placed = this.sceneBodies[scene]!;
+    const cx = placed.length ? placed.reduce((a, o) => a + o.item.x, 0) / placed.length : sc.x;
+    const cg = placed.length ? placed.reduce((a, o) => a + o.ground, 0) / placed.length : sc.ground;
+    const dist = Math.hypot(b.item.x - cx, (b.ground - cg) * 1.3);
+    return -dist * (3 + 4 * coverage) + gain * (1.2 - coverage) + hides * COVER_HIDE * (0.5 + coverage) + (b.level > 0 ? 0.3 + coverage : 0) + rng.next() * 0.1;
   }
 
   /**

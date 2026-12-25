@@ -9,9 +9,11 @@ import { DifficultyProfile } from './DifficultyCurve';
 import { Grade, Grader } from './Grader';
 import { Rng } from './Rng';
 import { Settler, Surface } from './Settle';
+import { RoomIntent } from '../data/intent';
+import { fits, themedPool } from './Compose';
 
 /** Bump whenever generator output changes for the same seed. */
-export const GENERATOR_VERSION = 9;
+export const GENERATOR_VERSION = 10;
 
 /** The biggest an item is in the free heap, before scaling: a large item's footprint. */
 const HEAP_MAX_R = 0.11;
@@ -19,6 +21,13 @@ const HEAP_MAX_R = 0.11;
 const ROOM_SCALE = 0.85;
 /** Seen from above, items are drawn smaller still, so a low carpet of them covers the room. */
 export const TOP_SCALE = 0.84;
+
+/**
+ * Built from scenes, a room holds about this many things for every item-sized patch of its tops and
+ * floor: things overlap and stand on plates, but don't heap. Past it a stop has fewer baskets, and
+ * its difficulty comes from what's hidden under what.
+ */
+const SCENE_PACK = 1.9;
 
 /** The pile area is 1 wide and this tall, in item-radius units. */
 export const PILE_HEIGHT = 1.2;
@@ -57,17 +66,34 @@ export class LevelGenerator {
   private readonly itemScale: number;
   /** How much floor there is, in screens: a wide room spreads the same layers over more of it. */
   private readonly area: number;
+  /** How the room's things are put down on purpose, when it's built from scenes. */
+  private readonly intent?: RoomIntent;
+  /** The scenes the room's furniture holds. */
+  private readonly held: ReadonlySet<string>;
+  /** The kinds a stop can choose from. */
+  private readonly pool: readonly string[];
+  /** About how many things the room's tops and floor hold, built from scenes. */
+  private readonly room: number;
+  /** How many of those the furniture holds, rather than the floor. */
+  private readonly raised: number;
 
   constructor(
     readonly catalog: ItemCatalog,
     readonly kindPool: readonly string[],
-    opts: { playouts?: number; surfaces?: readonly Surface[]; halfHeight?: (kind: string, r: number) => number; aspect?: (kind: string) => number; itemScale?: number; area?: number } = {},
+    opts: { playouts?: number; surfaces?: readonly Surface[]; halfHeight?: (kind: string, r: number) => number; aspect?: (kind: string) => number; itemScale?: number; area?: number; intent?: RoomIntent } = {},
   ) {
     this.grader = new Grader(opts.playouts ?? 160);
     this.itemScale = opts.itemScale ?? ROOM_SCALE;
     this.area = opts.area ?? 1;
     const surfaces = (opts.surfaces ?? []).filter((s) => s.x1 > s.x0 && s.y1 >= s.y0);
-    this.settler = surfaces.length ? new Settler(surfaces, opts.halfHeight ?? ((_k, r) => r * 0.75), opts.aspect) : null;
+    this.intent = surfaces.length ? opts.intent : undefined;
+    this.room = surfaces.reduce((a, s) => a + this.holds(s), 0);
+    // Built from scenes, a room only has the things it has somewhere proper for: no mixer without a worktop.
+    const it = this.intent;
+    this.held = new Set(it ? surfaces.flatMap((s) => it.holds[s.piece ?? 'floor'] ?? it.holds.floor ?? []) : []);
+    this.pool = it ? kindPool.filter((k) => surfaces.some((s) => fits(it.pose[k], catalog.get(k).size, s.purpose ?? 'floor', it.offFloor.includes(k)))) : kindPool;
+    this.raised = surfaces.filter((s) => s.purpose && s.purpose !== 'floor' && s.purpose !== 'rug').reduce((a, s) => a + this.holds(s), 0);
+    this.settler = surfaces.length ? new Settler(surfaces, opts.halfHeight ?? ((_k, r) => r * 0.75), opts.aspect, this.intent, (k) => catalog.get(k).size) : null;
   }
 
   /** Builds a level; clutter that can't be made to rest on the furniture falls back to a free heap rather than fail. */
@@ -85,6 +111,7 @@ export class LevelGenerator {
   private attempt(seed: string, profile: DifficultyProfile): GeneratedLevel {
     const rng = Rng.fromString(`v${GENERATOR_VERSION}:${seed}`);
     const knobs: Knobs = { ...profile };
+    if (this.intent && !this.freeHeap) knobs.baskets = Math.min(knobs.baskets, this.sceneBaskets());
     let best: GeneratedLevel | null = null;
     let tries = 0;
     for (let attempt = 0; attempt < (this.settler && !this.freeHeap ? 20 : 8) || (!best && attempt < 30); attempt++) {
@@ -102,6 +129,18 @@ export class LevelGenerator {
     }
     if (!best) throw new Error(`could not build a level for seed ${seed}`);
     return { ...best, attempts: tries };
+  }
+
+  /** The most baskets a room built from scenes takes: what its tops and floor hold without heaping. */
+  sceneBaskets(): number {
+    return Math.max(6, Math.floor(this.room / 3));
+  }
+
+  /** About how many things a surface holds, built from scenes: a shelf board one row of them. */
+  private holds(s: Surface): number {
+    const r = 0.085 * this.itemScale;
+    if (s.purpose === 'shelf') return (s.x1 - s.x0) / (r * 1.7);
+    return (((s.x1 - s.x0) * (s.y1 - s.y0)) / (Math.PI * r * r)) * SCENE_PACK;
   }
 
   /** Makes the next attempt harder (+1) or easier (-1). */
@@ -138,15 +177,16 @@ export class LevelGenerator {
   /** Chooses kinds (pulling in look-alike varieties) and groups them into baskets of three. */
   fillBaskets(k: Knobs, rng: Rng): string[][] {
     const slots = k.baskets * 3;
-    const want = Math.min(k.kinds, slots, this.kindPool.length);
+    const want = Math.min(k.kinds, slots, this.pool.length);
     const chosen: string[] = [];
-    const pool = rng.shuffle([...this.kindPool]);
+    // Built from scenes, a stop is about a few of them, and its things come from those first.
+    const pool = this.intent && !this.freeHeap ? themedPool(this.pool, want, this.intent, this.held, rng) : rng.shuffle([...this.kindPool]);
     for (const kind of pool) {
       if (chosen.length >= want) break;
       if (chosen.includes(kind)) continue;
       chosen.push(kind);
       if (rng.chance(k.varietyRate)) {
-        for (const sib of rng.shuffle(this.catalog.siblings(kind, this.kindPool))) {
+        for (const sib of rng.shuffle(this.catalog.siblings(kind, this.pool))) {
           if (chosen.length >= want) break;
           if (!chosen.includes(sib)) chosen.push(sib);
         }
@@ -155,7 +195,18 @@ export class LevelGenerator {
     const fill = [...chosen];
     // Statement pieces (bigger than large) turn up once each; the rest repeat to fill the baskets.
     const repeats = chosen.filter((kind) => this.catalog.radiusOf(kind) <= HEAP_MAX_R);
-    while (fill.length < slots) fill.push(rng.pick(repeats.length ? repeats : chosen));
+    // Built from scenes, food and fragile things stay off the floor, so no more of them than the furniture holds.
+    const off = (kind: string) => !!this.intent && !this.freeHeap && this.intent.offFloor.includes(kind);
+    const offCap = this.intent ? this.raised * 0.8 : Infinity;
+    let offCount = fill.filter(off).length;
+    while (fill.length < slots) {
+      const from = repeats.length ? repeats : chosen;
+      const ok = offCount < offCap ? from : from.filter((kind) => !off(kind));
+      // Plates, boards and towels come more than once: they're what other things stand on.
+      const kind = this.intent && !this.freeHeap ? this.pickBase(ok.length ? ok : from, rng) : rng.pick(ok.length ? ok : from);
+      if (off(kind)) offCount++;
+      fill.push(kind);
+    }
     rng.shuffle(fill);
     const baskets: string[][] = [];
     for (let i = 0; i < slots; i += 3) baskets.push(fill.slice(i, i + 3));
@@ -180,11 +231,27 @@ export class LevelGenerator {
         const ahead = lv.pile.items().filter((it) => soon.has(it.kind) && !lv.queue.wants(it.kind));
         if (ahead.length > 0) id = rng.pick(ahead).id;
       }
-      id ??= rng.pick(lv.usefulNow()).id;
+      id ??= this.intent ? this.pickUpright(lv.usefulNow(), rng) : rng.pick(lv.usefulNow()).id;
       lv.tap(id);
       order.push(id);
     }
     return { kinds, order };
+  }
+
+  /** A kind to repeat, plates, boards and towels more often. */
+  private pickBase(kinds: readonly string[], rng: Rng): string {
+    const w = (k: string) => (['flat', 'disc'].includes(this.intent!.pose[k] ?? '') && this.catalog.get(k).size !== 'S' ? 2.5 : 1);
+    let pick = rng.next() * kinds.reduce((a, k) => a + w(k), 0);
+    for (const k of kinds) if ((pick -= w(k)) <= 0) return k;
+    return kinds[kinds.length - 1]!;
+  }
+
+  /** Built from scenes, upright things tend to be tapped sooner, so they're put down later, on top of plates and boards. */
+  private pickUpright(items: readonly Item[], rng: Rng): number {
+    const w = (it: Item) => ({ stand: 1.8, round: 1.6, long: 1, disc: 0.6, flat: 0.6 })[this.intent!.pose[it.kind] ?? 'stand'];
+    let pick = rng.next() * items.reduce((a, it) => a + w(it), 0);
+    for (const it of items) if ((pick -= w(it)) <= 0) return it.id;
+    return items[items.length - 1]!.id;
   }
 
   /**

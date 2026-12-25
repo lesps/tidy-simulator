@@ -1,5 +1,6 @@
 import { ItemCatalog } from '../core/ItemCatalog';
 import { Level, ROOM_W } from '../core/Level';
+import { ROOM_INTENT } from '../data/intent';
 import { CATALOG } from '../data/catalog';
 import { RUN_ROOMS } from '../data/rooms';
 import { DifficultyCurve } from '../gen/DifficultyCurve';
@@ -299,7 +300,7 @@ export class App {
     const view = this.viewOf(areaId);
     const width = this.widthOf(areaId);
     return {
-      ...(view === 'top' ? { itemScale: TOP_SCALE * (width > ROOM_W ? WIDE_ITEM : 1), area: width / ROOM_W } : {}),
+      ...(view === 'top' ? { itemScale: TOP_SCALE * (width > ROOM_W ? WIDE_ITEM : 1), area: width / ROOM_W, intent: ROOM_INTENT[areaId.split(':')[0]!] } : {}),
       surfaces: pileSurfaces(areaId, (sprite) => this.assets.info(sprite)?.spots, style, (sprite) => this.assets.info(sprite)?.tops, view, width),
       halfHeight: (kind: string, r: number) => {
         const info = this.assets.info(kind);

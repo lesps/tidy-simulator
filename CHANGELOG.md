@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0 (2026-12-25)
+
+- The Kitchen is built from scenes, as Spencer asked: still made fresh every stop, but with things put down on purpose. Every Kitchen item has a natural pose (mugs, jars and muffins stand up straight; plates, cutters and boards lie flat; cutlery points any way), and only about one upright thing in 40 lies tipped over, on the floor. Each stop is about three or four kinds of scene (baking round the mixer, breakfast, tea, bread, fruit, desserts on the cake stand, jelly moulds, a pantry row, cooking, washing up), each piece of furniture holds the scenes that suit it, and shelves hold rows of small things. Only plates, boards and towels hold other things, so nothing stands on a mug, and the covering comes from muffins on plates and things in front of other things. Food, glassware and the mixer stay off the floor.
+- Kitchen stops have fewer things when they'd otherwise be heaped: a stop takes at most what the room holds without piling (about 85 to 105 things in a wide Kitchen area). In a 60-run simulation, Kitchen stops averaged 79 moves instead of 87 (about 10% shorter), with the same stars per stop (2.20 against 2.26) and in band on every test stop. Other rooms are unchanged and still scatter their clutter.
+
 ## 0.18.2 (2026-12-25)
 
 - Overtime fixed, as Spencer asked. Its coin per point of workload was added before the workload bonus multiplied the stop's pay, so it grew with the square of workload and the Mess build earned about twice any other at spring cleaning level 12. Now it's added after the bonus: exactly one coin a stop per point of workload, as its card says. In the build simulation the Mess build ends up about 10 to 20% ahead of the Tray build instead of twice.

@@ -464,14 +464,14 @@ function topSurfaces(areaId: string, style: StyleId, topsOf: (sprite: string) =>
   };
   const out: Surface[] = [];
   // `riseV` is how much of the picture above the back edge belongs to this face: a shelf's bay.
-  const face = (piece: string, share: number, x0v: number, backV: number, x1v: number, frontV: number, riseV = 0) => {
+  const face = (piece: string, share: number, x0v: number, backV: number, x1v: number, frontV: number, riseV = 0, purpose = piece === 'floor' ? 'floor' : PIECES[piece]!.shape) => {
     const x0 = px(x0v);
     const x1 = px(x1v);
     const y0 = py(backV);
     const y1 = py(frontV);
     if (x1 <= x0 || y1 <= y0) return;
     const rise = riseV / L.pileW;
-    out.push({ x0, x1, y0, y1, piece, scale: scaleAt(frontV), scaleBack: scaleAt(backV), weight: (x1 - x0) * (y1 - y0 + rise) * share, scatter: TOP_SCATTER, ...(rise > 0 ? { rise } : {}) });
+    out.push({ x0, x1, y0, y1, piece, scale: scaleAt(frontV), scaleBack: scaleAt(backV), weight: (x1 - x0) * (y1 - y0 + rise) * share, scatter: TOP_SCATTER, purpose, ...(rise > 0 ? { rise } : {}) });
   };
   const placed = topScene(areaId, width);
   for (const f of placed) {
