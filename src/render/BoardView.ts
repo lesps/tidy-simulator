@@ -840,10 +840,12 @@ export class BoardView {
       ctx.lineTo(cx + dx, EDGE_Y - 3);
       ctx.stroke();
       ctx.fillStyle = '#fffdf7';
-      ctx.font = '800 12px ui-rounded, system-ui, sans-serif';
+      // A big room's counts run to three figures: smaller, and kept on screen.
+      ctx.font = `800 ${n >= 100 ? 10 : 12}px ui-rounded, system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(n), cx, EDGE_Y + 10);
+      const half = ctx.measureText(String(n)).width / 2;
+      ctx.fillText(String(n), Math.min(VIEW_W - 4 - half, Math.max(4 + half, cx)), EDGE_Y + 10);
     }
   }
 

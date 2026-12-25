@@ -169,8 +169,10 @@ export function buildSceneStop(
   let traySlack = profile.traySlack;
   // Still too hard with everything else eased, in a room that long: one more tray slot.
   let trayExtra = 0;
-  // A long gentle stop starts where its easing always ends up, which saves building it several times.
+  // A long gentle stop starts where its easing always ends up, which saves building it several times,
+  // and its perfect run digs out of turn less: in a room this big a casual player rarely has the next basket's thing to hand.
   if (opts.search && profile.t < 0.3) trayExtra = 1;
+  if (opts.search && profile.t < 0.5) outOfOrder *= 0.5;
   // Still too hard with everything eased: a shorter stop, a tenth fewer things at a time.
   let thin = 1;
   let best: SceneStop | null = null;
