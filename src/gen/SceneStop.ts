@@ -101,6 +101,8 @@ const PILE_W = 300;
 const ATTEMPTS = 24;
 /** Baskets on show in a room for searching: as many as fit across the screen. */
 const SEARCH_WINDOW = 4;
+/** Sorting baskets on show at most, each wanting a whole category. */
+export const SORTING_WINDOW = 3;
 /** Tray slots a room for searching may add, in all, when grading says it is still too hard. */
 const SEARCH_TRAY_EXTRA = 2;
 /** Tries before a long stop settles for one just outside its band. */
@@ -173,8 +175,10 @@ export function buildSceneStop(
   const [lo, hi] = profile.targetBand;
   let outOfOrder = profile.outOfOrder;
   // A room bigger than the screen shows a basket more from the start (as many as fit across): more to look for at once.
-  const maxWindow = opts.search ? SEARCH_WINDOW : profile.window + (opts.angled ? 1 : 0);
-  let window = opts.search ? Math.min(SEARCH_WINDOW, profile.window + 1) : profile.window;
+  // Sorting baskets each take a whole category, so fewer are on show.
+  // Narrow counter and the hardest stops take one away, and grading never gives it back.
+  const maxWindow = opts.categories ? Math.min(SORTING_WINDOW, profile.window) : opts.search ? SEARCH_WINDOW : profile.window + (opts.angled ? 1 : 0);
+  let window = Math.min(maxWindow, opts.search ? profile.window + 1 : profile.window);
   let traySlack = profile.traySlack;
   // Still too hard with everything else eased, in a room that long: one more tray slot.
   let trayExtra = 0;

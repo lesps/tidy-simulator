@@ -1,7 +1,19 @@
+import type { Basket } from '../core/Basket';
+import type { ItemCatalog } from '../core/ItemCatalog';
 import { TapEvent } from '../core/Level';
 import { isSweet } from '../data/tools';
 
 /** Baskets closed in a row, without parking anything, that make a combo. */
+/** Filled from one family (one variety group, like muffins) or all of one kind. */
+export function isMatchingSet(b: Pick<Basket, 'got'>, catalog: ItemCatalog): boolean {
+  const got = b.got.filter((k): k is string => !!k);
+  if (got.length === 0 || got.length !== b.got.length) return false;
+  if (got.every((k) => k === got[0])) return true;
+  const groupOf = (k: string) => (catalog.has(k) ? catalog.get(k).group : undefined);
+  const g = groupOf(got[0]!);
+  return g !== undefined && got.every((k) => groupOf(k) === g);
+}
+
 export const COMBO = 4;
 
 /** What happened in one level, for coins, records and the recipe box. */

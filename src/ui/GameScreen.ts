@@ -3,12 +3,13 @@ import { PlaySession } from '../meta/PlaySession';
 import { BoardTarget, BoardView } from '../render/BoardView';
 import { Fx } from '../render/Fx';
 import { BAR_Y, Insets, Point, ROOM_EXTRA, ROOM_WINDOW, TRAY_TOP, VIEW_H, VIEW_W } from '../render/Layout';
-import { GOLD, INK, paper, studX, wallOf } from '../render/Paint';
+import { FONT, GOLD, INK, paper, studX, wallOf } from '../render/Paint';
 import { COMBO, Scorer } from '../run/Scorer';
 import type { App } from './App';
 import { CATEGORY } from '../core/Basket';
 import { Motion } from '../render/Motion';
 import { categoryName } from '../data/catalog';
+import { KITCHEN_CATEGORIES, kitchenCategoryName } from '../data/categories';
 import { Ending, PlayMode, ToolId } from './PlayMode';
 import { RoomControls } from './RoomControls';
 import type { Extra } from './Doors';
@@ -16,6 +17,7 @@ import { EndView } from './EndView';
 import { Stall, STALL_BAR } from './Stall';
 import { Screen } from './Screen';
 import { Text } from './Text';
+import { isMatchingSet } from '../run/Scorer';
 
 const LONG_PRESS = 0.45;
 const IDLE_HINT = 20;
@@ -67,7 +69,8 @@ export class GameScreen implements Screen {
   private end: EndView | null = null;
   private ending: Ending | null = null;
   private press: Press | null = null;
-  private label: { text: string; at: Point; until: number } | null = null;
+  /** A name shown while something is held: a thing (with its basket's word when sorting) or a sorting basket's panel. */
+  private label: { text: string; at: Point; until: number; kind?: string; sign?: string; basket?: number } | null = null;
   private toast: { text: string; until: number } | null = null;
   private now = 0;
   private lastAction = 0;
@@ -102,16 +105,14 @@ export class GameScreen implements Screen {
     const kinds = new Map<number, string>();
     const st = this.session.level.toState();
     for (const it of [...st.pile, ...st.parked]) kinds.set(it.id, it.kind);
-    const groupOf = (kind: string | null) => (kind && app.catalog.has(kind) ? app.catalog.get(kind).group : undefined);
     this.scorer = new Scorer((id) => kinds.get(id), mode.scorer ?? undefined, {
       get parkKeepsStreak() {
         return mode.parkKeepsStreak ?? false;
       },
-      // Filled from one family: every slot got a kind from the same variety group.
+      // Filled from one family, or all of one kind.
       isSet: (id) => {
         const b = this.level.queue.baskets[id];
-        const g = b ? groupOf(b.got[0] ?? null) : undefined;
-        return !!b && g !== undefined && b.got.every((k) => groupOf(k) === g);
+        return !!b && isMatchingSet(b, app.catalog);
       },
     });
     this.controls = new RoomControls(app.assets, {
@@ -330,6 +331,7 @@ export class GameScreen implements Screen {
     if (this.shopping) return this.stall!.up(p);
     const press = this.press;
     this.press = null;
+    if (this.label?.basket !== undefined) this.label = null;
     if (!press) return;
     if (press.dragging) {
       this.endDrag(press.target as Movable, p);
@@ -381,6 +383,11 @@ export class GameScreen implements Screen {
     press.shown = true;
     const t = press.target;
     if (!t) return;
+    if (t.type === 'basket') {
+      // Held until the finger lifts.
+      this.label = { text: '', at: t.at, until: Infinity, basket: t.basket };
+      return;
+    }
     const at = t.type === 'item' ? press.at : t.at;
     const name =
       t.type === 'container'
@@ -390,7 +397,9 @@ export class GameScreen implements Screen {
         : t.kind.startsWith(CATEGORY)
           ? categoryName(t.kind.slice(CATEGORY.length))
           : this.app.catalog.nameOf(t.kind);
-    this.label = { text: name, at, until: this.now + 1.6 };
+    // Sorting: the thing big, with the word of the basket it goes in.
+    const cat = (t.type === 'item' || t.type === 'tray') && this.board.sorting ? this.level.queue.baskets[0]!.categories[t.kind] : undefined;
+    this.label = { text: name, at, until: this.now + 1.6, ...(cat && t.type !== 'container' && t.type !== 'slot' ? { kind: t.kind, sign: this.board.signOf(cat) } : {}) };
   }
 
   // ---- choosing where an item goes ----
@@ -889,7 +898,11 @@ export class GameScreen implements Screen {
       this.stall?.draw(ctx, this.bleed);
       this.controls.draw(ctx, this.doneAt !== null || this.shopping);
     }
-    if (this.label && this.now < this.label.until) this.drawLabel(ctx, this.label.text, this.label.at);
+    if (this.label && this.now < this.label.until) {
+      if (this.label.basket !== undefined) this.drawBasketPanel(ctx, this.label.basket);
+      else if (this.label.kind && this.label.sign) this.drawThingBubble(ctx, this.label.kind, this.label.text, this.label.sign, this.label.at);
+      else this.drawLabel(ctx, this.label.text, this.label.at);
+    }
     if (this.toast && this.now < this.toast.until) this.drawToast(ctx, this.toast.text);
     this.drawReveal(ctx);
     this.end?.draw(ctx, this.bleed);
@@ -945,6 +958,92 @@ export class GameScreen implements Screen {
     ctx.roundRect(12, ROOM_WINDOW.top + 1, w, 24, [0, 0, 12, 12]);
     ctx.fill();
     Text.draw(ctx, text, 12 + w / 2, ROOM_WINDOW.top + 13, { size: 13, weight: 900, color: GOLD });
+  }
+
+  /**
+   * A held sorting basket: a white panel under the shelf with the category's full name and everything
+   * that fits, things found before in colour and the rest as grey shapes.
+   */
+  private drawBasketPanel(ctx: CanvasRenderingContext2D, basketId: number): void {
+    const b = this.level.queue.baskets[basketId];
+    const cat = b?.category;
+    if (!b || cat === undefined) return;
+    const name = kitchenCategoryName(cat) ?? categoryName(cat);
+    const kinds = (KITCHEN_CATEGORIES.find((c) => c.id === cat)?.kinds ?? Object.keys(b.categories).filter((k) => b.categories[k] === cat)).filter((k) => this.app.assets.has(k));
+    const cols = Math.min(5, Math.max(1, kinds.length));
+    const rows = Math.ceil(kinds.length / cols);
+    const cell = 52;
+    const w = Math.min(VIEW_W - 24, cols * cell + 28);
+    const h = 44 + rows * cell + 10;
+    const x = VIEW_W / 2 - w / 2;
+    const y = ROOM_WINDOW.top + 12;
+    const bx = this.board.basketX(basketId);
+    ctx.fillStyle = 'rgba(58, 34, 48, 0.18)';
+    ctx.beginPath();
+    ctx.roundRect(x, y + 3, w, h, 18);
+    ctx.fill();
+    ctx.fillStyle = '#fffdf7';
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 18);
+    ctx.moveTo(bx - 9, y);
+    ctx.lineTo(bx, y - 9);
+    ctx.lineTo(bx + 9, y);
+    ctx.fill();
+    Text.draw(ctx, name, VIEW_W / 2, y + 24, { size: 17, weight: 900, color: '#2a1d2c', maxW: w - 24 });
+    kinds.forEach((k, i) => {
+      const row = Math.floor(i / cols);
+      const inRow = Math.min(cols, kinds.length - row * cols);
+      const cx = VIEW_W / 2 + ((i % cols) - (inRow - 1) / 2) * cell;
+      const cy = y + 44 + row * cell + cell / 2;
+      const s = this.app.assets.get(k);
+      if (this.app.meta.isFound(k)) s.drawIcon(ctx, cx, cy, 40);
+      else s.drawSilhouette(ctx, cx, cy, s.fit(40) * 0.85);
+    });
+  }
+
+  /** A held thing when sorting: drawn big in a bubble, with its name and its basket's word on a tag. */
+  private drawThingBubble(ctx: CanvasRenderingContext2D, kind: string, name: string, sign: string, at: Point): void {
+    ctx.font = `900 17px ${FONT}`;
+    const nameW = ctx.measureText(name).width;
+    const w = Math.min(VIEW_W - 12, 62 + 30 + Math.max(nameW, 60));
+    const h = 86;
+    const x = Math.min(VIEW_W - w - 6, Math.max(6, at.x - w / 2));
+    const above = at.y - 60 - h > ROOM_WINDOW.top;
+    const y = above ? at.y - 60 - h : at.y + 40;
+    ctx.fillStyle = 'rgba(58, 34, 48, 0.18)';
+    ctx.beginPath();
+    ctx.roundRect(x, y + 3, w, h, 20);
+    ctx.fill();
+    ctx.fillStyle = '#fffdf7';
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 20);
+    const tipX = Math.min(x + w - 24, Math.max(x + 24, at.x));
+    if (above) {
+      ctx.moveTo(tipX - 9, y + h);
+      ctx.lineTo(tipX, y + h + 9);
+      ctx.lineTo(tipX + 9, y + h);
+    } else {
+      ctx.moveTo(tipX - 9, y);
+      ctx.lineTo(tipX, y - 9);
+      ctx.lineTo(tipX + 9, y);
+    }
+    ctx.fill();
+    this.app.assets.get(kind).drawIcon(ctx, x + 14 + 31, y + h / 2, 62);
+    const tx = x + 14 + 62 + 14;
+    ctx.fillStyle = '#2a1d2c';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(name, tx, y + h / 2 - 13, w - (tx - x) - 10);
+    ctx.font = `800 13px ${FONT}`;
+    const tw = ctx.measureText(sign).width + 16;
+    ctx.fillStyle = '#efe5d4';
+    ctx.beginPath();
+    ctx.roundRect(tx, y + h / 2 + 2, tw, 24, 7);
+    ctx.fill();
+    ctx.fillStyle = '#2a1d2c';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(sign, tx + tw / 2, y + h / 2 + 14.5);
   }
 
   private drawLabel(ctx: CanvasRenderingContext2D, text: string, at: Point): void {

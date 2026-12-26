@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Level } from '../src/core/Level';
-import { CATEGORY } from '../src/core/Basket';
+import { Basket, CATEGORY } from '../src/core/Basket';
+import { isMatchingSet } from '../src/run/Scorer';
 import { CATALOG } from '../src/data/catalog';
 import { KITCHEN_CATEGORIES, kitchenCategoryOf } from '../src/data/categories';
 import { KITCHEN_TURNED } from '../src/data/kitchenAngled';
@@ -96,4 +97,23 @@ describe('a run keeps the basket rule it started with', () => {
     expect(old.spec.categories).toBeUndefined();
     expect(old.spec.baskets.every((b) => b.length === 3 && !b[0]!.startsWith(CATEGORY))).toBe(true);
   }, 60000);
+});
+
+describe('tools and house rules with sorting baskets', () => {
+  it('shows three sorting baskets, and two with Narrow counter', () => {
+    const p = curve.profileAt(0.4);
+    const plain = buildBigStop('nc', p, art, { plan: 'c', turned: true, set: 2, categories: true });
+    const narrow = buildBigStop('nc', { ...p, window: p.window - 1 }, art, { plan: 'c', turned: true, set: 2, categories: true });
+    expect(plain.spec.window).toBe(3);
+    expect(narrow.spec.window).toBe(2);
+  }, 60000);
+
+  it('counts a basket of one kind, or of one family, as a matching set', () => {
+    const b = (got: string[]) => ({ got }) as unknown as Basket;
+    expect(isMatchingSet(b(['apple', 'apple', 'apple']), CATALOG)).toBe(true);
+    expect(isMatchingSet(b(['blueberry_muffin', 'bran_muffin']), CATALOG)).toBe(true);
+    expect(isMatchingSet(b(['egg', 'egg']), CATALOG)).toBe(true);
+    expect(isMatchingSet(b(['egg', 'cheese']), CATALOG)).toBe(false);
+    expect(isMatchingSet(b(['blueberry_muffin', 'glazed_donut']), CATALOG)).toBe(false);
+  });
 });
