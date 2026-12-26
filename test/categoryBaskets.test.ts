@@ -139,3 +139,21 @@ describe('house rules in the big Kitchen', () => {
     expect(Run.start({ ...base, trinkets: ['look_alikes'] }).heat).toBe(0);
   });
 });
+
+describe('categories that fit the kawaii pictures', () => {
+  it('sorts the layer cake, berry pie and jellies with the cakes, the boiled egg with the eggs, and the colander with the tools', () => {
+    for (const k of ['cake_stand', 'pie_dish', 'mould_ring', 'mould_fish', 'mould_castle', 'mould_rabbit']) expect(kitchenCategoryOf(k), k).toBe('cakes');
+    expect(kitchenCategoryOf('egg_cup')).toBe('dairy');
+    expect(kitchenCategoryOf('colander')).toBe('tools');
+    expect(CATALOG.get('cake_stand').name).toBe('Layer cake');
+    expect(CATALOG.get('egg_cup').name).toBe('Boiled egg');
+  });
+
+  it('a stop saved before the move keeps the categories it began with', () => {
+    const stop = buildBigStop('keep-cats', curve.profileAt(0.4), art, { plan: 'a', turned: true, set: TURNED_SET, categories: true });
+    const lv = Level.fromSpec({ ...stop.spec, categories: { ...stop.spec.categories, cake_stand: 'plates' } });
+    const back = Level.fromState(JSON.parse(JSON.stringify(lv.toState())));
+    expect(back.queue.baskets[0]!.categories.cake_stand).toBe('plates');
+    expect(new Basket(0, [`${CATEGORY}plates`], undefined, false, back.queue.baskets[0]!.categories).fits('cake_stand')).toBe(true);
+  });
+});

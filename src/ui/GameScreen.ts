@@ -991,7 +991,10 @@ export class GameScreen implements Screen {
     const cat = b?.category;
     if (!b || cat === undefined) return;
     const name = kitchenCategoryName(cat) ?? categoryName(cat);
-    const kinds = (KITCHEN_CATEGORIES.find((c) => c.id === cat)?.kinds ?? Object.keys(b.categories).filter((k) => b.categories[k] === cat)).filter((k) => this.app.assets.has(k));
+    // The kinds this stop sorts into it (a run keeps the categories it began with), then the rest of the Kitchen's for it.
+    const here = Object.keys(b.categories).filter((k) => b.categories[k] === cat);
+    const more = (KITCHEN_CATEGORIES.find((c) => c.id === cat)?.kinds ?? []).filter((k) => !(k in b.categories));
+    const kinds = [...here, ...more].filter((k) => this.app.assets.has(k));
     const cols = Math.min(5, Math.max(1, kinds.length));
     const rows = Math.ceil(kinds.length / cols);
     const cell = 52;

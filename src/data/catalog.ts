@@ -111,7 +111,7 @@ export const KITCHEN_KINDS: ItemKind[] = [
   { id: 'mould_castle', name: 'Jelly castle', size: 'M', group: 'jelly moulds' },
   { id: 'mould_rabbit', name: 'Jelly rabbit', size: 'M', group: 'jelly moulds' },
   { id: 'stand_mixer', name: 'Stand mixer', size: 'XL' },
-  { id: 'cake_stand', name: 'Cake stand', size: 'XL' },
+  { id: 'cake_stand', name: 'Layer cake', size: 'XL' },
 ];
 
 /**
@@ -132,7 +132,7 @@ export const KITCHEN_PLAN_KINDS: ItemKind[] = [
   { id: 'grapes', name: 'Grapes', size: 'M' },
   { id: 'carrots', name: 'Bunch of carrots', size: 'M' },
   { id: 'grater', name: 'Grater', size: 'M' },
-  { id: 'egg_cup', name: 'Egg cup', size: 'S' },
+  { id: 'egg_cup', name: 'Boiled egg', size: 'S' },
   { id: 'honey_dipper', name: 'Honey dipper', size: 'S' },
   { id: 'tomato', name: 'Tomato', size: 'S' },
 ];
