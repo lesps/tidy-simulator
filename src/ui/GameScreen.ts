@@ -10,7 +10,7 @@ import { CATEGORY } from '../core/Basket';
 import { Motion } from '../render/Motion';
 import { categoryName } from '../data/catalog';
 import { Ending, PlayMode, ToolId } from './PlayMode';
-import { dimAll, RoomControls } from './RoomControls';
+import { RoomControls } from './RoomControls';
 import type { Extra } from './Doors';
 import { EndView } from './EndView';
 import { Stall, STALL_BAR } from './Stall';
