@@ -55,6 +55,10 @@ export class GameScreen implements Screen {
   /** Uses the whole frame, its room drawn out to the screen's edges. */
   readonly tall = true;
   bleed?: Insets;
+  /** The room's wall runs on up behind the phone's status bar. */
+  get barColor(): string {
+    return this.board.wall;
+  }
   private readonly board: BoardView;
   readonly controls: RoomControls;
   private readonly scorer: Scorer;

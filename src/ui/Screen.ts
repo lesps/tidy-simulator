@@ -17,4 +17,6 @@ export interface Screen {
    */
   readonly tall?: boolean;
   bleed?: Insets;
+  /** What the phone paints behind its status bar while this screen shows, when not the page's colour. */
+  readonly barColor?: string;
 }

@@ -689,6 +689,8 @@ export class BoardView {
         ctx.restore();
       }
     };
+    // A bundle's count is drawn last, over furniture and things alike, so no table edge cuts it.
+    const counts: (() => void)[] = [];
     all.forEach((it, rank) => {
       frontsUpTo(it.z);
       if (it.hidden || this.hidden.has(`p${it.id}`)) return;
@@ -727,11 +729,19 @@ export class BoardView {
       }
       if (it.fragile) this.assets.get('ui_fragile_badge').draw(ctx, x + r * 0.7, c.y - r * 0.7, 1);
       // A bundle's badge stays on screen while the stack is; with the stack off the side, it's not drawn.
-      if (it.count && !this.quiet && x > 0 && x < VIEW_W) this.drawCount(ctx, it.count, Math.min(VIEW_W - 14, Math.max(14, x + r * 0.75)), c.y - r * 0.55);
+      if (it.count && !this.quiet && x > 0 && x < VIEW_W) {
+        const [n, bx, by, alpha] = [it.count, Math.min(VIEW_W - 14, Math.max(14, x + r * 0.75)), c.y - r * 0.55, ctx.globalAlpha];
+        counts.push(() => {
+          ctx.globalAlpha = alpha;
+          this.drawCount(ctx, n, bx, by);
+          ctx.globalAlpha = 1;
+        });
+      }
       if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, r);
       ctx.globalAlpha = 1;
     });
     frontsUpTo(Infinity);
+    for (const draw of counts) draw();
   }
 
   /**

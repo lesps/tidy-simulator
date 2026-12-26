@@ -5,6 +5,7 @@ import { CATALOG } from '../data/catalog';
 import { BIG_AREA, KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES, TURNED_SET } from '../data/kitchenAngled';
 import { type AngledArea } from '../gen/AngledStop';
 import { buildBigStop, type BigStopShape } from '../gen/BigStop';
+import { barColorOf, setStatusBar } from './StatusBar';
 import type { DifficultyProfile } from '../gen/DifficultyCurve';
 import type { SceneStop } from '../gen/SceneStop';
 
@@ -201,6 +202,7 @@ export class App {
     this.zoomIn = false;
     if (this.opening) screen.arrive?.();
     this.screen = screen;
+    setStatusBar(barColorOf(screen));
     this.loading = null;
     this.shownAt = null;
     this.calmMoment();
