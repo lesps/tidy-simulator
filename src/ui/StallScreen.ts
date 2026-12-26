@@ -11,6 +11,8 @@ import { Stall, STALL_BAR, STALL_TOP } from './Stall';
 export class StallScreen implements Screen {
   readonly tall = true;
   bleed?: Insets;
+  /** The wall it fills its top with runs on up behind the phone's status bar. */
+  readonly barColor = wallOf(undefined);
   readonly stall: Stall;
   readonly controls: RoomControls;
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.1 (2026-12-26)
+
+- A stack's count (×3) is drawn over everything in the room, so a table's edge no longer cuts it in half.
+- During a run the phone paints the room's wall colour behind its status bar, in place of the page's beige: a play screen or the stall sets the page's theme colour (`src/ui/StatusBar.ts`), and every other screen puts the beige back.
+
+
 ## 0.28.0 (2026-12-26)
 
 - New runs open in the art side's fuller turned Kitchen: three plans of about 275 to 290 things, with crates, boxes, bags and baskets that heaps spill from, a carpet under the tray and the tidier finds the art moved into view. Runs in progress keep the room they started in: the first turned plans (0.27) are kept beside the new ones, under their own pictures.
