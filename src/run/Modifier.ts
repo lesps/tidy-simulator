@@ -85,6 +85,11 @@ export function foldConfig(mods: readonly Modifier[], base: RunConfig = BASE_CON
  * Applies modifiers to a profile and moves the target 3-star rate with heat, so the generator
  * looks for harder layouts as heat rises instead of undoing the trinkets' squeeze.
  */
+/** Lookalikes: this share of a sorting stop's things at workload 0, this much more a point of workload, and never more than the most. */
+export const LOOKALIKE_BASE = 0.03;
+export const LOOKALIKE_PER_WORKLOAD = 0.01;
+export const LOOKALIKE_MOST = 0.12;
+
 export function foldProfile(mods: readonly Modifier[], p: DifficultyProfile): DifficultyProfile {
   const q = mods.reduce((acc, m) => (m.profile ? m.profile({ ...acc }) : acc), { ...p, targetBand: [...p.targetBand] as [number, number] });
   const heat = heatOf(mods);
@@ -101,6 +106,8 @@ export function foldProfile(mods: readonly Modifier[], p: DifficultyProfile): Di
     depthCap: clamp(q.depthCap, 2, LIMITS.depthMax),
     stackMax: clamp(q.stackMax, 1, LIMITS.depthMax + 1),
     varietyRate: clamp(q.varietyRate, 0, 1),
+    // What house rules add (Look-alikes) on top of the share workload sets.
+    lookalikes: clamp(LOOKALIKE_BASE + LOOKALIKE_PER_WORKLOAD * Math.max(0, heat) + (q.lookalikes ?? 0) - (p.lookalikes ?? 0), 0, LOOKALIKE_MOST),
     targetBand: [clamp(target - half, 0, 1), clamp(target + half, 0, 1)],
   };
 }

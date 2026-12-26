@@ -53,4 +53,4 @@ for (const [id, { entry, files }] of Object.entries(own)) {
 }
 writeFileSync(join(dest, 'manifest.json'), JSON.stringify(manifest));
 console.log(`copied ${count} sprites from ${src}`);
-console.log(`${syncAngled(src, dest)} angled pieces, ${syncAngledSet(src, dest)} room plans, ${syncTurnedSet(src, dest)} turned plans`);
+console.log(`${syncAngled(src, dest)} angled pieces, ${syncAngledSet(src, dest)} room plans, ${syncTurnedSet(src, dest, undefined, process.env.TURNED_PLANS)} turned plans`);

@@ -7,6 +7,10 @@ import { Modifier } from '../run/Modifier';
  */
 /** How much harder Deep clean makes a stop, on the difficulty curve. */
 export const DEEP_CLEAN_HARDER = 0.06;
+/** How much more of a sorting stop Look-alikes turns into lookalikes. */
+export const LOOKALIKE_RULE = 0.03;
+/** How much messier Look-alikes makes the Kitchen. */
+export const LOOKALIKE_HARDER = 0.05;
 
 export const TRINKETS: readonly Modifier[] = [
   {
@@ -57,12 +61,13 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'look_alikes',
     name: 'Look-alikes',
-    short: 'More muffins, mugs and other varieties',
+    short: 'More things that pass for something else',
     blurb: 'More muffins, mugs and other varieties side by side.',
-    bigBlurb: 'Does nothing in the Kitchen yet, so it adds no workload.',
-    // No workload until the Kitchen has look-alikes for it to add.
-    heat: 0,
-    profile: (p) => ({ ...p, varietyRate: p.varietyRate + 0.3 }),
+    bigBlurb: 'More lookalikes in the Kitchen, things that pass for something of another basket, and a little more mess.',
+    heat: 1,
+    // More lookalikes alone can ease a sorting Kitchen for someone never fooled, so its room is a little messier too.
+    config: (c) => ({ ...c, hardness: c.hardness + LOOKALIKE_HARDER }),
+    profile: (p) => ({ ...p, varietyRate: p.varietyRate + 0.3, lookalikes: (p.lookalikes ?? 0) + LOOKALIKE_RULE }),
   },
   {
     id: 'bargain_hunter',

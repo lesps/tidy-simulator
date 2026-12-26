@@ -1,6 +1,8 @@
 import { Destination, Level } from '../core/Level';
 import { CATEGORY } from '../core/Basket';
 import { Rng } from './Rng';
+import { CATALOG } from '../data/catalog';
+import { kitchenCategoryOf } from '../data/categories';
 
 /**
  * A casual player. When a basket's item is in plain sight she usually takes it, missing it more
@@ -14,7 +16,20 @@ export class PlayerModel {
     readonly baseMiss = 0.02,
     readonly missPerFreeItem = 0.004,
     readonly closestFirst = 0.5,
+    /** How often a lookalike fools her: she takes it for its twin. The grader uses 0, so lookalikes add to a stop's difficulty. */
+    readonly fooled = 0,
   ) {}
+
+  /** Lookalikes she has seen in the tray, by stop: she isn't fooled by one twice, even after a spill puts it back. */
+  private readonly seen = new WeakMap<Level, Set<number>>();
+
+  /** Whether this lookalike fools her, fixed by its id, until it lands in the tray and she sees what it is. */
+  fooledBy(itemId: number, level?: Level): boolean {
+    if (this.fooled <= 0 || level?.tray && this.seen.get(level)?.has(itemId)) return false;
+    let a = (itemId * 2654435761 + 97) >>> 0;
+    a = Math.imul(a ^ (a >>> 15), 1 | a);
+    return ((a ^ (a >>> 14)) >>> 0) / 4294967296 < this.fooled;
+  }
 
   move(level: Level, rng: Rng): { itemId: number; dest: Destination } {
     const itemId = this.choose(level, rng);
@@ -42,7 +57,16 @@ export class PlayerModel {
       : sorting
         ? (kind: string) => (room.get(`${CATEGORY}${cats[kind]}`) ?? 0) > 0
         : (kind: string, count = 1) => level.queue.wants(kind, count);
-    const useful = free.filter((it) => wants(it.kind, it.count ?? 1));
+    // A lookalike that fools her looks wanted while its twin's basket is up.
+    if (this.fooled > 0) {
+      const seen = this.seen.get(level) ?? this.seen.set(level, new Set()).get(level)!;
+      for (const e of level.tray.contents()) seen.add(e.itemId);
+    }
+    const looksWanted = (it: { id: number; kind: string }) => {
+      const twin = this.fooled > 0 && CATALOG.has(it.kind) ? CATALOG.get(it.kind).imitates : undefined;
+      return !!twin && this.fooledBy(it.id, level) && (room.get(`${CATEGORY}${cats[twin] ?? kitchenCategoryOf(twin)}`) ?? 0) > 0;
+    };
+    const useful = free.filter((it) => wants(it.kind, it.count ?? 1) || (sorting && looksWanted(it)));
     // She overlooks things in the mess she can see: in a room for searching, only the share of it on screen.
     const miss = Math.min(0.25, this.baseMiss + this.missPerFreeItem * free.length * (level.search ? level.viewShare : 1));
     if (useful.length > 0 && !rng.chance(miss)) return rng.pick(useful).id;

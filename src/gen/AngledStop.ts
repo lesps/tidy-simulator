@@ -207,7 +207,7 @@ export function buildAngledStop(
   profile: DifficultyProfile,
   artOf: (kind: string) => SpriteArt,
   seed: string,
-  opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; categories?: CategoryBaskets } = {},
+  opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; categories?: CategoryBaskets; lookalikes?: number } = {},
 ): SceneStop & { composition: Composition } {
   const c = compose(area, Rng.fromString(`angled:${seed}`));
   const stop = buildSceneStop({ area: area.area, furniture: [], scenes: [{ scene: c.story, host: 'mixed', story: [c.story], slots: c.slots }] }, catalog, profile, artOf, seed, {
@@ -394,7 +394,7 @@ export function buildTargetStop(
   profile: DifficultyProfile,
   artOf: (kind: string) => SpriteArt,
   seed: string,
-  opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; categories?: CategoryBaskets } = {},
+  opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; categories?: CategoryBaskets; lookalikes?: number } = {},
 ): SceneStop {
   const c = targetComposition(target, art);
   // At a zoom, every kind's one size grows with the room.

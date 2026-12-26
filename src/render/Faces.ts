@@ -54,7 +54,14 @@ type FaceArt = { face?: FaceAnchor; bbox?: readonly number[]; w?: number; h?: nu
  * drawing), else the kind's (as shares, so it carries to another drawing of it), else the table. The art's
  * odds where it gives them, else the table's.
  */
-export function faceCastOf(kind: string, info: (id: string) => FaceArt, look = kind): readonly number[] | undefined {
+export function faceCastOf(kind: string, info: (id: string) => FaceArt, look = kind, twin?: string): readonly number[] | undefined {
+  // A lookalike wears its twin's face at the twin's odds: where its own picture has an anchor, there.
+  if (twin) {
+    const theirs = faceCastOf(twin, info);
+    if (!theirs) return undefined;
+    const own = [info(look), info(kind)].find((a) => a?.face) ? faceCastOf(kind, info, look) : undefined;
+    return own ? [own[0]!, own[1]!, own[2]!, theirs[3] ?? 1, own[4] ?? 0] : theirs;
+  }
   const table = FACE_CAST[kind] ?? FACE_CAST[look];
   const art = [info(look), info(kind)].find((a) => a?.face);
   if (!art) return table;

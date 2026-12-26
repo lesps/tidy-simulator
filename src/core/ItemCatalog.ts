@@ -13,6 +13,8 @@ export interface ItemKind {
    * `pair_mirror` (Bedroom pairs), `fragile` (Bathroom), `key` (Attic). Play ignores them for now.
    */
   traits?: string[];
+  /** A lookalike: drawn to pass for this kind (of another category) at a glance, with one giveaway. */
+  imitates?: string;
 }
 
 /** Footprint radius as a fraction of the pile's width. */

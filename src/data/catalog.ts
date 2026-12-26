@@ -1,3 +1,4 @@
+import { LOOKALIKE_KINDS } from './lookalikes';
 import { ItemCatalog, ItemKind } from '../core/ItemCatalog';
 
 export type ItemKindList = readonly ItemKind[];
@@ -633,6 +634,7 @@ export const GARAGE_KINDS: ItemKind[] = [
 
 export const CATALOG = new ItemCatalog([
   ...KITCHEN_KINDS,
+  ...LOOKALIKE_KINDS,
   ...KITCHEN_PLAN_KINDS,
   ...LIVING_ROOM_KINDS,
   ...BEDROOM_KINDS,
