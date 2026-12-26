@@ -35,6 +35,8 @@ export abstract class Sheet {
   protected abstract tap(p: Point): void;
   protected abstract drawBody(ctx: CanvasRenderingContext2D): void;
   protected drawHead(_ctx: CanvasRenderingContext2D): void {}
+  /** What stands behind its top edge, drawn before the paper. */
+  protected drawBehind(_ctx: CanvasRenderingContext2D): void {}
 
   get gone(): boolean {
     return this.closedAt !== null && this.now - this.closedAt >= CLOSE_TIME;
@@ -104,6 +106,7 @@ export abstract class Sheet {
     const x = -b.left;
     const w = VIEW_W + b.left + b.right;
     const h = this.height + b.bottom + 60;
+    this.drawBehind(ctx);
     softShadow(ctx, x, 0, w, h, 30, 16, -2, 0.36);
     ctx.fillStyle = WHITE;
     ctx.beginPath();

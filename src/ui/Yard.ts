@@ -4,7 +4,7 @@ import { toolById } from '../data/tools';
 import { Room } from '../meta/Room';
 import { Point, VIEW_W } from '../render/Layout';
 import { Motion } from '../render/Motion';
-import { disc, INK, line, paper, pill, plank, SOFT, WHITE } from '../render/Paint';
+import { awning, disc, EDGE, INK, LEAF, line, paper, pill, plank, SOFT, WHITE } from '../render/Paint';
 import type { App } from './App';
 import { featText } from './CharmDrawer';
 import { keepsakeTag } from './Doors';
@@ -153,7 +153,7 @@ export class Yard {
   private drawStall(ctx: Ctx): void {
     const { app } = this.host;
     const y = STALL.shelf;
-    const post = '#8d5630';
+    const post = '#eab27c';
     ctx.fillStyle = 'rgba(40, 70, 30, 0.2)';
     ctx.beginPath();
     ctx.ellipse(VIEW_W / 2, y + 34, 168, 8, 0, 0, Math.PI * 2);
@@ -161,7 +161,7 @@ export class Yard {
     ctx.fillStyle = post;
     ctx.fillRect(22, STALL.awning, 6, y + 32 - STALL.awning);
     ctx.fillRect(VIEW_W - 28, STALL.awning, 6, y + 32 - STALL.awning);
-    ctx.fillStyle = '#fbf4e8';
+    ctx.fillStyle = '#fff4ea';
     ctx.fillRect(28, STALL.awning, VIEW_W - 56, y - STALL.awning);
     STOCK.forEach((n, i) => {
       const c = app.meta.check(n);
@@ -169,10 +169,10 @@ export class Yard {
       const up = this.pressed && typeof this.pressed === 'object' && this.pressed.pick.type === 'tool' && this.pressed.pick.node === n ? 1.5 : 0;
       app.assets.get(toolById(id)!.icon).drawIcon(ctx, this.stockX(i), y - 19 + up, 34, c === 'locked' || c === 'feat' ? 0.4 : 1);
     });
-    ctx.fillStyle = '#c98a50';
+    ctx.fillStyle = '#ffe2bd';
     ctx.fillRect(22, y + STALL.h, VIEW_W - 44, 20);
     ctx.lineWidth = 1.4;
-    ctx.strokeStyle = INK;
+    ctx.strokeStyle = EDGE;
     ctx.strokeRect(22, y + STALL.h, VIEW_W - 44, 20);
     plank(ctx, 14, y, VIEW_W - 28, STALL.h);
     STOCK.forEach((n, i) => {
@@ -180,9 +180,9 @@ export class Yard {
       if (c !== 'bought') return keepsakeTag(ctx, app, this.stockX(i), y + 14, n.cost, c === 'ok');
       // Yours: it's in the run's stall from now on.
       const x = this.stockX(i);
-      line(ctx, [[x - 6, y + 15], [x - 1.5, y + 19.5], [x + 7, y + 10]], 3.4, WHITE);
+      line(ctx, [[x - 6, y + 15], [x - 1.5, y + 19.5], [x + 7, y + 10]], 3.4, LEAF);
     });
-    app.assets.get('ui_shop_awning').draw(ctx, VIEW_W / 2, STALL.awning, 1.75);
+    awning(ctx, 14, STALL.awning - 12, VIEW_W - 28, 34, 11);
   }
 
   private drawBubble(ctx: Ctx, p: Pick): void {
@@ -217,7 +217,7 @@ export class Yard {
     Text.draw(ctx, t.short, cx, b.y + 47, { size: 13.5, weight: 700, color: SOFT, maxW: b.w - 22 });
     const c = app.meta.check(n);
     const y = b.y + 79;
-    if (c === 'bought') return Text.draw(ctx, 'In the shop', cx, y, { size: 15, weight: 900, color: '#3f8450' });
+    if (c === 'bought') return Text.draw(ctx, 'In the shop', cx, y, { size: 15, weight: 900, color: LEAF });
     if (c === 'locked') return Text.draw(ctx, `${n.requires.map((r) => planById(r)?.name ?? '').join(', ')} first`, cx, y, { size: 14, weight: 800, color: SOFT, maxW: b.w - 24 });
     if (c === 'feat') return Text.draw(ctx, featText(n.feat!, app.meta.data.records[n.feat!.stat]), cx, y, { size: 14, weight: 800, color: SOFT, maxW: b.w - 24 });
     const ok = c === 'ok';

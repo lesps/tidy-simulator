@@ -3,7 +3,7 @@ import { PlaySession } from '../meta/PlaySession';
 import { BoardTarget, BoardView } from '../render/BoardView';
 import { Fx } from '../render/Fx';
 import { BAR_Y, Insets, Point, ROOM_EXTRA, ROOM_WINDOW, TRAY_TOP, VIEW_H, VIEW_W } from '../render/Layout';
-import { FONT, GOLD, INK, paper, studX, wallOf } from '../render/Paint';
+import { FONT, GOLD, INK, paper, shade, studX, wallOf } from '../render/Paint';
 import { COMBO, Scorer } from '../run/Scorer';
 import type { App } from './App';
 import { CATEGORY } from '../core/Basket';
@@ -18,7 +18,7 @@ import { Stall, STALL_BAR } from './Stall';
 import { Screen } from './Screen';
 import { Text } from './Text';
 import { isMatchingSet } from '../run/Scorer';
-import { Faces, facesOn, movementFor } from '../render/Faces';
+import { Faces, movementFor, thingFacesOn } from '../render/Faces';
 
 const LONG_PRESS = 0.45;
 const IDLE_HINT = 20;
@@ -94,8 +94,8 @@ export class GameScreen implements Screen {
     private session: PlaySession,
   ) {
     this.board = new BoardView(app.assets, this.session.level);
-    // Living faces, only with `?faces` until the kawaii art is in.
-    if (facesOn()) this.board.faces = new Faces(movementFor(app.meta.data.movement, Motion.reduced));
+    // Living faces: the baskets' always, the things' once the kawaii art is in.
+    this.board.faces = new Faces(movementFor(app.meta.data.movement, Motion.reduced), thingFacesOn());
     // A wide room opens where it was left, or in the middle, with mess out of sight on both sides.
     this.board.camX = this.session.camX ?? this.board.maxCam / 2;
     this.board.camY = this.session.camY ?? (this.session.level.search ? Math.min(OPEN_AT, this.board.maxCamY) : 0);
@@ -905,7 +905,7 @@ export class GameScreen implements Screen {
       // Floating words stay on screen, shrunk a little if a long name needs it.
       const maxW = VIEW_W - 24;
       const half = Math.min(maxW, Text.width(ctx, t, size)) / 2;
-      Text.draw(ctx, t, Math.min(VIEW_W - 12 - half, Math.max(12 + half, x)), y, { size, color, outline: '#2a1d2c', maxW });
+      Text.draw(ctx, t, Math.min(VIEW_W - 12 - half, Math.max(12 + half, x)), y, { size, color, outline: INK, maxW });
     });
     this.drawStreak(ctx);
     this.drawFound(ctx);
@@ -1000,7 +1000,7 @@ export class GameScreen implements Screen {
     const x = VIEW_W / 2 - w / 2;
     const y = ROOM_WINDOW.top + 12;
     const bx = this.board.basketX(basketId);
-    ctx.fillStyle = 'rgba(58, 34, 48, 0.18)';
+    ctx.fillStyle = shade(0.18);
     ctx.beginPath();
     ctx.roundRect(x, y + 3, w, h, 18);
     ctx.fill();
@@ -1011,7 +1011,7 @@ export class GameScreen implements Screen {
     ctx.lineTo(bx, y - 9);
     ctx.lineTo(bx + 9, y);
     ctx.fill();
-    Text.draw(ctx, name, VIEW_W / 2, y + 24, { size: 17, weight: 900, color: '#2a1d2c', maxW: w - 24 });
+    Text.draw(ctx, name, VIEW_W / 2, y + 24, { size: 17, weight: 900, color: INK, maxW: w - 24 });
     kinds.forEach((k, i) => {
       const row = Math.floor(i / cols);
       const inRow = Math.min(cols, kinds.length - row * cols);
@@ -1032,7 +1032,7 @@ export class GameScreen implements Screen {
     const x = Math.min(VIEW_W - w - 6, Math.max(6, at.x - w / 2));
     const above = at.y - 60 - h > ROOM_WINDOW.top;
     const y = above ? at.y - 60 - h : at.y + 40;
-    ctx.fillStyle = 'rgba(58, 34, 48, 0.18)';
+    ctx.fillStyle = shade(0.18);
     ctx.beginPath();
     ctx.roundRect(x, y + 3, w, h, 20);
     ctx.fill();
@@ -1052,7 +1052,7 @@ export class GameScreen implements Screen {
     ctx.fill();
     this.app.assets.get(kind).drawIcon(ctx, x + 14 + 31, y + h / 2, 62);
     const tx = x + 14 + 62 + 14;
-    ctx.fillStyle = '#2a1d2c';
+    ctx.fillStyle = INK;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(name, tx, y + h / 2 - 13, w - (tx - x) - 10);
@@ -1062,7 +1062,7 @@ export class GameScreen implements Screen {
     ctx.beginPath();
     ctx.roundRect(tx, y + h / 2 + 2, tw, 24, 7);
     ctx.fill();
-    ctx.fillStyle = '#2a1d2c';
+    ctx.fillStyle = INK;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(sign, tx + tw / 2, y + h / 2 + 14.5);
@@ -1072,7 +1072,7 @@ export class GameScreen implements Screen {
     const w = Text.width(ctx, text, 14) + 20;
     const x = Math.min(VIEW_W - w / 2 - 6, Math.max(w / 2 + 6, at.x));
     const y = Math.max(24, at.y - 38);
-    ctx.fillStyle = '#2a1d2c';
+    ctx.fillStyle = INK;
     ctx.beginPath();
     ctx.roundRect(x - w / 2, y - 14, w, 28, 8);
     ctx.fill();
@@ -1089,7 +1089,7 @@ export class GameScreen implements Screen {
     // Above the way back to the last room, while that's offered.
     const y = TRAY_TOP - (this.mode.canGoBack ? 82 : 32) + (1 - k) * 10;
     ctx.globalAlpha = k;
-    ctx.fillStyle = 'rgba(58, 34, 48, 0.9)';
+    ctx.fillStyle = shade(0.9);
     ctx.beginPath();
     ctx.roundRect(16, y - 16, VIEW_W - 32, 32, 16);
     ctx.fill();

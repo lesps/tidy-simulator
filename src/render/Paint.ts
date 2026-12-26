@@ -3,22 +3,24 @@ import { VIEW_W } from './Layout';
 /** Nunito comes with the game (public/fonts, SIL Open Font License), so every phone draws the same letters. */
 export const FONT = 'Nunito, ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
 
-/** The interface's colours. Wood and ink come from the art; coral is only ever the one next step. */
-export const INK = '#3a2230';
-export const SOFT = '#775f6c';
-export const WHITE = '#fffefb';
+/** The interface's colours: warm plum ink, cream paper, honey wood. Coral is only ever the one next step. */
+export const INK = '#4a2a34';
+export const SOFT = '#7d5f69';
+export const WHITE = '#fffdf8';
 export const CORAL = '#ee6a58';
-export const LEAF = '#4f9d62';
+export const LEAF = '#459a68';
 export const GOLD = '#ffd45c';
-const WOOD_HI = '#e9b67c';
-const WOOD = '#d79a5f';
-const WOOD_LO = '#b87a45';
-const WOOD_DARK = '#8d5630';
+export const PINK = '#ff9fb8';
+/** The thin line round wood, cloth and baskets. */
+export const EDGE = '#a86f62';
+const CREAM = '#fff8ee';
+/** A peg, or a stud, knocked out. */
+const HOLE = '#c98a5c';
 
 type Ctx = CanvasRenderingContext2D;
 
-/** Ink at a given strength, for dims and shadows. */
-export const shade = (a: number) => `rgba(58, 34, 48, ${a})`;
+/** A warm shadow at a given strength. */
+export const shade = (a: number) => `rgba(96, 52, 66, ${a})`;
 
 function pathOf(ctx: Ctx, x: number, y: number, w: number, h: number, r: number | number[]): void {
   ctx.beginPath();
@@ -75,54 +77,81 @@ export function line(ctx: Ctx, pts: readonly (readonly [number, number])[], widt
   ctx.stroke();
 }
 
-/** A plank of the game's wood, edge on, with ink along its top and bottom. */
+/** A plank of the game's honey wood, edge on, with a thin line along its top and bottom. */
 export function plank(ctx: Ctx, x: number, y: number, w: number, h: number): void {
   const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, WOOD_HI);
-  g.addColorStop(0.42, WOOD);
-  g.addColorStop(0.46, '#c98a50');
-  g.addColorStop(1, WOOD_LO);
+  g.addColorStop(0, '#ffdcaa');
+  g.addColorStop(0.32, '#ffd59f');
+  g.addColorStop(0.34, '#f8c88d');
+  g.addColorStop(1, '#f2bb7c');
   ctx.fillStyle = g;
   ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = 'rgba(255, 240, 210, 0.55)';
-  ctx.fillRect(x, y, w, 1.2);
-  ctx.fillStyle = INK;
-  ctx.fillRect(x, y - 1.4, w, 1.4);
-  ctx.fillRect(x, y + h, w, 1.4);
+  ctx.fillStyle = EDGE;
+  ctx.fillRect(x, y - 0.6, w, 1.2);
+  ctx.fillRect(x, y + h - 0.6, w, 1.2);
+}
+
+/** A stall's awning, `n` strips across: pink and cream with rounded ends, hung from a rail along its top. */
+export function awning(ctx: Ctx, x: number, y: number, w: number, h: number, n: number): void {
+  const p = w / n;
+  softShadow(ctx, x + 2, y + h * 0.5, w - 4, h * 0.42, 8, 6, 4, 0.22);
+  for (let i = 0; i < n; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + i * p, y);
+    ctx.lineTo(x + (i + 1) * p, y);
+    ctx.lineTo(x + (i + 1) * p, y + h - p / 2);
+    ctx.arc(x + (i + 0.5) * p, y + h - p / 2, p / 2, 0, Math.PI);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    const [top, foot] = i % 2 ? ['#fff1e0', '#fffaf2'] : ['#fb9fb4', '#ffb9c8'];
+    g.addColorStop(0, top!);
+    g.addColorStop(1, foot!);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = EDGE;
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#ffcf9b';
+  ctx.beginPath();
+  ctx.roundRect(x - 3, y - 6, w + 6, 10, 5);
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
 }
 
 /** The tray: one board with a slot cut for each place. `slots` gives each slot's middle; `spills` is how many it can still take. */
 export function trayBoard(ctx: Ctx, x: number, y: number, w: number, h: number, slots: readonly number[], pitch: number, spills: number, most: number): void {
-  softShadow(ctx, x, y, w, h + 4, 15, 9, 4, 0.36);
-  ctx.fillStyle = WOOD_LO;
-  pathOf(ctx, x, y, w, h + 4, 15);
+  softShadow(ctx, x, y, w, h + 4, 22, 9, 4, 0.24);
+  ctx.fillStyle = '#f0c391';
+  pathOf(ctx, x, y, w, h + 4, 22);
   ctx.fill();
   const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, WOOD_HI);
-  g.addColorStop(1, '#d2945a');
+  g.addColorStop(0, '#fff0da');
+  g.addColorStop(1, '#ffe2bd');
   ctx.fillStyle = g;
-  pathOf(ctx, x, y, w, h, 15);
+  pathOf(ctx, x, y, w, h, 22);
   ctx.fill();
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = INK;
-  pathOf(ctx, x, y, w, h + 4, 15);
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = EDGE;
+  pathOf(ctx, x, y, w, h + 4, 22);
   ctx.stroke();
   const sw = pitch - 4;
   for (const cx of slots) {
-    ctx.fillStyle = '#a8703f';
+    ctx.fillStyle = '#f3cd9d';
     pathOf(ctx, cx - sw / 2, y + 5.5, sw, h - 11, 10);
     ctx.fill();
-    ctx.fillStyle = '#f3dcb2';
+    ctx.fillStyle = CREAM;
     pathOf(ctx, cx - sw / 2, y + 7.5, sw, h - 13, 10);
     ctx.fill();
   }
   // Studs on the rim: a spill knocks one out.
   for (let i = 0; i < most; i++) {
-    ctx.fillStyle = i < spills ? GOLD : WOOD_DARK;
+    ctx.fillStyle = i < spills ? PINK : '#c9a182';
     ctx.beginPath();
     ctx.arc(studX(i, most), y - 0.5, 4.9, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.1;
     ctx.stroke();
   }
 }
@@ -131,7 +160,7 @@ export const studX = (i: number, most: number) => VIEW_W / 2 + (i - (most - 1) /
 
 /** The room's own light wall colour, behind the baskets, so the shelf belongs to the room. */
 const WALLS: Record<string, string> = {
-  kitchen: '#dce8d4',
+  kitchen: '#e6f3e4',
   living_room: '#f3e9d2',
   bedroom: '#e7e1f1',
   study: '#efe5d0',
@@ -163,28 +192,28 @@ export function shelfPlank(ctx: Ctx, y: number, h: number, bleed: { left: number
   const x = -bleed.left - 2;
   const w = VIEW_W + bleed.left + bleed.right + 4;
   const s = ctx.createLinearGradient(0, y + h, 0, y + h + 18);
-  s.addColorStop(0, shade(0.3));
+  s.addColorStop(0, shade(0.2));
   s.addColorStop(1, shade(0));
   ctx.fillStyle = s;
   ctx.fillRect(x, y + h, w, 18);
   plank(ctx, x, y, w, h);
   const x0 = 12;
   const len = VIEW_W - 24;
-  ctx.fillStyle = 'rgba(80, 40, 20, 0.38)';
+  ctx.fillStyle = 'rgba(168, 100, 60, 0.32)';
   pathOf(ctx, x0, y + 4.7, len, 4.6, 2.3);
   ctx.fill();
   if (done > 0) {
-    ctx.fillStyle = '#fff2c4';
+    ctx.fillStyle = CREAM;
     pathOf(ctx, x0, y + 4.7, Math.max(4.6, len * Math.min(1, done)), 4.6, 2.3);
     ctx.fill();
   }
   for (const t of pegs) {
-    ctx.fillStyle = done >= t - 1e-6 ? '#fff2c4' : WOOD_DARK;
+    ctx.fillStyle = done >= t - 1e-6 ? CREAM : HOLE;
     ctx.beginPath();
     ctx.arc(x0 + len * t, y + 7, 4.4, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineWidth = 1.2;
-    ctx.strokeStyle = INK;
+    ctx.strokeStyle = EDGE;
     ctx.stroke();
   }
 }

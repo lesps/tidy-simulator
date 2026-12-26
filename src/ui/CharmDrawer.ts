@@ -4,7 +4,7 @@ import { TRINKETS, trinketById } from '../data/trinkets';
 import { iconFor, perkIcon, workloadIcon, workloadText } from '../render/Icons';
 import { FRAME_H, Insets, Point } from '../render/Layout';
 import { Motion } from '../render/Motion';
-import { disc, INK, line, paper, pill, plank, shade, SOFT, softShadow, WHITE } from '../render/Paint';
+import { disc, INK, line, paper, pill, PINK, plank, shade, SOFT, softShadow, WHITE } from '../render/Paint';
 import { coinMultiplier, heatOf } from '../run/Modifier';
 import { modsOf } from '../run/Run';
 import type { App } from './App';
@@ -30,6 +30,7 @@ const HOP = 0.3;
 const SWING = 0.8;
 /** Hooks the rail can ever have. */
 const MOST = 4;
+const HOOK_WOOD = '#b98268';
 
 export interface DrawerHost {
   readonly go: string;
@@ -157,9 +158,9 @@ export class CharmDrawer {
     });
     if (i >= 0) return { type: 'charm', id: TRINKETS[i]!.id };
     if (this.nodeOf(this.about) && p.y > BUY.y - 6 && p.y < BUY.y + BUY.h + 6 && Math.abs(p.x - CX) < 80) return { type: 'buy' };
-    if (Math.abs(p.y - LOAD) < 24) {
-      if (m.data.spring > 0 && Math.abs(p.x - this.lessX) < 22) return { type: 'less' };
-      if (Math.abs(p.x - this.moreX) < 22) return { type: 'more' };
+    if (Math.abs(p.y - LOAD) < 25) {
+      if (m.data.spring > 0 && Math.abs(p.x - this.lessX) < 25) return { type: 'less' };
+      if (Math.abs(p.x - this.moreX) < 25) return { type: 'more' };
     }
     const k = PERKS.findIndex((_, j) => Math.abs(p.x - this.perkAt(j).x) < 44 && Math.abs(p.y - PERK_Y - 8) < 40);
     if (k >= 0) return { type: 'perk', id: PERKS[k]!.id };
@@ -275,8 +276,8 @@ export class CharmDrawer {
       const hx = this.hookX(i);
       const id = m.data.equipped[i];
       const to = { x: hx, y: HOOK };
-      line(ctx, [[hx, RAIL + 7], [hx, RAIL + 20]], 4, '#6b4530');
-      ctx.fillStyle = '#6b4530';
+      line(ctx, [[hx, RAIL + 7], [hx, RAIL + 20]], 4, HOOK_WOOD);
+      ctx.fillStyle = HOOK_WOOD;
       ctx.beginPath();
       ctx.arc(hx, RAIL + 7, 4.4, 0, Math.PI * 2);
       ctx.fill();
@@ -376,12 +377,12 @@ export class CharmDrawer {
     const n = this.nodeOf(s);
     const on = m.data.perk === id;
     if (on) {
-      ctx.fillStyle = '#fbe3b4';
+      ctx.fillStyle = '#ffe9ee';
       ctx.beginPath();
       ctx.arc(c.x, c.y, 24, 0, Math.PI * 2);
       ctx.fill();
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = '#e3a43a';
+      ctx.strokeStyle = PINK;
       ctx.stroke();
     }
     this.app.assets.get(perkIcon(id)).drawIcon(ctx, c.x, c.y + (same(this.pressed, s) ? 1.5 : 0), 32, n ? 0.4 : 1);

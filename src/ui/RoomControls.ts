@@ -2,7 +2,7 @@ import type { AssetLoader } from '../render/AssetLoader';
 import { countBadge } from '../render/BoardView';
 import { BAR_Y, FRAME_H, Insets, Point, ROOM_WINDOW, TRAY_TOP, VIEW_W } from '../render/Layout';
 import { Motion } from '../render/Motion';
-import { CORAL, disc, INK, line, paper, pill, shade } from '../render/Paint';
+import { CORAL, disc, INK, line, paper, pill } from '../render/Paint';
 import type { Gear, ToolId } from './PlayMode';
 import { Text } from './Text';
 
@@ -195,15 +195,15 @@ export class RoomControls {
   /** The dimmed room, with what shapes the run and the ways on. Drawn over everything. */
   drawPaused(ctx: CanvasRenderingContext2D, bleed?: Insets): void {
     if (!this.paused) return;
-    dimAll(ctx, 0.7, bleed);
+    veil(ctx, 1, bleed);
     const gear = this.room.gear();
     const step = Math.min(50, 410 / Math.max(1, gear.length));
     gear.forEach((g, i) => {
       const y = ROOM_WINDOW.top + 34 + i * step;
       const small = step < 42;
       this.assets.get(g.icon).drawIcon(ctx, 38, y, small ? 28 : 36);
-      Text.draw(ctx, g.name, 68, y - (small ? 7 : 9), { size: small ? 14 : 16, weight: 900, align: 'left', color: '#fff', maxW: 270 });
-      Text.draw(ctx, g.effect, 68, y + (small ? 8 : 10), { size: 13, weight: 700, align: 'left', color: 'rgba(255, 255, 255, 0.88)', maxW: 276 });
+      Text.draw(ctx, g.name, 68, y - (small ? 7 : 9), { size: small ? 14 : 16, weight: 900, align: 'left', color: INK, outline: '#fff', outlineW: 4, maxW: 270 });
+      Text.draw(ctx, g.effect, 68, y + (small ? 8 : 10), { size: 13, weight: 700, align: 'left', color: INK, maxW: 276 });
     });
     if (this.room.newRun) {
       const dy = this.pressed === 'new' ? 2 : 0;
@@ -220,7 +220,17 @@ export class RoomControls {
 
 /** Dims the whole screen, out to its edges. */
 export function dimAll(ctx: CanvasRenderingContext2D, a: number, bleed: Insets = { top: 0, right: 0, bottom: 0, left: 0 }): void {
-  ctx.fillStyle = shade(a);
+  coverAll(ctx, `rgba(84, 50, 96, ${a})`, bleed);
+}
+
+/** A pale pink mist over the room, for what's said right on it in ink: pausing, and a run that's over. `k` is how far in it is, 0 to 1. */
+export function veil(ctx: CanvasRenderingContext2D, k: number, bleed?: Insets): void {
+  coverAll(ctx, `rgba(255, 232, 238, ${0.8 * k})`, bleed);
+}
+
+/** Lays one colour over the whole screen, out to its edges. */
+function coverAll(ctx: CanvasRenderingContext2D, color: string, bleed: Insets = { top: 0, right: 0, bottom: 0, left: 0 }): void {
+  ctx.fillStyle = color;
   ctx.fillRect(-bleed.left - 2, -bleed.top - 2, VIEW_W + bleed.left + bleed.right + 4, FRAME_H + bleed.top + bleed.bottom + 4);
 }
 
