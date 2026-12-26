@@ -9,6 +9,7 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'long_lease',
     name: 'Long lease',
+    short: 'A second Kitchen, paying double',
     blurb: '3 more stops. The last one pays double.',
     bigBlurb: 'A second Kitchen after the first, paying double.',
     heat: 0,
@@ -17,6 +18,7 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'quick_tidy',
     name: 'Quick tidy',
+    short: 'Smaller, messier, half the keepsakes',
     blurb: '2 fewer stops, each one messier.',
     bigBlurb: 'A smaller, messier Kitchen. 3 stars there earns half the keepsakes.',
     heat: 1,
@@ -25,6 +27,7 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'small_tray',
     name: 'Small tray',
+    short: 'One less tray slot',
     blurb: 'One less tray slot.',
     heat: 2,
     profile: (p) => ({ ...p, trayCapacity: p.trayCapacity - 1 }),
@@ -32,6 +35,7 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'narrow_counter',
     name: 'Narrow counter',
+    short: 'One less basket',
     blurb: 'One less basket on screen.',
     heat: 3,
     profile: (p) => ({ ...p, window: p.window - 1 }),
@@ -39,6 +43,7 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'deep_clean',
     name: 'Deep clean',
+    short: 'Piles go two layers deeper',
     blurb: 'Piles stack two layers deeper.',
     heat: 1,
     profile: (p) => ({ ...p, depthCap: p.depthCap + 2, stackMax: p.stackMax + 2, stackRate: Math.min(0.8, p.stackRate + 0.15) }),
@@ -46,6 +51,7 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'look_alikes',
     name: 'Look-alikes',
+    short: 'More muffins, mugs and other varieties',
     blurb: 'More muffins, mugs and other varieties side by side.',
     heat: 1,
     profile: (p) => ({ ...p, varietyRate: p.varietyRate + 0.3 }),
@@ -53,6 +59,7 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'bargain_hunter',
     name: 'Bargain hunter',
+    short: 'A 4th shop offer, each a coin dearer',
     blurb: 'A 4th shop offer, but prices go up by 1.',
     heat: 0,
     config: (c) => ({ ...c, shopOffers: c.shopOffers + 1, priceBump: c.priceBump + 1 }),
@@ -60,6 +67,7 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'cozy_blanket',
     name: 'Cozy blanket',
+    short: 'One more tray slot',
     blurb: 'One more tray slot.',
     heat: -1,
     profile: (p) => ({ ...p, trayCapacity: p.trayCapacity + 1 }),
@@ -67,6 +75,7 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'second_wind',
     name: 'Second wind',
+    short: 'Lose once and the part starts over',
     blurb: 'One lost stop is forgiven, and the run goes on.',
     bigBlurb: 'Lose the Kitchen once and the part starts over.',
     heat: -2,

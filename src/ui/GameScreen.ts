@@ -3,28 +3,33 @@ import { PlaySession } from '../meta/PlaySession';
 import { BoardTarget, BoardView } from '../render/BoardView';
 import { Fx } from '../render/Fx';
 import { Icons } from '../render/Icons';
-import { Insets, Point, ROOM_EXTRA, VIEW_H, VIEW_W } from '../render/Layout';
+import { Insets, Point, ROOM_EXTRA, ROOM_WINDOW, TRAY_TOP, VIEW_H, VIEW_W } from '../render/Layout';
+import { GOLD, INK, paper, studX, wallOf } from '../render/Paint';
 import { COMBO, Scorer } from '../run/Scorer';
 import type { App } from './App';
 import { CATEGORY } from '../core/Basket';
 import { easeBack, Motion } from '../render/Motion';
 import { categoryName } from '../data/catalog';
-import { Button, ButtonGroup, MenuButton, QUIET } from './Button';
+import { Button, ButtonGroup, QUIET } from './Button';
 import { Ending, PlayMode, ToolId } from './PlayMode';
+import { dimAll, RoomControls } from './RoomControls';
 import { Screen } from './Screen';
 import { Text } from './Text';
 
 const LONG_PRESS = 0.45;
 const IDLE_HINT = 20;
-/** Seconds the Undo on an ended run stays. */
-const UNDO_END = 5;
+/** With no move for this long and nothing wanted on screen, an arrow shows the way to something that is. */
+const GUIDE_AFTER = 10;
+/** How long the tag for a new find stays. */
+const FOUND_TIME = 1.5;
+/** The line on how to look around shows for this many runs. */
+const LEARNING_RUNS = 2;
 const CLOSE_DELAY = 0.75;
 const DRAG_START = 12;
 /** Seconds, from the pointer events' own clock: frames can lag behind a quick flick. */
 const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
-/** In a wide room a press in this band of the screen can pan: below the baskets, above the tray. */
-const PAN_TOP = 190;
-const PAN_BOTTOM = 532;
+/** How far down a big room opens: past the bare wall above its top shelf. */
+const OPEN_AT = 46;
 
 interface Press {
   at: Point;
@@ -42,7 +47,6 @@ type Movable = Extract<BoardTarget, { id: number }>;
 const FLOOR_BAND = 80;
 const FRAME_TOTAL = VIEW_H + ROOM_EXTRA;
 
-const TOOL_LABEL: Record<ToolId, string> = { undo: 'Undo', magnifier: 'Hint', peek: 'Peek' };
 const PEEK_TIME = 3;
 
 /** Plays one level: turns taps into rule calls and rule events into animation. What the level is for comes from its mode. */
@@ -51,8 +55,7 @@ export class GameScreen implements Screen {
   readonly tall = true;
   bleed?: Insets;
   private readonly board: BoardView;
-  private readonly hud: ButtonGroup;
-  private readonly toolButtons = new Map<ToolId, Button>();
+  readonly controls: RoomControls;
   private readonly scorer: Scorer;
   private readonly fx = new Fx();
   private overlay: ButtonGroup | null = null;
@@ -82,7 +85,8 @@ export class GameScreen implements Screen {
     this.board = new BoardView(app.assets, this.session.level);
     // A wide room opens where it was left, or in the middle, with mess out of sight on both sides.
     this.board.camX = this.session.camX ?? this.board.maxCam / 2;
-    this.board.camY = this.session.camY ?? 0;
+    this.board.camY = this.session.camY ?? (this.session.level.search ? Math.min(OPEN_AT, this.board.maxCamY) : 0);
+    this.board.wall = wallOf(mode.roomId);
     for (const b of this.session.level.queue.baskets) {
       for (const kind of b.wants) {
         const traits = app.catalog.has(kind) ? (app.catalog.get(kind).traits ?? []) : [];
@@ -104,16 +108,17 @@ export class GameScreen implements Screen {
         return !!b && g !== undefined && b.got.every((k) => groupOf(k) === g);
       },
     });
-    const n = mode.bar.length;
-    const w = n === 3 ? 104 : 110;
-    const xs = n === 3 ? [12, 128, 244] : [16, VIEW_W - 126];
-    mode.bar.forEach((tool, i) => {
-      const b = new Button(xs[i]!, 600 + ROOM_EXTRA, w, 32, TOOL_LABEL[tool], () => this.useTool(tool), QUIET);
-      this.toolButtons.set(tool, b);
+    this.controls = new RoomControls(app.assets, {
+      tools: () => this.heldTools(),
+      useTool: (tool) => this.useTool(tool),
+      ...(mode.newRun ? { newRun: (from: Point) => this.newRun(from) } : {}),
+      canGoBack: () => mode.canGoBack === true && this.doneAt === null,
+      goBack: (from) => mode.goBack?.(from),
+      home: () => this.leave(),
+      sound: () => app.sfx.enabled,
+      toggleSound: () => (app.sfx.enabled = app.meta.toggleSound()),
+      gear: () => mode.gear?.() ?? [],
     });
-    // With a run to end, the corner button opens a small menu (Home, End run); otherwise it goes home.
-    const corner = mode.endRun ? new MenuButton(10, 8, 44, 32, '☰', () => this.openMenu(), QUIET) : new Button(10, 8, 44, 32, '‹', () => this.leave(), QUIET);
-    this.hud = new ButtonGroup([corner, ...this.toolButtons.values()]);
     // A level picked up already lost or won goes straight to its ending card.
     if (this.level.isFailed) this.lose();
     // One picked up past a break it hasn't taken takes it now.
@@ -134,57 +139,19 @@ export class GameScreen implements Screen {
     this.mode.back();
   }
 
-  // ---- the corner menu, and ending the run from the room ----
-
-  /** The small menu under the corner button, while open. */
-  menu: ButtonGroup | null = null;
-  /** The run was just ended from the menu: Undo puts it back until `until`, when it's settled for good. */
-  ended: { until: number; settled: boolean; buttons: ButtonGroup } | null = null;
-
-  private openMenu(): void {
-    if (this.doneAt !== null) return;
-    this.board.clearChoice();
-    this.menu = new ButtonGroup([
-      new Button(12, 46, 150, 38, 'Home', () => ((this.menu = null), this.leave()), QUIET),
-      new Button(12, 88, 150, 38, 'End run', () => ((this.menu = null), this.endRun()), QUIET),
-    ]);
+  /** Only the tools held show, each with how many are left; one that can't help this moment is faded. */
+  private heldTools(): { id: ToolId; left: number | null; ready: boolean }[] {
+    return this.mode.bar.flatMap((id) => {
+      const left = id === 'undo' ? this.session.undos : this.mode.left(id);
+      if (left !== null && left <= 0) return [];
+      return [{ id, left, ready: this.doneAt === null && (id !== 'undo' || this.session.canUndo) }];
+    });
   }
 
-  /**
-   * Ends the run at once, with no question: a card offers a fresh run or home, and for a few seconds
-   * an Undo that puts everything back. Only once that time is up (or a way on is picked) is it settled.
-   */
-  private endRun(): void {
+  /** Leaves for a fresh run, opening from the point pressed. The room is saved first, so it can be gone back to. */
+  private newRun(from: Point): void {
     this.persist();
-    const go = (then: () => void) => () => {
-      this.settleEnd();
-      then();
-    };
-    this.ended = {
-      until: this.now + UNDO_END,
-      settled: false,
-      buttons: new ButtonGroup([
-        new Button(70, 318, 220, 44, 'Start a new run', go(() => this.mode.newRun?.())),
-        new Button(70, 370, 105, 36, 'Home', go(() => this.app.home()), QUIET),
-        new Button(185, 370, 105, 36, 'Undo', () => this.undoEnd(), QUIET),
-      ]),
-    };
-    this.fx.clearWords();
-    this.toast = null;
-  }
-
-  private undoEnd(): void {
-    if (!this.ended || this.ended.settled) return;
-    this.ended = null;
-    this.lastAction = this.now;
-  }
-
-  private settleEnd(): void {
-    if (!this.ended || this.ended.settled) return;
-    this.ended.settled = true;
-    this.mode.endRun?.();
-    // Undo goes once the run is settled.
-    this.ended.buttons.buttons = this.ended.buttons.buttons.filter((b) => b.label !== 'Undo');
+    this.mode.newRun?.(from);
   }
 
   private get level(): Level {
@@ -193,10 +160,10 @@ export class GameScreen implements Screen {
 
   update(now: number): void {
     this.now = now;
-    if (this.ended && !this.ended.settled && now > this.ended.until) this.settleEnd();
-    if (this.ended) {
-      const undo = this.ended.buttons.buttons.find((b) => b.label.startsWith('Undo'));
-      if (undo) undo.label = `Undo (${Math.max(1, Math.ceil(this.ended.until - now))})`;
+    this.controls.update(now);
+    if (this.controls.paused) {
+      // Time stands still while paused: nothing fades, hints or points.
+      this.lastAction = now;
       return;
     }
     if (!this.lastAction) this.lastAction = now;
@@ -207,10 +174,10 @@ export class GameScreen implements Screen {
       if (tips[0]) {
         this.tipsShown = 1;
         if (fresh) this.toast = { text: tips[0], until: now + 5 };
-      } else if (fresh && this.board.maxCam > 0 && !this.panned) {
+      } else if (fresh && this.board.maxCam > 0 && !this.panned && this.app.meta.data.records.runs < LEARNING_RUNS) {
         // A room wider than the screen says so once, at the start.
         this.tipsShown = 1;
-        this.toast = { text: this.level.search ? 'Drag to look around the room. Tap a thing to put it away.' : 'Swipe sideways to see the rest of the room.', until: now + 4 };
+        this.toast = { text: this.level.search ? 'Drag to look around. Tap a thing to put it away.' : 'Swipe sideways to see the rest of the room.', until: now + 4 };
       }
     }
     if (this.press && !this.press.shown && now - this.press.t > LONG_PRESS) this.showName(this.press);
@@ -222,11 +189,7 @@ export class GameScreen implements Screen {
       if (!this.lost && !this.autoplay && !this.breakPart && this.revealAt === null) this.reveal();
       if (this.lost || this.autoplay || this.breakPart || now > this.revealAt! + this.revealFor) this.openOverlay();
     }
-    for (const [tool, b] of this.toolButtons) {
-      const left = tool === 'undo' ? this.session.undos : this.mode.left(tool);
-      b.label = left === null ? TOOL_LABEL[tool] : `${TOOL_LABEL[tool]} (${left})`;
-      b.enabled = !this.doneAt && (tool === 'undo' ? this.session.canUndo : left === null || left > 0);
-    }
+    this.board.guide = !this.doneAt && now - this.lastAction > GUIDE_AFTER;
   }
 
   private useTool(tool: ToolId): void {
@@ -242,21 +205,12 @@ export class GameScreen implements Screen {
 
   pointerDown(p: Point): void {
     this.app.sfx.unlock();
-    if (this.ended) {
-      this.ended.buttons.down(p);
-      return;
-    }
-    if (this.menu) {
-      // A tap anywhere off the menu closes it and does nothing else.
-      if (!this.menu.down(p)) this.menu = null;
-      return;
-    }
     if (this.overlay) {
       this.overlayAt = -9;
       this.overlay.down(p);
       return;
     }
-    if (this.hud.down(p)) return;
+    if (this.controls.down(p)) return;
     const edge = this.board.pickerAt(p) === null ? this.board.edgeAt(p) : null;
     if (edge) {
       this.board.clearChoice();
@@ -272,6 +226,7 @@ export class GameScreen implements Screen {
   }
 
   pointerMove(p: Point): void {
+    this.controls.move(p);
     const press = this.press;
     if (!press) return;
     if (p.x < -1000) {
@@ -292,7 +247,7 @@ export class GameScreen implements Screen {
     const carry = (t?.type === 'item' && this.level.pile.isFree(t.id)) || t?.type === 'tray';
     // In a wide room a sideways drag in the room pans it, even from an item: baskets are above and the
     // tray below, so carrying something goes up or down. Off an item, any drag in the room pans.
-    const inRoom = press.at.y > PAN_TOP && press.at.y < PAN_BOTTOM && t?.type !== 'tray';
+    const inRoom = press.at.y > ROOM_WINDOW.top && press.at.y < ROOM_WINDOW.bottom && t?.type !== 'tray';
     // A room that runs on under the tray also drags up and down, but only off a free item: up or down
     // from one carries it to a basket or the tray.
     // In a room for searching every drag in the room moves the view, any way, and a tap picks things up:
@@ -313,19 +268,11 @@ export class GameScreen implements Screen {
 
   pointerUp(p: Point): void {
     this.board.pressedId = null;
-    if (this.ended) {
-      this.ended.buttons.up(p);
-      return;
-    }
-    if (this.menu) {
-      this.menu.up(p);
-      return;
-    }
     if (this.overlay) {
       this.overlay.up(p);
       return;
     }
-    if (this.hud.up(p)) return;
+    if (this.controls.up(p)) return;
     const press = this.press;
     this.press = null;
     if (!press) return;
@@ -520,6 +467,7 @@ export class GameScreen implements Screen {
     if (gift) this.toast = { text: gift, until: this.now + 1.6 };
     this.animate(events, kind, start, size, preTray, combo);
     if (events.length > 0 && events[0]!.type !== 'blocked') {
+      this.mode.moved?.();
       this.noteFinds(events);
       this.persist();
     }
@@ -556,7 +504,7 @@ export class GameScreen implements Screen {
           sfx.blocked();
           break;
         case 'toBasket':
-          b.fly(kind, from, size, () => b.slotPoint(ev.basketId, ev.slot), L.slotIconSize, 0, `b${ev.basketId}:${ev.slot}`, land());
+          b.fly(kind, from, size, () => b.slotPoint(ev.basketId, ev.slot), b.slotSize(ev.basketId, ev.slot), 0, `b${ev.basketId}:${ev.slot}`, land());
           break;
         case 'toTray': {
           b.fly(kind, from, size, () => b.trayPoint(ev.itemId), L.trayItemSize, 0, `t${ev.itemId}`, () => sfx.park());
@@ -568,7 +516,7 @@ export class GameScreen implements Screen {
           break;
         }
         case 'basketClosed': {
-          const at = b.slotPoint(ev.basketId, 1);
+          const at = { x: b.basketX(ev.basketId), y: L.basketBaseY - 40 };
           b.closeBasket(ev.basketId, delay + 0.3);
           const d = delay + 0.3;
           this.later(d, () => {
@@ -579,7 +527,7 @@ export class GameScreen implements Screen {
           });
           if (combo !== null && ev === events.filter((e) => e.type === 'basketClosed').at(-1)) {
             this.later(d + 0.1, () => {
-              fx.say(combo === COMBO ? 'Combo!' : `Combo ×${combo}!`, { x: at.x, y: L.basketBaseY - 70 }, '#ffe08a', 20);
+              fx.say(combo === COMBO ? 'Combo!' : `Combo ×${combo}!`, { x: at.x, y: ROOM_WINDOW.top + 56 }, '#ffe08a', 20);
               sfx.combo(combo - 3);
             });
           }
@@ -588,7 +536,7 @@ export class GameScreen implements Screen {
         }
         case 'trayToBasket': {
           const src = preTray.get(ev.itemId)!;
-          b.fly(src.kind, src.at, L.trayItemSize, () => b.slotPoint(ev.basketId, ev.slot), L.slotIconSize, delay, `b${ev.basketId}:${ev.slot}`, land());
+          b.fly(src.kind, src.at, L.trayItemSize, () => b.slotPoint(ev.basketId, ev.slot), b.slotSize(ev.basketId, ev.slot), delay, `b${ev.basketId}:${ev.slot}`, land());
           delay += 0.08;
           break;
         }
@@ -598,6 +546,8 @@ export class GameScreen implements Screen {
           b.fly(src.kind, src.at, L.trayItemSize, () => b.itemPoint(it), b.itemSize(it), 0.15, `p${ev.itemId}`);
           sfx.spill();
           fx.puff({ x: VIEW_W / 2, y: L.trayY }, 10);
+          // The stud this spill knocked out.
+          fx.sparkle({ x: studX(this.level.spillsLeft, MAX_OVERFLOWS), y: TRAY_TOP }, 5);
           this.shakeUntil = this.now + 0.3;
           Motion.buzz(40, sfx.enabled);
           const left = this.level.spillsLeft;
@@ -683,14 +633,40 @@ export class GameScreen implements Screen {
     const fresh = this.app.meta.find(kinds);
     if (fresh.length === 0) return;
     // Several at once (often on the first level) make one line, so nothing piles up.
-    const text = fresh.length === 1 ? `New for the recipe box: ${this.app.catalog.nameOf(fresh[0]!)}` : `${fresh.length} new for the recipe box`;
+    const text = fresh.length === 1 ? `New: ${this.app.catalog.nameOf(fresh[0]!)}` : `${fresh.length} new things`;
     // One after another, so quick moves don't stack them on top of each other.
     const at = Math.max(this.now + 0.35, this.nextFindAt);
-    this.nextFindAt = at + 1.1;
+    this.nextFindAt = at + FOUND_TIME;
     this.later(at - this.now, () => {
-      this.fx.say(text, { x: VIEW_W / 2, y: 200 }, '#ffe08a', 15);
+      this.found = { text, kind: fresh[0]!, born: this.now };
       this.app.sfx.find();
     });
+  }
+
+  /** The latest thing new to the recipe box, on a tag that drops from under the shelf for a moment. */
+  private found: { text: string; kind: string; born: number } | null = null;
+
+  private drawFound(ctx: CanvasRenderingContext2D): void {
+    const f = this.found;
+    if (!f || this.overlay || this.controls.paused) return;
+    const t = this.now - f.born;
+    if (t > FOUND_TIME) return void (this.found = null);
+    const k = Motion.reduced ? 1 : Math.min(1, t / 0.18, (FOUND_TIME - t) / 0.18);
+    const w = Text.width(ctx, f.text, 14) + 54;
+    const x = VIEW_W - 12 - w;
+    const y = ROOM_WINDOW.top + 8 - (1 - k) * 44;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, ROOM_WINDOW.top + 1, VIEW_W, 60);
+    ctx.clip();
+    paper(ctx, x, y, w, 34, 17);
+    this.app.assets.get(f.kind).drawIcon(ctx, x + 21, y + 17, 24);
+    Text.draw(ctx, f.text, x + 38, y + 18, { size: 14, align: 'left', color: INK });
+    ctx.restore();
+  }
+
+  arrive(): void {
+    this.board.settle();
   }
 
   private autoTap(): void {
@@ -856,6 +832,8 @@ export class GameScreen implements Screen {
 
   draw(ctx: CanvasRenderingContext2D): void {
     this.runTimers();
+    if (this.bleed) this.board.bleed = this.bleed;
+    this.board.quiet = this.controls.paused || this.overlay !== null;
     this.drawRoom(ctx);
     const shake = this.now < this.shakeUntil && !Motion.reduced ? Math.sin(this.now * 70) * 3 * ((this.shakeUntil - this.now) / 0.3) : 0;
     ctx.save();
@@ -863,50 +841,21 @@ export class GameScreen implements Screen {
     this.board.draw(ctx);
     ctx.restore();
     // Words that come due after a card opened (a find, a combo) never float behind it.
-    if (this.overlay) this.fx.clearWords();
+    if (this.overlay || this.controls.paused) this.fx.clearWords();
     this.fx.draw(ctx, (t, x, y, size, color) => {
       // Floating words stay on screen, shrunk a little if a long name needs it.
       const maxW = VIEW_W - 24;
       const half = Math.min(maxW, Text.width(ctx, t, size)) / 2;
       Text.draw(ctx, t, Math.min(VIEW_W - 12 - half, Math.max(12 + half, x)), y, { size, color, outline: '#2a1d2c', maxW });
     });
-    this.drawHud(ctx);
-    this.hud.draw(ctx);
-    if (this.now < this.board.peekUntil) Text.draw(ctx, 'Peeking…', VIEW_W / 2, 584 + ROOM_EXTRA, { size: 12, color: '#fffdf7', outline: '#2a1d2c' });
+    this.drawStreak(ctx);
+    this.drawFound(ctx);
+    this.controls.draw(ctx, this.doneAt !== null);
     if (this.label && this.now < this.label.until) this.drawLabel(ctx, this.label.text, this.label.at);
     if (this.toast && this.now < this.toast.until) this.drawToast(ctx, this.toast.text);
     this.drawReveal(ctx);
     if (this.overlay) this.drawOverlay(ctx);
-    if (this.menu) this.drawMenu(ctx);
-    if (this.ended) this.drawEnded(ctx);
-  }
-
-  private drawMenu(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = 'rgba(42, 29, 44, 0.25)';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    ctx.fillStyle = '#fffaec';
-    ctx.strokeStyle = '#2a1d2c';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(6, 42, 162, 88, 12);
-    ctx.fill();
-    ctx.stroke();
-    this.menu!.draw(ctx);
-  }
-
-  private drawEnded(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = 'rgba(42, 29, 44, 0.55)';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    ctx.fillStyle = '#fffaec';
-    ctx.strokeStyle = '#2a1d2c';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(40, 200, VIEW_W - 80, 228, 18);
-    ctx.fill();
-    ctx.stroke();
-    Text.draw(ctx, 'Run ended', VIEW_W / 2, 238, { size: 26 });
-    Text.para(ctx, 'Your finds and keepsakes are kept.', VIEW_W / 2, 276, VIEW_W - 110, { size: 13, weight: 600 });
-    this.ended!.buttons.draw(ctx);
+    this.controls.drawPaused(ctx, this.bleed);
   }
 
   /**
@@ -944,25 +893,17 @@ export class GameScreen implements Screen {
     }
   }
 
-  private drawHud(ctx: CanvasRenderingContext2D): void {
-    Text.draw(ctx, this.mode.title, 64, 24, { size: 16, color: '#fffdf7', outline: '#2a1d2c', align: 'left', maxW: VIEW_W - 64 - 100 });
+  /** Baskets closed in a row without parking, from the second on: a small tag hanging off the shelf. */
+  private drawStreak(ctx: CanvasRenderingContext2D): void {
     const streak = this.scorer.currentStreak;
-    if (streak >= 2 && !this.doneAt) Text.draw(ctx, `${streak} in a row`, 64, 46, { size: 11, color: '#ffe08a', outline: '#2a1d2c', align: 'left' });
-    const star = this.app.assets.get('ui_star');
-    const stars = this.level.stars;
-    for (let i = 0; i < 3; i++) {
-      ctx.globalAlpha = i < stars ? 1 : 0.25;
-      star.draw(ctx, VIEW_W - 72 + i * 26, 24, 1.5);
-    }
-    ctx.globalAlpha = 1;
-    const left = this.level.queue.open().length;
-    Text.draw(ctx, left === 1 ? '1 basket to go' : `${left} baskets to go`, VIEW_W - 8, 46, {
-      size: 11,
-      align: 'right',
-      maxW: 100,
-      color: '#fffdf7',
-      outline: '#2a1d2c',
-    });
+    if (streak < 2 || this.doneAt) return;
+    const text = `${streak} in a row`;
+    const w = Text.width(ctx, text, 13, 900) + 22;
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.roundRect(12, ROOM_WINDOW.top + 1, w, 24, [0, 0, 12, 12]);
+    ctx.fill();
+    Text.draw(ctx, text, 12 + w / 2, ROOM_WINDOW.top + 13, { size: 13, weight: 900, color: GOLD });
   }
 
   private drawLabel(ctx: CanvasRenderingContext2D, text: string, at: Point): void {
@@ -977,27 +918,25 @@ export class GameScreen implements Screen {
   }
 
   private drawToast(ctx: CanvasRenderingContext2D, text: string): void {
-    ctx.font = '700 13px sans-serif';
     if (text !== this.toastText) {
       this.toastText = text;
       this.toastBorn = this.now;
     }
     // Slides up and fades in quickly.
     const k = Motion.reduced ? 1 : Math.min(1, (this.now - this.toastBorn) / 0.15);
-    // Above the tab at the room's lower edge, where the room runs on under the tray.
-    const y = this.board.layout.trayY - (this.board.maxCamY > 0 ? 84 : 48) + (1 - k) * 10;
+    // Above the way back to the last room, while that's offered.
+    const y = TRAY_TOP - (this.mode.canGoBack ? 82 : 32) + (1 - k) * 10;
     ctx.globalAlpha = k;
-    ctx.fillStyle = 'rgba(42, 29, 44, 0.88)';
+    ctx.fillStyle = 'rgba(58, 34, 48, 0.9)';
     ctx.beginPath();
-    ctx.roundRect(16, y - 15, VIEW_W - 32, 30, 10);
+    ctx.roundRect(16, y - 16, VIEW_W - 32, 32, 16);
     ctx.fill();
     Text.draw(ctx, text, VIEW_W / 2, y, { size: 13, color: '#fffdf7', weight: 700, maxW: VIEW_W - 52 });
     ctx.globalAlpha = 1;
   }
 
   private drawOverlay(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = 'rgba(42, 29, 44, 0.55)';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    dimAll(ctx, 0.55, this.bleed);
     ctx.fillStyle = '#fffaec';
     ctx.strokeStyle = '#2a1d2c';
     ctx.lineWidth = 3;

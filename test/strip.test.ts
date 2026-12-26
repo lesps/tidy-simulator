@@ -29,13 +29,17 @@ describe('a room that runs on under the tray', () => {
     expect(Level.fromSpec({ ...lv.toSpec(), below: undefined }).below).toBe(0);
   });
 
-  it('counts what is under the tray, offers a tab to bring it up, and drags no further than the strip', async () => {
+  it('counts what is under the tray, shows an arrow to it while peeking, and drags no further than the strip', async () => {
     const { BoardView } = await import('../src/render/BoardView');
     const { AssetLoader } = await import('../src/render/AssetLoader');
     const { CATALOG } = await import('../src/data/catalog');
     const b = new BoardView(new AssetLoader('/', CATALOG), level());
     expect(b.offscreen().down).toBe(1);
-    expect(b.edgeAt({ x: 180, y: 566 })).toBe('down');
+    expect(b.edges()).toEqual([]);
+    b.peekUntil = 9;
+    b.update(1);
+    expect(b.edges().map((e) => e.side)).toEqual(['down']);
+    expect(b.edgeAt(b.edges()[0]!)).toBe('down');
     b.camY = 999;
     expect(b.camY).toBe(120);
     expect(b.itemPoint({ x: 0.5, y: (650 - 150) / 300 }).y).toBe(530);

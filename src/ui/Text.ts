@@ -1,3 +1,5 @@
+import { FONT } from '../render/Paint';
+
 export interface TextStyle {
   size?: number;
   color?: string;
@@ -13,7 +15,6 @@ const MIN_SHRINK = 0.7;
 
 let measurer: CanvasRenderingContext2D | null = null;
 
-const FONT = 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif';
 
 export const Text = {
   draw(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, style: TextStyle = {}): void {

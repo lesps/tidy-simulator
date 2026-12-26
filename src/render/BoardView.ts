@@ -7,8 +7,9 @@ import { TIPPED_HALF } from '../gen/Settle';
 import { Basket, CATEGORY } from '../core/Basket';
 import { AssetLoader } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
-import { BoardLayout, FRAME_H, Point, VIEW_W } from './Layout';
+import { BoardLayout, FRAME_H, Insets, Point, ROOM_WINDOW, SHELF_H, SHELF_Y, TRAY_H, TRAY_TOP, TRAY_X, VIEW_W, WantSpot } from './Layout';
 import { easeBack, Motion } from './Motion';
+import { disc, FONT, INK, line, paper, WHITE, shelfPlank, shelfWall, trayBoard, wallOf } from './Paint';
 import { furnitureOver } from '../core/Occlusion';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
 
@@ -24,13 +25,16 @@ const PUFF_LIFE = 0.35;
 const PICKER_W = 96;
 const PICKER_H = 48;
 const PICKER_GAP = 8;
-/** The arrows at the screen's sides that say how much is left out of sight in a wide room. */
-const EDGE_W = 28;
-const EDGE_H = 46;
-const EDGE_Y = 352;
+/** The round arrows at the room's edges that point to wanted things out of sight: how big, and how far in from the edge. */
+const EDGE_R = 15;
+const EDGE_IN = 24;
+const NO_BLEED: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+/** Spills that end a stop. */
+const SPILLS = 3;
 /** The band of the screen the player can reach things in: under the baskets, above the tray. */
-export const BAND_TOP = 150;
-export const BAND_BOTTOM = 580;
+const BAND_TOP = ROOM_WINDOW.top;
+const BAND_BOTTOM = ROOM_WINDOW.bottom;
+const EDGE_Y = (BAND_TOP + BAND_BOTTOM) / 2;
 /** A fling slows by this much a second. */
 const FLING_DRAG = 5;
 
@@ -52,6 +56,9 @@ export type BoardTarget =
   | { type: 'tray'; id: number; kind: string; at: Point }
   | { type: 'slot'; kind: string; at: Point }
   | { type: 'container'; id: string; at: Point };
+
+/** A way out of the view. */
+export type Side = 'left' | 'right' | 'up' | 'down';
 
 /** An item following the player's finger. */
 /** One basket's choice card beside a lifted item, centred at x, y, in view pixels. */
@@ -107,6 +114,14 @@ export class BoardView {
   private readonly opened = new Map<string, number>();
   /** Short-lived sprites such as a dust puff. */
   private puffs: { id: string; at: Point; born: number }[] = [];
+  /** How far the screen runs on past the frame, for the wall behind the baskets. */
+  bleed: Insets = NO_BLEED;
+  /** The room's light wall colour. */
+  wall = wallOf('kitchen');
+  /** Point the way to wanted things out of sight, when none is on screen (after a while with no move). */
+  guide = false;
+  /** Leaves the small counts off stacks, while something else has the player's attention. */
+  quiet = false;
   private readonly calm = Motion.reduced;
   private now = 0;
   private dt = 0;
@@ -233,21 +248,43 @@ export class BoardView {
     return out;
   }
 
-  /** The side arrow under a point, when there's something out of sight on that side. */
-  edgeAt(p: Point): 'left' | 'right' | 'up' | 'down' | null {
-    const off = this.offscreen();
-    if (Math.abs(p.x - VIEW_W / 2) <= EDGE_H / 2 + 6) {
-      if (off.down > 0 && Math.abs(p.y - (BAND_BOTTOM - EDGE_W / 2)) <= EDGE_W / 2 + 6) return 'down';
-      if (off.up > 0 && Math.abs(p.y - (BAND_TOP + EDGE_W / 2)) <= EDGE_W / 2 + 6) return 'up';
-    }
-    if (Math.abs(p.y - EDGE_Y) > EDGE_H / 2 + 6) return null;
-    if (p.x <= EDGE_W + 6 && off.left > 0) return 'left';
-    if (p.x >= VIEW_W - EDGE_W - 6 && off.right > 0) return 'right';
-    return null;
+  private get peeking(): boolean {
+    return this.now < this.peekUntil;
+  }
+
+  /**
+   * The arrows showing now, with how many wanted things lie each way. Finding things is the game, so
+   * they're only there while peeking, or as a guide when no wanted thing is on screen.
+   */
+  edges(): { side: Side; x: number; y: number; n: number }[] {
+    if (!this.peeking && !this.guide) return [];
+    if (!this.peeking && this.wantedOnScreen()) return [];
+    const off = this.offscreen(true);
+    const at: Record<Side, Point> = {
+      left: { x: EDGE_IN, y: EDGE_Y },
+      right: { x: VIEW_W - EDGE_IN, y: EDGE_Y },
+      up: { x: VIEW_W / 2, y: BAND_TOP + EDGE_IN },
+      down: { x: VIEW_W / 2, y: BAND_BOTTOM - EDGE_IN - 4 },
+    };
+    const all = (['left', 'right', 'up', 'down'] as const).filter((side) => off[side] > 0).map((side) => ({ side, ...at[side], n: off[side] }));
+    // As a guide, one arrow: the way with the most.
+    return this.peeking ? all : all.sort((a, b) => b.n - a.n).slice(0, 1);
+  }
+
+  private wantedOnScreen(): boolean {
+    return this.level.usefulNow().some((it) => {
+      const c = this.itemPoint(it);
+      return c.x > 0 && c.x < VIEW_W && c.y > BAND_TOP && c.y < BAND_BOTTOM;
+    });
+  }
+
+  /** The arrow under a point, if one is showing there. */
+  edgeAt(p: Point): Side | null {
+    return this.edges().find((e) => Math.hypot(p.x - e.x, p.y - e.y) <= EDGE_R + 9)?.side ?? null;
   }
 
   /** A tap on a side arrow: about two thirds of a screen that way. */
-  stepView(side: 'left' | 'right' | 'up' | 'down'): void {
+  stepView(side: Side): void {
     if (side === 'up' || side === 'down') return this.glideToY(side === 'down' ? this.maxCamY : 0);
     this.glideTo((this.camGoal ?? this.cam) + (side === 'left' ? -1 : 1) * VIEW_W * 0.66);
   }
@@ -281,6 +318,11 @@ export class BoardView {
     this.lifted = null;
     this.choices.clear();
     this.drag = null;
+  }
+
+  /** Skips the settling in: the room is there whole from its first frame. */
+  settle(): void {
+    this.introAt = -1e9;
   }
 
   get busy(): boolean {
@@ -338,9 +380,50 @@ export class BoardView {
     return this.glide.peek(`b${id}`, this.basketTargetX(id));
   }
 
+  /** Whether a slot's thing is in the basket and has landed there. */
+  private landed(b: Basket, slot: number): boolean {
+    return !!b.filled[slot] && !this.hidden.has(`b${b.id}:${slot}`);
+  }
+
+  /**
+   * Where a slot's icon belongs over its basket: things still wanted float above it, spread evenly and
+   * bigger the fewer there are; things that have landed peek out of the basket.
+   */
+  private wantTarget(b: Basket, slot: number): WantSpot {
+    const inside = b.wants.map((_, i) => i).filter((i) => this.landed(b, i));
+    const wanted = b.wants.map((_, i) => i).filter((i) => !this.landed(b, i));
+    const at = inside.indexOf(slot);
+    return at >= 0 ? this.layout.insideSpot(at, inside.length) : this.layout.wantSpot(Math.max(0, wanted.indexOf(slot)), wanted.length, inside.length);
+  }
+
+  /** A slot's icon as drawn now, on its way to where it belongs. */
+  wantSpot(b: Basket, slot: number): WantSpot {
+    const t = this.wantTarget(b, slot);
+    const k = `w${b.id}:${slot}`;
+    return { x: this.glide.peek(`${k}x`, t.x), y: this.glide.peek(`${k}y`, t.y), size: this.glide.peek(`${k}s`, t.size) };
+  }
+
   slotPoint(basketId: number, slot: number): Point {
-    const o = this.layout.slotOffset(slot);
+    const b = this.level.queue.baskets[basketId];
+    const o = b ? this.wantSpot(b, slot) : { x: 0, y: 0 };
     return { x: this.basketX(basketId) + o.x, y: this.layout.basketBaseY + o.y };
+  }
+
+  /** How big a slot's icon is drawn. */
+  slotSize(basketId: number, slot: number): number {
+    const b = this.level.queue.baskets[basketId];
+    return b ? this.wantSpot(b, slot).size : 27;
+  }
+
+  /** Every open basket on the shelf with its wanted icons, as drawn: for checking they stay clear of the room. */
+  shelfIcons(): { basket: number; slot: number; x: number; y: number; size: number }[] {
+    return this.rowBaskets().flatMap((b) => b.wants.map((_, slot) => ({ basket: b.id, slot, ...this.slotPoint(b.id, slot), size: this.slotSize(b.id, slot) })));
+  }
+
+  /** How tidy the room is, 0 to 1, by baskets filled. */
+  get progress(): number {
+    const all = this.level.queue.baskets.length;
+    return all ? this.level.queue.baskets.filter((b) => b.isFull).length / all : 0;
   }
 
   private trayTargetX(itemId: number): number {
@@ -466,12 +549,12 @@ export class BoardView {
       if (b.isFull) continue;
       for (let s = 0; s < b.wants.length; s++) {
         const at = this.slotPoint(b.id, s);
-        if (Math.hypot(p.x - at.x, p.y - at.y) < this.layout.slotIconSize * 0.6) return { type: 'slot', kind: b.wants[s]!, at };
+        if (Math.hypot(p.x - at.x, p.y - at.y) < this.slotSize(b.id, s) * 0.65) return { type: 'slot', kind: b.wants[s]!, at };
       }
     }
     for (const e of this.level.tray.contents()) {
       const at = this.trayPoint(e.itemId);
-      if (Math.abs(p.x - at.x) < 28 && Math.abs(p.y - at.y) < 28) return { type: 'tray', id: e.itemId, kind: e.kind, at };
+      if (Math.abs(p.x - at.x) < this.layout.trayPitch(this.level.tray.capacity) / 2 && Math.abs(p.y - at.y) < 30) return { type: 'tray', id: e.itemId, kind: e.kind, at };
     }
     return null;
   }
@@ -479,7 +562,7 @@ export class BoardView {
   /** The open basket under a point, counting the icons above it and a margin around it. */
   basketAt(p: Point): number | null {
     const L = this.layout;
-    if (p.y < L.basketBaseY - 95 || p.y > L.basketBaseY + 45) return null;
+    if (p.y > L.basketBaseY + 28) return null;
     let best: number | null = null;
     let bestDx = L.basketGap / 2;
     for (const b of this.rowBaskets()) {
@@ -508,7 +591,7 @@ export class BoardView {
     const cx = Math.min(VIEW_W - 6 - total / 2, Math.max(6 + total / 2, at.x));
     // Above the item, unless that would run into the basket row; then below it.
     const above = at.y - r - 14 - PICKER_H / 2;
-    const y = above - PICKER_H / 2 >= L.basketBaseY + 50 ? above : at.y + r + 14 + PICKER_H / 2;
+    const y = above - PICKER_H / 2 >= BAND_TOP + 8 ? above : at.y + r + 14 + PICKER_H / 2;
     return ids.map((basket, i) => ({ basket, x: cx - total / 2 + PICKER_W / 2 + i * (PICKER_W + PICKER_GAP), y, w: PICKER_W, h: PICKER_H }));
   }
 
@@ -526,10 +609,8 @@ export class BoardView {
 
   draw(ctx: CanvasRenderingContext2D): void {
     // A room that's dragged up slides its top under the basket row, so the baskets go over it.
-    const over = this.maxCamY > 0;
-    if (!over) this.drawBaskets(ctx);
     this.drawPile(ctx);
-    if (over) this.drawBaskets(ctx);
+    this.drawBaskets(ctx);
     this.drawTray(ctx);
     for (const f of this.animator.all()) {
       const { p, size } = f.position(this.now);
@@ -635,7 +716,7 @@ export class BoardView {
       }
       if (it.fragile) this.assets.get('ui_fragile_badge').draw(ctx, x + r * 0.7, c.y - r * 0.7, 1);
       // A bundle's badge stays on screen while the stack is; with the stack off the side, it's not drawn.
-      if (it.count && x > 0 && x < VIEW_W) this.drawCount(ctx, it.count, Math.min(VIEW_W - 14, Math.max(14, x + r * 0.75)), c.y - r * 0.55);
+      if (it.count && !this.quiet && x > 0 && x < VIEW_W) this.drawCount(ctx, it.count, Math.min(VIEW_W - 14, Math.max(14, x + r * 0.75)), c.y - r * 0.55);
       if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, r);
       ctx.globalAlpha = 1;
     });
@@ -668,7 +749,7 @@ export class BoardView {
     ctx.roundRect(x - 11, y - 7, 22, 14, 7);
     ctx.fill();
     ctx.fillStyle = '#fffdf7';
-    ctx.font = '800 10px ui-rounded, system-ui, sans-serif';
+    ctx.font = `800 10px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(`×${n}`, x, y + 0.5);
@@ -703,6 +784,7 @@ export class BoardView {
 
   private drawBaskets(ctx: CanvasRenderingContext2D): void {
     const L = this.layout;
+    shelfWall(ctx, this.wall, SHELF_Y, this.bleed);
     for (const b of this.shownBaskets()) {
       const x = this.glide.get(`b${b.id}`, this.basketTargetX(b.id), this.dt);
       const closingAt = this.departing.get(b.id);
@@ -710,57 +792,61 @@ export class BoardView {
       const leave = closing ? Math.max(0, this.now - closingAt! - CLOSE_HOLD) / CLOSE_LEAVE : 0;
       ctx.globalAlpha = 1 - leave;
       const bobAge = this.now - (this.bobs.get(b.id) ?? -9);
-      const bob = bobAge < 0.22 && !this.calm ? Math.sin((bobAge / 0.22) * Math.PI) * 3 : 0;
+      const bob = bobAge < 0.22 && !this.calm ? Math.sin((bobAge / 0.22) * Math.PI) * 2 : 0;
       const slide = this.calm || this.introAt === null ? 1 : Math.min(1, (this.now - this.introAt) / 0.3);
-      const y = L.basketBaseY - leave * 30 + bob - (1 - easeBack(slide)) * 40;
-      if (!closing && this.choices.has(b.id)) this.drawChoice(ctx, x, y);
+      const y = L.basketBaseY - leave * 26 + bob - (1 - easeBack(slide)) * 40;
+      if (!closing && this.choices.has(b.id)) this.drawChoice(ctx, x);
+      ctx.fillStyle = 'rgba(58, 34, 48, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(x, L.basketBaseY - 0.5, 34 * L.basketK, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Icons glide between floating over the basket and peeking out of it.
+      const spots = b.wants.map((_, slot) => {
+        const t = this.wantTarget(b, slot);
+        const k = `w${b.id}:${slot}`;
+        return { slot, in: this.landed(b, slot), x: x + this.glide.get(`${k}x`, t.x, this.dt), y: y + this.glide.get(`${k}y`, t.y, this.dt), size: this.glide.get(`${k}s`, t.size, this.dt) };
+      });
+      if (!closing) for (const p of spots) if (p.in) this.drawWant(ctx, b, p);
       if (b.box) {
         // A box sits on the same line as a basket: its art's bottom is 25 px below its anchor.
         const box = this.assets.get(closing ? 'ui_box_sealed' : 'ui_box_open');
         box.draw(ctx, x, y - (box.h - box.anchor[1]) * L.basketScale, L.basketScale);
       } else this.assets.get(closing ? 'ui_basket_closed' : 'ui_basket').draw(ctx, x, y, L.basketScale);
       if (!closing) {
-        b.wants.forEach((kind, s) => {
-          const o = L.slotOffset(s);
-          const filled = b.filled[s] && !this.hidden.has(`b${b.id}:${s}`);
-          const sprite = this.assets.get(this.slotKind(b, s));
-          if (!filled) {
-            ctx.globalAlpha = 0.75;
-            ctx.fillStyle = '#fffaec';
-            ctx.beginPath();
-            ctx.arc(x + o.x, y + o.y, L.slotIconSize / 2 + 1, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.globalAlpha = filled ? 1 : 0.6;
-          // The second half of a mirrored pair faces the other way.
-          const mirror = s > 0 && b.wants[s - 1] === kind && this.pairs.get(kind) === true;
-          if (mirror) {
-            ctx.save();
-            ctx.translate(2 * (x + o.x), 0);
-            ctx.scale(-1, 1);
-          }
-          const popAge = this.now - (this.pops.get(`b${b.id}:${s}`) ?? -9);
-          const pop = popAge < 0.25 && !this.calm ? 1 + 0.45 * Math.sin((popAge / 0.25) * Math.PI) : 1;
-          sprite.draw(ctx, x + o.x, y + o.y, sprite.fit(L.slotIconSize) * pop);
-          if (mirror) ctx.restore();
-          if (filled) this.drawCheck(ctx, x + o.x + 9, y + o.y + 9);
-          else if (kind.startsWith(CATEGORY)) this.drawAny(ctx, x + o.x, y + o.y - L.slotIconSize / 2 - 2);
-        });
-        ctx.globalAlpha = 1;
-        // A pair: one badge between its two slots, half-filled once one half is in.
+        for (const p of spots) if (!p.in) this.drawWant(ctx, b, p);
+        // A pair: one badge between its two halves, or a half badge by the one still wanted.
         for (let s = 0; s + 1 < b.wants.length; s++) {
           const kind = b.wants[s]!;
           if (b.wants[s + 1] !== kind || !this.pairs.has(kind)) continue;
-          const a = L.slotOffset(s);
-          const c = L.slotOffset(s + 1);
-          const half = b.filled[s] !== b.filled[s + 1];
-          this.assets.get(half ? 'ui_pair_half' : 'ui_pair_badge').draw(ctx, x + (a.x + c.x) / 2, y + Math.min(a.y, c.y) - L.slotIconSize / 2, 1);
+          const [p, q] = [spots[s]!, spots[s + 1]!];
+          if (!p.in && !q.in) this.assets.get('ui_pair_badge').draw(ctx, (p.x + q.x) / 2, Math.min(p.y, q.y) - 14, 1);
+          else if (p.in !== q.in) {
+            const left = p.in ? q : p;
+            this.assets.get('ui_pair_half').draw(ctx, left.x + left.size / 2, left.y - left.size / 2, 1);
+          }
           s++;
         }
-        if (b.box) this.assets.get('ui_box_badge').draw(ctx, x + 30, y - 6, 1);
+        if (b.box) this.assets.get('ui_box_badge').draw(ctx, x + 26, y - 6, 1);
       }
       ctx.globalAlpha = 1;
     }
+    const all = this.level.queue.baskets.length || 1;
+    shelfPlank(ctx, SHELF_Y, SHELF_H, this.bleed, this.progress, this.level.parts.map((n) => n / all));
+  }
+
+  /** One slot's icon: the wanted kind, or what went in. */
+  private drawWant(ctx: CanvasRenderingContext2D, b: Basket, p: { slot: number; in: boolean; x: number; y: number; size: number }): void {
+    const kind = b.wants[p.slot]!;
+    const sprite = this.assets.get(this.slotKind(b, p.slot));
+    const popAge = this.now - (this.pops.get(`b${b.id}:${p.slot}`) ?? -9);
+    const pop = popAge < 0.25 && !this.calm ? 1 + 0.3 * Math.sin((popAge / 0.25) * Math.PI) : 1;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    // The second half of a mirrored pair faces the other way.
+    if (p.slot > 0 && b.wants[p.slot - 1] === kind && this.pairs.get(kind) === true) ctx.scale(-1, 1);
+    sprite.drawIcon(ctx, 0, 0, p.size * pop);
+    ctx.restore();
+    if (!p.in && kind.startsWith(CATEGORY)) this.drawAny(ctx, p.x, p.y - p.size / 2 - 3);
   }
 
   /**
@@ -783,73 +869,25 @@ export class BoardView {
     ctx.roundRect(x - 13, y - 6, 26, 12, 6);
     ctx.fill();
     ctx.fillStyle = '#fffdf7';
-    ctx.font = '700 9px system-ui, sans-serif';
+    ctx.font = `800 9px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('any', x, y + 0.5);
   }
 
-  /** The cards beside a lifted item: each basket's slots, the one this item would fill ringed. */
-  /** In a wide room, a soft tab at each side with more mess out of sight there: an arrow and how many. */
+  /** The arrows showing the way to wanted things out of sight; while peeking they say how many. */
   private drawEdges(ctx: CanvasRenderingContext2D): void {
-    // While peeking in a room for searching, the tabs count only what the baskets on show want: help for a hard find.
-    const finding = this.level.search && this.now < this.peekUntil;
-    const off = this.offscreen(finding);
-    const tab = finding ? 'rgba(196, 122, 24, 0.92)' : 'rgba(42, 29, 44, 0.62)';
-    // A tab at the bottom of the band, or the top, with how much is out of reach that way.
-    for (const side of ['down', 'up'] as const) {
-      const n = side === 'down' ? off.down : off.up;
-      if (n <= 0) continue;
-      const cy = side === 'down' ? BAND_BOTTOM - EDGE_W / 2 : BAND_TOP + EDGE_W / 2;
-      ctx.fillStyle = tab;
-      ctx.beginPath();
-      ctx.roundRect(VIEW_W / 2 - EDGE_H / 2, cy - EDGE_W / 2, EDGE_H, EDGE_W, 10);
-      ctx.fill();
-      ctx.strokeStyle = '#fffdf7';
-      ctx.lineWidth = 2.5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      const dy = side === 'down' ? 3 : -3;
-      ctx.moveTo(VIEW_W / 2 - 15, cy - dy);
-      ctx.lineTo(VIEW_W / 2 - 9, cy + dy);
-      ctx.lineTo(VIEW_W / 2 - 3, cy - dy);
-      ctx.stroke();
-      ctx.fillStyle = '#fffdf7';
-      ctx.font = '800 12px ui-rounded, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(n), VIEW_W / 2 + 9, cy + 0.5);
-    }
-    if (this.maxCam <= 0) return;
-    for (const side of ['left', 'right'] as const) {
-      const n = side === 'left' ? off.left : off.right;
-      if (n <= 0) continue;
-      const x = side === 'left' ? 0 : VIEW_W - EDGE_W;
-      ctx.fillStyle = tab;
-      ctx.beginPath();
-      if (side === 'left') ctx.roundRect(x - 8, EDGE_Y - EDGE_H / 2, EDGE_W + 8, EDGE_H, 10);
-      else ctx.roundRect(x, EDGE_Y - EDGE_H / 2, EDGE_W + 8, EDGE_H, 10);
-      ctx.fill();
-      const cx = x + EDGE_W / 2 + (side === 'left' ? -2 : 2);
-      ctx.strokeStyle = '#fffdf7';
-      ctx.lineWidth = 2.5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      const dx = side === 'left' ? 4 : -4;
-      ctx.moveTo(cx + dx, EDGE_Y - 15);
-      ctx.lineTo(cx - dx, EDGE_Y - 9);
-      ctx.lineTo(cx + dx, EDGE_Y - 3);
-      ctx.stroke();
-      ctx.fillStyle = '#fffdf7';
-      // A big room's counts run to three figures: smaller, and kept on screen.
-      ctx.font = `800 ${n >= 100 ? 10 : 12}px ui-rounded, system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const half = ctx.measureText(String(n)).width / 2;
-      ctx.fillText(String(n), Math.min(VIEW_W - 4 - half, Math.max(4 + half, cx)), EDGE_Y + 10);
+    for (const e of this.edges()) {
+      disc(ctx, e.x, e.y, EDGE_R);
+      const [dx, dy] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[e.side] as [number, number];
+      const tip = [e.x + dx * 3.5, e.y + dy * 3.5] as const;
+      const back = (side: number) => [e.x - dx * 2.5 + dy * 6 * side, e.y - dy * 2.5 + dx * 6 * side] as const;
+      line(ctx, [back(1), tip, back(-1)], 3, INK);
+      if (this.peeking) countBadge(ctx, e.n, e.x + 12, e.y - 12);
     }
   }
 
+  /** The cards beside a lifted item: each basket's slots, the one this item would fill ringed. */
   private drawPicker(ctx: CanvasRenderingContext2D): void {
     const spots = this.pickerSpots();
     if (spots.length === 0) return;
@@ -864,17 +902,7 @@ export class BoardView {
       ctx.save();
       ctx.translate(sp.x, sp.y);
       ctx.scale(pop, pop);
-      ctx.fillStyle = 'rgba(60, 40, 20, 0.22)';
-      ctx.beginPath();
-      ctx.roundRect(-sp.w / 2 + 2, -sp.h / 2 + 4, sp.w, sp.h, 14);
-      ctx.fill();
-      ctx.fillStyle = '#fffaec';
-      ctx.strokeStyle = '#e0a526';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.roundRect(-sp.w / 2, -sp.h / 2, sp.w, sp.h, 14);
-      ctx.fill();
-      ctx.stroke();
+      paper(ctx, -sp.w / 2, -sp.h / 2, sp.w, sp.h, sp.h / 2);
       const take = b.slotFor(kind);
       const n = b.wants.length;
       b.wants.forEach((_, s) => {
@@ -888,7 +916,7 @@ export class BoardView {
         const filled = b.filled[s];
         ctx.globalAlpha = filled || s === take ? 1 : 0.55;
         const sprite = this.assets.get(this.slotKind(b, s));
-        sprite.draw(ctx, x, 0, sprite.fit(24));
+        sprite.drawIcon(ctx, x, 0, 24);
         ctx.globalAlpha = 1;
         if (filled) this.drawCheck(ctx, x + 8, 8);
       });
@@ -899,7 +927,7 @@ export class BoardView {
     const px = Math.min(near.x + near.w / 2 - 16, Math.max(near.x - near.w / 2 + 16, at.x));
     const edge = below ? near.y - near.h / 2 : near.y + near.h / 2;
     const dir = below ? -1 : 1;
-    ctx.fillStyle = '#e0a526';
+    ctx.fillStyle = WHITE;
     ctx.beginPath();
     ctx.moveTo(px - 7, edge);
     ctx.lineTo(px + 7, edge);
@@ -907,15 +935,13 @@ export class BoardView {
     ctx.fill();
   }
 
-  private drawChoice(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-    const pulse = 0.55 + 0.25 * Math.sin(this.now * 6);
-    ctx.fillStyle = `rgba(255, 236, 140, ${pulse})`;
-    ctx.strokeStyle = '#e0a526';
-    ctx.lineWidth = 2;
+  /** A warm glow behind a basket that would take what's lifted. */
+  private drawChoice(ctx: CanvasRenderingContext2D, x: number): void {
+    const w = this.layout.basketGap - 4;
+    ctx.fillStyle = `rgba(255, 214, 92, ${0.62 + 0.2 * Math.sin(this.now * 6)})`;
     ctx.beginPath();
-    ctx.roundRect(x - 48, y - 88, 96, 122, 14);
+    ctx.roundRect(x - w / 2, 4, w, SHELF_Y - 4, [16, 16, 0, 0]);
     ctx.fill();
-    ctx.stroke();
   }
 
   private drawCheck(ctx: CanvasRenderingContext2D, x: number, y: number): void {
@@ -934,10 +960,9 @@ export class BoardView {
 
   private drawTray(ctx: CanvasRenderingContext2D): void {
     const L = this.layout;
-    const slot = this.assets.get('ui_tray_slot');
     const cap = this.level.tray.capacity;
-    for (let i = 0; i < cap; i++) slot.draw(ctx, L.trayX(i, cap), L.trayY, L.traySlotScale);
-    const full = this.level.tray.isFull;
+    const slots = Array.from({ length: cap }, (_, i) => L.trayX(i, cap));
+    trayBoard(ctx, TRAY_X, TRAY_TOP, VIEW_W - TRAY_X * 2, TRAY_H, slots, L.trayPitch(cap), this.level.spillsLeft, SPILLS);
     for (const e of this.level.tray.contents()) {
       const x = this.glide.get(`t${e.itemId}`, this.trayTargetX(e.itemId), this.dt);
       if (this.hidden.has(`t${e.itemId}`)) continue;
@@ -946,18 +971,31 @@ export class BoardView {
       if (this.lifted === e.itemId) this.drawGlow(ctx, x, L.trayY, L.trayItemSize / 2);
     }
     if (this.now < this.trayBlockedUntil) {
-      const blocked = this.assets.get('ui_tray_blocked');
       const i = Math.min(this.level.tray.size, cap - 1);
       ctx.globalAlpha = 0.6 + 0.4 * Math.sin(this.now * 12);
-      blocked.draw(ctx, L.trayX(i, cap), L.trayY, L.traySlotScale);
+      this.assets.get('ui_tray_blocked').draw(ctx, L.trayX(i, cap), L.trayY, 1.15);
       ctx.globalAlpha = 1;
     }
-    if (full) {
-      ctx.strokeStyle = `rgba(178, 51, 60, ${0.5 + 0.3 * Math.sin(this.now * 5)})`;
-      ctx.lineWidth = 2;
+    if (this.level.tray.isFull) {
+      ctx.strokeStyle = `rgba(214, 60, 60, ${0.6 + 0.3 * Math.sin(this.now * 5)})`;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.roundRect(L.trayX(0, cap) - 32, L.trayY - 32, L.trayGap * (cap - 1) + 64, 64, 10);
+      ctx.roundRect(TRAY_X, TRAY_TOP, VIEW_W - TRAY_X * 2, TRAY_H + 4, 15);
       ctx.stroke();
     }
   }
+}
+
+/** A small ink badge with a number in it. */
+export function countBadge(ctx: CanvasRenderingContext2D, n: number, x: number, y: number): void {
+  ctx.font = `900 11px ${FONT}`;
+  const w = Math.max(18, ctx.measureText(String(n)).width + 10);
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - 9, w, 18, 9);
+  ctx.fill();
+  ctx.fillStyle = WHITE;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(n), x, y + 0.7);
 }

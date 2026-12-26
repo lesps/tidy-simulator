@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.23.0 (2026-12-26)
+
+- The room's controls, redrawn, as the first of four steps in Spencer's menu redesign. The baskets stand on a wooden shelf whose edge fills as the run goes on, with a stud where each shop is. The tray is one board with the spills left as studs on its edge. The room shows from edge to edge behind them, and the score, coins, stop name and edge tabs are gone from the screen.
+- A new run in two taps, or one: press Pause, then New run, or just hold Pause. There's no question and no countdown. The new room opens out from the button, already built while you played, and Back to the last room stays until the first thing is put away in the new one, even after closing the app.
+- Pause sits in the bottom corner, in thumb reach, with only the tools you hold beside it. Its sheet lists the charms and tools in play, each with what it does in a few words, plus the house and sound.
+- Arrows at the edges come up only with Peek, or after ten seconds with nothing wanted on screen, and point to what the baskets want.
+- A find new to the recipe box drops from under the shelf on a small tag instead of floating over the pile.
+- Words are set in Nunito, bundled with the game (SIL Open Font License, `public/fonts/OFL.txt`), so they look the same on every phone.
+- The run left for a new one is saved as `tidy:lastrun` and is in backups. Runs in progress from earlier versions open as they were.
+
 ## 0.22.0 (2026-12-26)
 
 - Straight to the big Kitchen, as Spencer asked: Play goes into the room at once, with no route map or short stop before it. A run is the big Kitchen alone, in three parts with the shop between them, and its three layouts take turns from run to run. The other rooms stay out of runs until they are redrawn at the angle; anything bought for them is kept, and the house plan stops offering rooms and furniture styles meanwhile. `?flat` still plays the old runs of short stops.

@@ -60,6 +60,8 @@ export class Sprite {
     readonly footprint: number,
     /** How many image pixels make one art pixel: 1 for pixel art, more for smooth HD art. */
     readonly density = 1,
+    /** The visible pixels: left, top, right, bottom. */
+    readonly bbox?: readonly [number, number, number, number],
   ) {}
 
   /** Smooth art is drawn with smoothing on; pixel art stays crisp. */
@@ -123,6 +125,16 @@ export class Sprite {
     this.paint(ctx, this.shadow, x, y, scale);
   }
 
+  /** Draws the visible part of the art centred on (x, y), its longer side `size`: an icon, whatever room the art leaves around itself. */
+  drawIcon(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, alpha = 1): void {
+    const [l, t, r, b] = this.bbox ?? [0, 0, this.w - 1, this.h - 1];
+    const k = size / Math.max(r - l + 1, b - t + 1);
+    const was = ctx.globalAlpha;
+    ctx.globalAlpha = was * alpha;
+    this.paint(ctx, this.image, x - ((l + r + 1) / 2 - this.anchor[0]) * k, y - ((t + b + 1) / 2 - this.anchor[1]) * k, k);
+    ctx.globalAlpha = was;
+  }
+
   /** Scale that makes the sprite fit a square box of the given size. */
   fit(size: number): number {
     return size / (this.footprint * 2);
@@ -182,7 +194,7 @@ export class AssetLoader {
           } catch {
             img = await this.loadImage(this.baseUrl + info.file);
           }
-          this.sprites.set(id, new Sprite(id, img, info.w, info.h, info.anchor, footprint, density));
+          this.sprites.set(id, new Sprite(id, img, info.w, info.h, info.anchor, footprint, density, info.bbox));
           this.infos.set(id, info);
         } catch {
           /* falls back to a placeholder */

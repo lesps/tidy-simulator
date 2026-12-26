@@ -488,14 +488,19 @@ describe('screens', () => {
     g.pointerMove({ x: c.x + 3, y: c.y - 30 });
     expect(board.drag).not.toBeNull();
     g.pointerMove({ x: -1e4, y: -1e4 });
-    // Tapping an edge arrow scrolls toward what's left there.
+    // Tapping an edge arrow scrolls toward what's wanted there.
     board.camX = 0;
     frame(app, 2);
     expect(board.offscreen().right).toBeGreaterThan(0);
-    const arrow = board.edgeAt({ x: 345, y: 352 });
-    expect(arrow).toBe('right');
-    g.pointerDown({ x: 345, y: 352 });
-    g.pointerUp({ x: 345, y: 352 });
+    // The arrows only show while peeking (or as a guide), at the room's edges.
+    expect(board.edges()).toEqual([]);
+    g.board.peekUntil = clock + 5;
+    frame(app);
+    const arrow = board.edges().find((e: { side: string }) => e.side === 'right');
+    expect(arrow, 'something wanted lies to the right').toBeDefined();
+    expect(board.edgeAt(arrow)).toBe('right');
+    g.pointerDown(arrow);
+    g.pointerUp(arrow);
     frame(app, 12);
     expect(board.camX).toBeGreaterThan(100);
     // A hint brings what it points at into view.
@@ -569,7 +574,6 @@ describe('the big Kitchen on screen', () => {
       expect(app.run!.onlyBig).toBe(true);
       expect(app.run!.stopCount).toBe(1);
       const first = app.run!.planFor();
-      app.endRun();
       app.startRun();
       expect(app.run!.planFor()).not.toBe(first);
     }), 180000);
@@ -613,49 +617,5 @@ describe('the big Kitchen on screen', () => {
       expect(g.constructor.name).toBe('GameScreen');
       expect(g.level.partsDone).toBe(1);
       expect(g.overlay).toBeFalsy();
-    }), 180000);
-
-  it('ends the run from the corner menu in two taps, with Undo in place of a question, and offers a new run at once', () =>
-    angled(async () => {
-      const { app } = await boot();
-      app.startRun();
-      await settle();
-      frame(app, 2);
-      const g = screenOf(app);
-      // Taps go through the screen's own pointer handling (sound has no audio here).
-      (globalThis as Record<string, unknown>).window ??= {};
-      const tap = (group: { buttons: { label: string; x: number; y: number; w: number; h: number }[] }, label: RegExp) => {
-        const b = group.buttons.find((x) => label.test(x.label))!;
-        const at = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
-        g.pointerDown(at);
-        g.pointerUp(at);
-      };
-      const runs = app.meta.data.records.runs;
-      tap(g.hud, /☰/);
-      expect(g.menu).toBeTruthy();
-      tap(g.menu, /End run/);
-      expect(g.ended).toBeTruthy();
-      // Undo puts it all back: nothing was settled.
-      frame(app, 2);
-      tap(g.ended.buttons, /Undo/);
-      expect(g.ended).toBeNull();
-      expect(app.run).toBeTruthy();
-      expect(app.meta.data.records.runs).toBe(runs);
-      // End it again and start afresh straight away.
-      tap(g.hud, /☰/);
-      tap(g.menu, /End run/);
-      const old = app.run;
-      tap(g.ended.buttons, /new run/);
-      expect(app.meta.data.records.runs).toBe(runs + 1);
-      expect(app.run).toBeTruthy();
-      expect(app.run).not.toBe(old);
-      await settle();
-      frame(app, 2);
-      expect(screenOf(app).constructor.name).toBe('GameScreen');
-      // Left alone, the Undo runs out and the run is settled anyway.
-      const g2 = screenOf(app);
-      g2.endRun();
-      g2.update(g2.now + 6);
-      expect(app.run).toBeNull();
     }), 180000);
 });

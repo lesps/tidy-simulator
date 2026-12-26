@@ -28,6 +28,7 @@ import { readJson, Store } from '../meta/Store';
 import { AssetLoader } from '../render/AssetLoader';
 import { bleedOf, fitView, FRAME_H, frameOffset, Insets, Point, VIEW_H, VIEW_W } from '../render/Layout';
 import { Motion } from '../render/Motion';
+import { shade } from '../render/Paint';
 import { Sfx } from '../render/Sfx';
 import { Run } from '../run/Run';
 import { CollectionScreen } from './CollectionScreen';
@@ -44,6 +45,19 @@ import { SettingsScreen } from './SettingsScreen';
 import { Text } from './Text';
 
 const RUN_KEY = 'run';
+/** The run set aside for a new one, kept until something is put away in the new one. */
+const LAST_KEY = 'lastrun';
+/** Seconds a new room takes to open out from the button that asked for it. */
+const OPEN_TIME = 0.4;
+/** What hops while a room is being made. */
+const LOADERS = ['teapot', 'blueberry_muffin', 'apple'];
+
+/** The next run and its room, made ahead so that starting it takes no wait. */
+interface Spare {
+  key: string;
+  run: Run;
+  room: Promise<SceneStop>;
+}
 
 /**
  * Owns the canvas, the frame loop and input, and switches between screens. Every screen that
@@ -61,6 +75,9 @@ export class App {
   readonly resume: Resume;
   readonly sfx = new Sfx();
   run: Run | null = null;
+  /** The run left for the one in progress, while it can still be gone back to. */
+  private last: Run | null = null;
+  private spare: Spare | null = null;
   private readonly areas = new Map<string, Area>();
 
   constructor(
@@ -80,6 +97,9 @@ export class App {
     this.run = Run.fromState(saved, new Set(this.areas.keys()));
     // A run saved in a format this version can't read or bring up to date is gone for good: clear it.
     if (saved !== null && !this.run) store.remove(RUN_KEY);
+    this.last = Run.fromState(readJson(store, LAST_KEY), new Set(this.areas.keys()));
+    // The way back only lasts while the new run is untouched.
+    if (this.last && !this.run?.fresh) this.settleLast();
   }
 
   /** A room joins runs only once all of its art is in. */
@@ -101,7 +121,7 @@ export class App {
     this.resize();
     addEventListener('resize', () => this.resize());
     const c = this.canvas;
-    const active = () => (this.loading ? null : this.screen);
+    const active = () => (this.loading !== null ? null : this.screen);
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture(e.pointerId);
       this.sfx.unlock();
@@ -170,7 +190,14 @@ export class App {
     this.home();
   }
 
+  /** A new room opening over the old one, as a circle from a point on screen. */
+  private opening: { from: Screen; at: Point; since: number | null } | null = null;
+  private openFrom: Point | null = null;
+
   private show(screen: Screen): void {
+    this.opening = this.openFrom && this.screen && !Motion.reduced ? { from: this.screen, at: this.openFrom, since: null } : null;
+    this.openFrom = null;
+    if (this.opening) screen.arrive?.();
     this.screen = screen;
     this.loading = null;
     this.shownAt = null;
@@ -218,11 +245,12 @@ export class App {
   home(): void {
     this.resume.save({ screen: 'home' });
     this.show(new HomeScreen(this));
+    this.makeSpare();
   }
 
   /** Her very first run is a gentle one. */
   get firstRun(): boolean {
-    return this.meta.data.records.runs === 0 && !this.run;
+    return this.meta.data.records.runs === 0 && (!this.run || this.run.fresh);
   }
 
   /** Whether runs are played at the angled camera (the big Kitchen alone); `?flat` plays the old way. */
@@ -248,43 +276,110 @@ export class App {
   }
 
   /**
-   * Starts a run with the house rules set aside for it and goes straight in. At the angled camera a run
-   * is the big Kitchen alone (the other rooms wait to be redrawn at the angle), its three plans taken
-   * in turn from run to run.
+   * Starts a run and goes straight in. A run already in progress is set aside, not lost: it can be gone
+   * back to until something is put away in the new one, and only then is it settled as ended.
    */
   startRun(): void {
-    const meta = this.meta;
-    const seed = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
-    const gentle = this.firstRun;
-    const angled = angledOn();
-    const areas = angled
-      ? (RUN_ROOMS.find((r) => r.id === 'kitchen')?.areas ?? [])
-      : meta.rooms.flatMap((id) => RUN_ROOMS.find((r) => r.id === id)?.areas ?? []);
-    const keys = Object.keys(KITCHEN_SET.plans).sort();
-    const first = meta.data.records.runs % keys.length;
-    const plans = keys.map((_, i) => keys[(first + i) % keys.length]!);
-    this.run = Run.start({
-      seed,
-      trinkets: meta.data.equipped,
-      perk: meta.data.perk,
-      areas,
-      pool: meta.tools,
-      gentle,
-      spring: gentle ? 0 : meta.data.springOn,
-      ...(angled ? { big: BIG_AREA, only: true, plans } : {}),
-    });
+    const old = this.run;
+    const spare = this.spare?.key === this.nextKey() ? this.spare : null;
+    const next = spare?.run ?? this.makeRun();
+    // A run nothing was put away in leaves no trace, and the run before it stays the one to go back to.
+    if (old && !old.isOver && !old.fresh) {
+      this.settleLast();
+      this.last = old;
+      this.store.save(LAST_KEY, JSON.stringify(old.toState()));
+    }
+    this.spare = null;
+    this.ready = spare;
+    this.run = next;
     this.saveRun();
     this.openRun();
   }
 
-  /**
-   * Ends the run in progress as not won, from inside the room, and settles it (records kept, finds and
-   * keepsakes stay) without showing how it went: the room's own card offers a fresh run at once.
-   */
-  endRun(): void {
-    if (!this.run) return;
-    this.run.giveUp();
-    this.settleRun();
+  /** Swaps the run for a fresh one from inside the room; the new room opens out from `from`. */
+  newRun(from: Point): void {
+    this.openFrom = from;
+    this.startRun();
+  }
+
+  get canGoBack(): boolean {
+    return this.last !== null && this.run?.fresh === true;
+  }
+
+  /** Back to the run that was left for this one, exactly as it was. */
+  goBack(from: Point): void {
+    if (!this.canGoBack) return;
+    this.openFrom = from;
+    this.run = this.last;
+    this.last = null;
+    this.store.remove(LAST_KEY);
+    this.saveRun();
+    this.openRun();
+  }
+
+  /** Something was put away: the run counts from here, and the one before it is over for good. */
+  firstMove(): void {
+    if (!this.run?.fresh) return;
+    this.run.begin();
+    this.settleLast();
+    this.saveRun();
+    this.makeSpare();
+  }
+
+  /** Settles the run that was set aside, as ended and not won. Its finds and keepsakes stay. */
+  private settleLast(): void {
+    const old = this.last;
+    this.last = null;
+    this.store.remove(LAST_KEY);
+    if (!old || old.isOver) return;
+    old.giveUp();
+    this.meta.recordRun(false, old.heat, old.totals.coins);
+  }
+
+  /** The plan the next run's Kitchen starts on: the one after this run's, so rooms take turns even when runs are swapped untouched. */
+  private nextPlans(): string[] {
+    const keys = Object.keys(KITCHEN_SET.plans).sort();
+    const now = this.run?.planFor(0);
+    const first = now ? keys.indexOf(now) + 1 : this.meta.data.records.runs;
+    return keys.map((_, i) => keys[(first + i) % keys.length]!);
+  }
+
+  /** Everything the next run is made from, but its seed. */
+  private nextSetup() {
+    const meta = this.meta;
+    const angled = angledOn();
+    const gentle = this.firstRun;
+    return {
+      trinkets: meta.data.equipped,
+      perk: meta.data.perk,
+      // At the angled camera a run is the big Kitchen alone; the other rooms wait to be redrawn at the angle.
+      areas: angled ? (RUN_ROOMS.find((r) => r.id === 'kitchen')?.areas ?? []) : meta.rooms.flatMap((id) => RUN_ROOMS.find((r) => r.id === id)?.areas ?? []),
+      pool: meta.tools,
+      gentle,
+      spring: gentle ? 0 : meta.data.springOn,
+      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans() } : {}),
+    };
+  }
+
+  private nextKey(): string {
+    return JSON.stringify(this.nextSetup());
+  }
+
+  private makeRun(): Run {
+    const seed = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+    return Run.start({ seed, ...this.nextSetup() });
+  }
+
+  /** The spare whose run is starting now. */
+  private ready: Spare | null = null;
+
+  /** Makes the next run's room in the background, once, so that the next Play or New run opens at once. */
+  makeSpare(): void {
+    if (!angledOn() || typeof Worker === 'undefined') return;
+    const key = this.nextKey();
+    if (this.spare?.key === key) return;
+    const run = this.makeRun();
+    this.spare = { key, run, room: this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small }) };
   }
 
   /** Settles a finished run once: records and a keepsake for finishing, then it's gone. */
@@ -301,6 +396,7 @@ export class App {
   /** Ends the run in progress as not won and shows how it went. */
   giveUpRun(): void {
     if (!this.run) return;
+    this.settleLast();
     this.run.giveUp();
     this.saveRun();
     this.openRun();
@@ -411,12 +507,14 @@ export class App {
     if (!run || run.state.status !== 'map') return;
     if (this.angledOf(run.area)) {
       // The big room takes a few seconds: the loading screen keeps moving while a worker builds it.
-      const seed = run.seedFor();
-      this.loading = 'Getting the room ready…';
-      this.bigStop(seed, run.profileFor(), { plan: run.planFor(), small: run.state.small })
+      this.loading = '';
+      const spare = this.ready?.run === run ? this.ready : null;
+      this.ready = null;
+      (spare?.room ?? this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small }))
         .then((made) => {
           if (this.run !== run || run.state.status !== 'map') return;
           this.show(this.startStop(run, made, true));
+          this.makeSpare();
         })
         .catch((e) => {
           console.error(e);
@@ -528,31 +626,54 @@ export class App {
     const h = tall ? FRAME_H : VIEW_H;
     ctx.translate(0, frameOffset(tall));
     if (this.screen) this.screen.bleed = tall ? b : undefined;
+    const open = this.opening;
+    if (open) this.drawUnder(ctx, open.from, b);
     ctx.beginPath();
     if (tall) ctx.rect(-b.left, -b.top, VIEW_W + b.left + b.right, FRAME_H + b.top + b.bottom);
     else ctx.rect(0, 0, VIEW_W, VIEW_H);
     ctx.clip();
+    if (open) {
+      open.since ??= now;
+      const k = Math.min(1, (now - open.since) / OPEN_TIME);
+      if (k >= 1) this.opening = null;
+      ctx.beginPath();
+      ctx.arc(open.at.x, open.at.y, 24 + (1 - (1 - k) ** 2) * 860, 0, Math.PI * 2);
+      ctx.clip();
+    }
     this.screen?.update(now);
     this.screen?.draw(ctx);
     this.shownAt ??= now;
-    const fade = Motion.reduced ? 1 : Math.min(1, (now - this.shownAt) / 0.18);
+    const fade = Motion.reduced || open ? 1 : Math.min(1, (now - this.shownAt) / 0.18);
     if (fade < 1) {
       ctx.fillStyle = `rgba(239, 226, 194, ${1 - fade})`;
       ctx.fillRect(-b.left, -b.top - 60, VIEW_W + b.left + b.right, h + b.top + b.bottom + 120);
     }
-    if (this.loading) {
-      ctx.fillStyle = 'rgba(42, 29, 44, 0.6)';
-      ctx.fillRect(-b.left, -b.top - 60, VIEW_W + b.left + b.right, h + b.top + b.bottom + 120);
-      Text.draw(ctx, this.loading, VIEW_W / 2, h / 2, { size: 20, color: '#fffdf7' });
-      // Three dots that keep bobbing while a level is made, so a long wait never looks frozen.
-      ctx.fillStyle = '#fffdf7';
-      for (let i = 0; i < 3; i++) {
-        const lift = Motion.reduced ? 0 : Math.max(0, Math.sin(now * 6 - i * 0.9)) * 6;
-        ctx.beginPath();
-        ctx.arc(VIEW_W / 2 + (i - 1) * 16, h / 2 + 30 - lift, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    if (this.loading !== null) this.drawLoading(ctx, now, h, b);
     ctx.restore();
+  }
+
+  /** The room being left, still behind the new one while that opens. */
+  private drawUnder(ctx: CanvasRenderingContext2D, screen: Screen, b: Insets): void {
+    ctx.save();
+    if (!screen.tall) ctx.translate(0, frameOffset(false));
+    screen.bleed = screen.tall ? b : undefined;
+    screen.draw(ctx);
+    ctx.restore();
+  }
+
+  /** Something is being made: the screen dims a little and three things from the kitchen hop in turn, so a wait never looks frozen. */
+  private drawLoading(ctx: CanvasRenderingContext2D, now: number, h: number, b: Insets): void {
+    ctx.fillStyle = shade(0.5);
+    ctx.fillRect(-b.left - 2, -b.top - 60, VIEW_W + b.left + b.right + 4, h + b.top + b.bottom + 120);
+    LOADERS.forEach((id, i) => {
+      const lift = Motion.reduced ? 0 : Math.max(0, Math.sin(now * 6 - i * 0.9)) * 22;
+      const x = VIEW_W / 2 + (i - 1) * 62;
+      ctx.fillStyle = shade(0.35 - lift * 0.008);
+      ctx.beginPath();
+      ctx.ellipse(x, h / 2 + 25, 20 - lift * 0.3, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      this.assets.get(id).drawIcon(ctx, x, h / 2 - lift, 46);
+    });
+    if (this.loading) Text.draw(ctx, this.loading, VIEW_W / 2, h / 2 + 58, { size: 17, color: '#fffdf7' });
   }
 }
