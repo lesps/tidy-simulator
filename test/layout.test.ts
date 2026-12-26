@@ -157,7 +157,7 @@ function problems(app: { screen: AnyScreen }, frames = 3): string[] {
     app.screen.update(clock);
     app.screen.draw(ctx);
   }
-  const out = check(boxes.filter((b) => b.y1 > 0 && b.y0 < 640), boxes);
+  const out = check(boxes.filter((b) => b.y1 > 0 && b.y0 < (app.screen.tall ? 690 : 640)), boxes);
   // A scrolling list: every row, as if the screen were tall enough to show them all.
   const sc = app.screen;
   if (typeof sc.drawContent === 'function') {
@@ -274,10 +274,17 @@ describe('text fits on an iPhone screen', () => {
       const p = problems(app);
       if (p.length) report[name] = p;
     };
+    // The drawer covers the title, so its words are checked on their own.
+    const drawer = (name: string, about?: unknown) => {
+      app.openSetup();
+      const d = app.screen.doors.drawer;
+      if (about) d.about = about;
+      const p = problems({ screen: { tall: true, update: (t: number) => d.update(t), draw: (c: unknown) => d.draw(c) } }, 6);
+      if (p.length) report[name] = p;
+    };
     app.home();
     look('home, first time');
-    app.openSetup();
-    look('run setup');
+    drawer('the charm drawer');
     app.openPlan();
     look('house plan');
     app.openBox();
@@ -298,8 +305,10 @@ describe('text fits on an iPhone screen', () => {
     app.startRun();
     app.home();
     look('home, run going');
-    app.openSetup();
-    look('run setup, trinkets worn');
+    drawer('the charm drawer, charms worn');
+    const { TRINKETS } = await import('../src/data/trinkets');
+    const { PERKS } = await import('../src/data/perks');
+    for (const [type, id] of [...TRINKETS.map((t) => ['charm', t.id]), ...PERKS.map((p) => ['perk', p.id]), ['slot'], ['more']]) drawer(`the charm drawer on ${id ?? type}`, { type, id });
     app.openPlan();
     look('house plan, some bought');
     app.meta.data.bought.push('style_kitchen_b', 'style_kitchen_c');
@@ -327,13 +336,13 @@ describe('text fits on an iPhone screen', () => {
       app.playStop();
       await settle();
       look('first stop');
-      play(app, (g) => g.overlay);
+      play(app, (g) => g.end);
       if (!app.screen.lost) break;
       look('stop lost', 12);
     }
     expect(app.screen.lost).toBeFalsy();
     look('stop won', 12);
-    app.screen.ending.actions[0].run();
+    app.screen.ending.run({ x: 180, y: 654 });
     await settle();
     app.run.state.coins += 40;
     app.openRun();
@@ -341,15 +350,12 @@ describe('text fits on an iPhone screen', () => {
     app.run.leaveShop();
     app.playStop();
     await settle();
-    play(app, (g) => g.overlay, (g) => {
+    play(app, (g) => g.end, (g) => {
       const free = g.level.pile.freeItems();
       const id = (free.find((x: { id: number }) => !g.level.destinations(x.id).length) ?? free[0])?.id;
       if (id !== undefined) g.send(id, () => g.session.place(id, 'tray'));
     });
     look('stop lost', 12);
-    app.screen.ending.actions[0].run();
-    await settle();
-    look('run end');
     expect(report).toEqual({});
   });
 

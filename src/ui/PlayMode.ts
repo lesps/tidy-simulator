@@ -12,16 +12,15 @@ import { Stall } from './Stall';
 
 export type ToolId = 'undo' | 'magnifier' | 'peek';
 
-export interface EndAction {
-  label: string;
-  run: () => void;
-  quiet?: boolean;
-}
-
-/** What the end-of-level card shows. */
+/** Where the end of a level leads. */
 export interface Ending {
-  lines: string[];
-  actions: EndAction[];
+  /** What the one coral button says and does. */
+  go: string;
+  run(from: Point): void;
+  /** The run ended with it: the charms and the house can be reached from here too. */
+  over: boolean;
+  /** Keepsakes it earned. */
+  keepsakes?: number;
 }
 
 /** A house rule, head start or lasting tool, as the pause screen lists it. */
@@ -57,7 +56,8 @@ export interface PlayMode {
   /** A spare life that keeps a lost big room going where it was (Second wind), spent when used. */
   carryOn?(): boolean;
   readonly canCarryOn?: boolean;
-  lose(): Ending;
+  /** The level is lost; `saved` when something held could still save it. */
+  lose(saved: boolean): Ending;
   back(): void;
   /** Parking an item keeps the streak (Sorting tray). */
   readonly parkKeepsStreak?: boolean;
@@ -113,7 +113,7 @@ export class DemoMode implements PlayMode {
   save(): void {}
 
   win(): Ending {
-    return { lines: [], actions: [{ label: 'Home', run: () => this.app.home() }] };
+    return { go: 'Home', run: () => this.app.home(), over: false };
   }
 
   canRescue(): boolean {
@@ -192,19 +192,14 @@ export class RunMode implements PlayMode {
     const worth = r.keepsakeWorth;
     // The big Kitchen's keepsakes are earned for each of its plans, so all three are worth tidying.
     const plan = r.isBig ? r.planFor() : undefined;
-    const coins = r.finishStop(t);
+    r.finishStop(t);
     const meta = this.app.meta;
-    const keepsakes = meta.awardKeepsakes(plan ? `${area}/${plan}` : area, t.stars, r.heat, worth);
+    let keepsakes = meta.awardKeepsakes(plan ? `${area}/${plan}` : area, t.stars, r.heat, worth);
     meta.noteStreak(t.bestStreak);
     this.app.saveRun();
-    const lines = [`+${coins} coins`];
-    if (t.combos > 0) lines.push(t.combos === 1 ? 'One combo' : `${t.combos} combos`);
-    if (r.heirloomEarned) lines.push('Heirloom: pick one tool free at the shop!');
-    if (keepsakes > 0) lines.push(keepsakes === 1 ? 'New keepsake for the house plan!' : `${keepsakes} new keepsakes for the house plan!`);
-    return {
-      lines,
-      actions: [{ label: r.isOver ? 'See how it went' : 'To the shop', run: () => this.app.openRun() }],
-    };
+    if (!r.isOver) return { go: 'Next room', run: () => this.app.openRun(), over: false };
+    keepsakes += this.app.finishRun();
+    return { go: 'Play again', run: (from) => this.app.newRun(from), over: true, keepsakes };
   }
 
   get breaksTaken(): number {
@@ -252,23 +247,29 @@ export class RunMode implements PlayMode {
     return ok;
   }
 
-  lose(): Ending {
+  lose(saved: boolean): Ending {
     const r = this.run;
-    // In a run that is only the big room, a spare life is offered on the card itself (it keeps the room going).
-    const life = r.state.lives > 0 && !r.onlyBig;
-    return {
-      lines: [life ? 'Second wind keeps the run going, with no coins for this stop.' : 'That ends the run. Your finds and keepsakes are kept.'],
-      actions: [
-        {
-          label: life ? 'Carry on' : 'End the run',
-          run: () => {
-            r.loseStop();
-            this.app.saveRun();
-            this.app.openRun();
-          },
+    // On a route of short stops a spare life skips the lost one. In the big room alone it keeps the room
+    // going, and is offered as one of the ways to save it.
+    if (r.state.lives > 0 && !r.onlyBig) {
+      return {
+        go: 'Carry on',
+        over: false,
+        run: () => {
+          r.loseStop();
+          this.app.saveRun();
+          this.app.openRun();
         },
-      ],
-    };
+      };
+    }
+    // With nothing left that could save it, the run is over now. Otherwise it waits, and leaving it for a
+    // new one keeps the way back open.
+    if (!saved) {
+      r.loseStop();
+      this.app.saveRun();
+      this.app.finishRun();
+    }
+    return { go: 'New run', over: true, run: (from) => this.app.newRun(from) };
   }
 
   back(): void {

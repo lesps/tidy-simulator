@@ -1,13 +1,12 @@
 import { stopTag } from '../data/route';
 import { toolById } from '../data/tools';
 import { iconFor, Icons, workloadIcon, workloadText } from '../render/Icons';
-import { Point, VIEW_W } from '../render/Layout';
+import { VIEW_W } from '../render/Layout';
 import { Run } from '../run/Run';
 import { across } from '../run/Route';
 import type { App } from './App';
-import { Button, ButtonGroup, QUIET } from './Button';
+import { Button, QUIET } from './Button';
 import { card, MenuScreen } from './MenuScreen';
-import { Screen } from './Screen';
 import { Text } from './Text';
 
 const X = 16;
@@ -218,59 +217,5 @@ export class RunScreen extends MenuScreen {
 
   protected drawFooter(ctx: CanvasRenderingContext2D): void {
     Text.draw(ctx, 'You can stop any time. The run waits for you.', VIEW_W / 2, this.bottom + 12, { size: 11, weight: 700, color: '#76462e' });
-  }
-}
-
-/** The end of a run: how it went. The run is already settled and cleared when this shows. */
-export class RunEndScreen implements Screen {
-  private readonly buttons: ButtonGroup;
-
-  constructor(
-    private readonly app: App,
-    private readonly run: Run,
-    private readonly bonus: number,
-  ) {
-    this.buttons = new ButtonGroup([
-      new Button(50, 470, VIEW_W - 100, 48, 'Plan another run', () => app.openSetup()),
-      new Button(50, 530, VIEW_W - 100, 40, 'Home', () => app.home(), QUIET),
-    ]);
-    app.sfx[run.state.status === 'won' ? 'win' : 'lose']();
-  }
-
-  update(): void {}
-
-  draw(ctx: CanvasRenderingContext2D): void {
-    const r = this.run;
-    const s = r.state;
-    const won = s.status === 'won';
-    this.app.assets.get(this.app.area(s.areas[0]!)?.background ?? 'bg_kitchen').draw(ctx, 0, 0, 1);
-    ctx.fillStyle = 'rgba(255, 250, 236, 0.92)';
-    ctx.beginPath();
-    ctx.roundRect(24, 90, VIEW_W - 48, 500, 18);
-    ctx.fill();
-    Text.draw(ctx, won ? 'The house is tidy!' : 'Run over', VIEW_W / 2, 140, { size: 26 });
-    const cleared = s.results.filter((x) => !x.lost).length;
-    const t = r.totals;
-    const lines = [`${cleared} of ${r.stopCount} stops tidied`, `${t.stars} stars`, `${t.coins} coins earned`, `Workload ${workloadText(r.heat)}`];
-    lines.forEach((l, i) => Text.draw(ctx, l, VIEW_W / 2, 200 + i * 30, { size: 16, weight: 700 }));
-    if (this.bonus > 0) {
-      Icons.draw(ctx, this.app.assets, 'ui_keepsake', VIEW_W / 2 - 104, 340, 24);
-      Text.draw(ctx, '+1 keepsake for finishing', VIEW_W / 2 + 10, 340, { size: 15, color: '#3c8545' });
-    }
-    const m = this.app.meta;
-    const pts = m.points;
-    Text.draw(ctx, pts > 0 ? `${pts} keepsake${pts === 1 ? '' : 's'} to spend on the house plan` : 'Get 3 stars at a stop to earn keepsakes.', VIEW_W / 2, 390, { size: 13, weight: 700, color: '#76462e' });
-    Text.draw(ctx, won ? 'Try a heavier workload for rarer keepsakes.' : 'Your finds and keepsakes are kept.', VIEW_W / 2, 416, { size: 13, weight: 600, color: '#76462e' });
-    this.buttons.draw(ctx);
-  }
-
-  pointerDown(p: Point): void {
-    this.buttons.down(p);
-  }
-
-  pointerMove(): void {}
-
-  pointerUp(p: Point): void {
-    this.buttons.up(p);
   }
 }

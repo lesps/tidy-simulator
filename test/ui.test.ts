@@ -107,9 +107,9 @@ describe('screens', () => {
     expect(g.level.pile.size).toBe(0);
     for (let i = 0; i < 60 && g.revealAt === null; i++) frame(app);
     expect(g.revealAt).not.toBeNull();
-    expect(g.overlay).toBeNull();
+    expect(g.end).toBeNull();
     frame(app, 20);
-    expect(g.overlay).not.toBeNull();
+    expect(g.end).not.toBeNull();
   });
 
   it('a room furnished in another style plays in it; the furnish screen picks it', async () => {
@@ -141,10 +141,11 @@ describe('screens', () => {
     const { app, store } = await boot();
     app.openSetup();
     frame(app);
-    expect(pressLabel(screenOf(app).rows, /^Add$/)).toBe(true);
+    // The charm drawer: the first charm goes on the rail, and Play starts the run.
+    press(screenOf(app), 61, 146);
     frame(app);
     expect(app.meta.data.equipped.length).toBe(1);
-    pressLabel(screenOf(app).footer, /Start the run/);
+    press(screenOf(app), 150, 654);
     expect(screenOf(app).constructor.name).toBe('RunScreen');
     frame(app);
 
@@ -169,7 +170,7 @@ describe('screens', () => {
         continue;
       }
       expect(s.constructor.name).toBe('GameScreen');
-      for (let m = 0; m < 400 && !s.overlay; m++) {
+      for (let m = 0; m < 400 && !s.end; m++) {
         move(s);
         frame(app, 4);
         if (!resumedOnce && m === 3) {
@@ -186,14 +187,18 @@ describe('screens', () => {
         }
       }
       frame(app, 20);
-      expect(s.overlay).toBeTruthy();
-      if (s.rescueOffered) pressLabel(s.overlay, /Second chance/);
-      else s.ending.actions[0].run();
+      expect(s.end).toBeTruthy();
+      const save = s.lost ? s.end.host.saves.find((e: { label: string }) => e.label === 'Second chance') : undefined;
+      if (save) save.run();
+      else if (!s.ending.over) s.ending.run({ x: 180, y: 654 });
+      else if (app.run) {
+        // Lost with an Undo in hand: nothing more to do here than give the run up.
+        app.giveUpRun();
+      }
       await settle();
       frame(app);
     }
     expect(app.run).toBeNull();
-    expect(screenOf(app).constructor.name).toBe('RunEndScreen');
     frame(app, 2);
     expect(app.meta.data.records.runs).toBe(1);
     expect(store.load('run')).toBeNull();
@@ -246,17 +251,20 @@ describe('screens', () => {
       const again = await boot(store);
       (again.app as unknown as { pickUp(p: unknown): void }).pickUp(again.app.resume.load());
       expect(JSON.stringify(screenOf(again.app).session.toState().level)).toBe(before);
-      for (let m = 0; m < 400 && !g.overlay; m++) {
+      for (let m = 0; m < 400 && !g.end; m++) {
         move(g);
         frame(app, 4);
       }
       frame(app, 20);
-      expect(g.overlay).toBeTruthy();
+      expect(g.end).toBeTruthy();
       // Won or lost, the stop settles into the run the same way.
       const run = app.run!;
-      g.ending.actions[0].run();
-      await settle();
-      expect(run.state.results.length).toBe(1);
+      if (g.ending.over) expect(run.isOver || app.run === run).toBe(true);
+      else {
+        g.ending.run({ x: 180, y: 654 });
+        await settle();
+        expect(run.state.results.length).toBe(1);
+      }
     });
   }
 
@@ -293,7 +301,7 @@ describe('screens', () => {
     expect(pressLabel(s.rows, /Tap again to give up/)).toBe(true);
     expect(app.run).toBeNull();
     expect(store.load('run')).toBeNull();
-    expect(screenOf(app).constructor.name).toBe('RunEndScreen');
+    expect(screenOf(app).constructor.name).toBe('HomeScreen');
     frame(app, 2);
     expect(app.meta.data.records.runs).toBe(1);
     expect(app.meta.data.records.runsWon).toBe(0);
@@ -582,8 +590,7 @@ describe('the big Kitchen on screen', () => {
     angled(async () => {
       const { app } = await boot();
       app.home();
-      const home = screenOf(app);
-      expect(pressLabel(home.buttons, /first run|Play/)).toBe(true);
+      press(screenOf(app), 180, 654);
       await settle();
       frame(app, 2);
       const g = screenOf(app);
@@ -631,6 +638,6 @@ describe('the big Kitchen on screen', () => {
       expect(g.stall).toBeNull();
       expect(run.state.status).toBe('playing');
       expect(g.level.partsDone).toBe(1);
-      expect(g.overlay).toBeFalsy();
+      expect(g.end).toBeFalsy();
     }), 180000);
 });

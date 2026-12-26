@@ -1,4 +1,5 @@
 import { pileSurfaces, sceneFurniture } from '../data/furniture';
+import { BIG_AREA, KITCHEN_SET } from '../data/kitchenAngled';
 import { RUN_ROOMS } from '../data/rooms';
 import { Room } from '../meta/Room';
 import { drawFurniture } from '../render/Furniture';
@@ -48,12 +49,30 @@ function hash(s: string): number {
 }
 
 /**
+ * What there is to tidy in a room, and which of it has a keepsake: its three areas, or the three layouts
+ * of the big Kitchen where that's what is played.
+ */
+export function roomParts(app: App, room: Room): { icon: string; done: boolean }[] {
+  const big = app.angled && room.id === 'kitchen' ? Object.keys(KITCHEN_SET.plans).sort() : null;
+  return room.areas.map((ar, i) => ({ icon: `keepsake_${ar.id.split(':')[1]}`, done: app.meta.hasKeepsake(ar.id) || (big !== null && app.meta.hasKeepsake(`${BIG_AREA}/${big[i]}`)) }));
+}
+
+/**
  * One room as it really looks: its backdrop and its furniture in the style picked for it, and,
  * until every part of it has a keepsake, a little clutter left about.
  */
 function drawRoom(ctx: CanvasRenderingContext2D, app: App, room: Room, box: Box): void {
   const a = app.assets;
   const area = room.areas[0]!;
+  const parts = roomParts(app, room);
+  const tidy = parts.every((p) => p.done);
+  // The Kitchen as it's played, at its angle: a picture of the room itself.
+  const plate = `ui_window_${room.id}_${tidy ? 'tidy' : 'messy'}`;
+  if (app.angled && a.has(plate)) {
+    const s = a.get(plate);
+    s.draw(ctx, box.x, box.y, box.w / s.w);
+    return;
+  }
   // Fill the opening with the middle of the room's view, keeping its shape.
   const k = Math.max(box.w / VIEW.w, box.h / VIEW.h);
   const vx = VIEW.x + (VIEW.w - box.w / k) / 2;
@@ -69,7 +88,6 @@ function drawRoom(ctx: CanvasRenderingContext2D, app: App, room: Room, box: Box)
   if (a.has(bg)) a.get(bg).draw(ctx, 0, 0, 1);
   const view = app.viewOf(area.id);
   for (const f of sceneFurniture(area.id, app.meta.styleFor(room.id), view)) drawFurniture(ctx, a, f);
-  const tidy = room.areas.every((ar) => app.meta.hasKeepsake(ar.id));
   if (!tidy) {
     const L = new BoardLayout();
     const surfaces = pileSurfaces(area.id, undefined, app.meta.styleFor(room.id), (sp) => a.info(sp)?.tops, view);
@@ -116,14 +134,14 @@ export function drawHouse(ctx: CanvasRenderingContext2D, app: App, x0: number, y
         ctx.fillStyle = 'rgba(42, 29, 44, 0.5)';
         ctx.fillRect(box.x, box.y, box.w, box.h);
       }
-      Icons.draw(ctx, a, 'ui_lock', box.x + box.w / 2, box.y + box.h / 2, Math.max(12, 22 * s));
+      // While the other rooms wait to be redrawn there's nothing to unlock: just curtains.
+      if (!app.angled) Icons.draw(ctx, a, 'ui_lock', box.x + box.w / 2, box.y + box.h / 2, Math.max(12, 22 * s));
       continue;
     }
     drawRoom(ctx, app, room, box);
     // Keepsakes earned here, as small charms along the bottom of the opening.
-    const got = room.areas.filter((ar) => m.hasKeepsake(ar.id));
-    got.forEach((ar, i) => {
-      const icon = `keepsake_${ar.id.split(':')[1]}`;
+    const got = roomParts(app, room).filter((p) => p.done);
+    got.forEach(({ icon }, i) => {
       const size = Math.max(10, 16 * s);
       if (a.has(icon)) Icons.draw(ctx, a, icon, box.x + box.w - size * (0.7 + i * 1.05), box.y + box.h - size * 0.7, size);
     });

@@ -17,6 +17,9 @@ const OAK: [string, string, string] = ['#f3d7ad', '#e2bb8c', '#c99a6c'];
 const KRAFT: [string, string, string] = ['#f0d2a2', '#d6ad78', '#b08350'];
 const SKY: [string, string, string] = ['#d9ebf7', '#a6c8e2', '#76a3c8'];
 
+/** The area played as the big room. */
+export const BIG_AREA = 'kitchen:counter';
+
 export const KITCHEN_ANGLED: AngledArea = {
   area: 'kitchen',
   width: 640,

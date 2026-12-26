@@ -2,17 +2,17 @@ import { Destination, Level, MAX_OVERFLOWS, TapEvent } from '../core/Level';
 import { PlaySession } from '../meta/PlaySession';
 import { BoardTarget, BoardView } from '../render/BoardView';
 import { Fx } from '../render/Fx';
-import { Icons } from '../render/Icons';
 import { BAR_Y, Insets, Point, ROOM_EXTRA, ROOM_WINDOW, TRAY_TOP, VIEW_H, VIEW_W } from '../render/Layout';
 import { GOLD, INK, paper, studX, wallOf } from '../render/Paint';
 import { COMBO, Scorer } from '../run/Scorer';
 import type { App } from './App';
 import { CATEGORY } from '../core/Basket';
-import { easeBack, Motion } from '../render/Motion';
+import { Motion } from '../render/Motion';
 import { categoryName } from '../data/catalog';
-import { Button, ButtonGroup, QUIET } from './Button';
 import { Ending, PlayMode, ToolId } from './PlayMode';
-import { dimAll, RoomControls } from './RoomControls';
+import { RoomControls } from './RoomControls';
+import type { Extra } from './Doors';
+import { EndView } from './EndView';
 import { Stall, STALL_BAR } from './Stall';
 import { Screen } from './Screen';
 import { Text } from './Text';
@@ -59,9 +59,9 @@ export class GameScreen implements Screen {
   readonly controls: RoomControls;
   private readonly scorer: Scorer;
   private readonly fx = new Fx();
-  private overlay: ButtonGroup | null = null;
+  /** How it ended, once it has. */
+  private end: EndView | null = null;
   private ending: Ending | null = null;
-  private rescueOffered = false;
   private press: Press | null = null;
   private label: { text: string; at: Point; until: number } | null = null;
   private toast: { text: string; until: number } | null = null;
@@ -200,6 +200,9 @@ export class GameScreen implements Screen {
     if (!this.lastAction) this.lastAction = now;
     this.board.update(now);
     this.stall?.update(now);
+    this.end?.update(now);
+    // A tidied room is left to itself: the shelf and the tray slide away.
+    this.board.away = this.revealAt === null ? 0 : Motion.reduced ? 1 : Math.min(1, (now - this.revealAt) / 0.5) ** 2;
     if (this.stall?.closed) this.stall = null;
     if (this.shopping) {
       this.fx.update(now);
@@ -222,7 +225,7 @@ export class GameScreen implements Screen {
     this.fx.update(now);
     if (this.mode.idleHints && this.board.hintId === null && !this.doneAt && now - this.lastAction > IDLE_HINT) this.showHint(false);
     if (this.autoplay && !this.doneAt && now > this.nextAuto) this.autoTap();
-    if (this.doneAt !== null && !this.overlay && now > this.doneAt && !this.board.busy) {
+    if (this.doneAt !== null && !this.end && now > this.doneAt && !this.board.busy) {
       // A tidied room shows itself, empty and furnished, before the card.
       if (this.earned !== null) {
         this.openStall(this.earned);
@@ -230,7 +233,7 @@ export class GameScreen implements Screen {
         return;
       }
       if (!this.lost && !this.autoplay && this.revealAt === null) this.reveal();
-      if (this.lost || this.autoplay || now > this.revealAt! + this.revealFor) this.openOverlay();
+      if (this.lost || this.autoplay || now > this.revealAt! + this.revealFor) this.openEnd();
     }
     this.board.guide = !this.doneAt && now - this.lastAction > GUIDE_AFTER;
   }
@@ -248,9 +251,8 @@ export class GameScreen implements Screen {
 
   pointerDown(p: Point): void {
     this.app.sfx.unlock();
-    if (this.overlay) {
-      this.overlayAt = -9;
-      this.overlay.down(p);
+    if (this.end) {
+      this.end.down(p);
       return;
     }
     if (this.controls.down(p)) return;
@@ -272,6 +274,7 @@ export class GameScreen implements Screen {
   }
 
   pointerMove(p: Point): void {
+    if (this.end) return this.end.move(p);
     this.controls.move(p);
     if (this.shopping) return this.stall!.move(p);
     const press = this.press;
@@ -315,8 +318,8 @@ export class GameScreen implements Screen {
 
   pointerUp(p: Point): void {
     this.board.pressedId = null;
-    if (this.overlay) {
-      this.overlay.up(p);
+    if (this.end) {
+      this.end.up(p);
       return;
     }
     if (this.controls.up(p)) return;
@@ -696,7 +699,7 @@ export class GameScreen implements Screen {
 
   private drawFound(ctx: CanvasRenderingContext2D): void {
     const f = this.found;
-    if (!f || this.overlay || this.stall || this.controls.paused) return;
+    if (!f || this.end || this.stall || this.controls.paused) return;
     const t = this.now - f.born;
     if (t > FOUND_TIME) return void (this.found = null);
     const k = Motion.reduced ? 1 : Math.min(1, t / 0.18, (FOUND_TIME - t) / 0.18);
@@ -736,7 +739,7 @@ export class GameScreen implements Screen {
     this.mode.used('undo');
     this.board.reset(this.session.level);
     this.lastAction = this.now;
-    this.overlay = null;
+    this.end = null;
     this.ending = null;
     this.doneAt = null;
     this.revealAt = null;
@@ -760,11 +763,10 @@ export class GameScreen implements Screen {
       if (it) this.fx.sparkle(this.board.itemPoint(it), 4);
     }
     this.say(life ? 'Second wind! The tray went back, and this part starts over.' : 'Second chance! The tray went back on the pile.');
-    this.overlay = null;
+    this.end = null;
     this.ending = null;
     this.doneAt = null;
     this.lost = false;
-    this.rescueOffered = false;
     this.lastAction = this.now;
     this.persist();
   }
@@ -815,7 +817,7 @@ export class GameScreen implements Screen {
 
   /** A soft shine sweeping across the tidy room. */
   private drawReveal(ctx: CanvasRenderingContext2D): void {
-    if (this.revealAt === null || this.overlay || Motion.reduced) return;
+    if (this.revealAt === null || this.end || Motion.reduced) return;
     const k = (this.now - this.revealAt) / this.revealFor;
     if (k < 0 || k > 1) return;
     const x = -80 + k * (VIEW_W + 160);
@@ -824,53 +826,27 @@ export class GameScreen implements Screen {
     g.addColorStop(0.5, 'rgba(255, 253, 247, 0.35)');
     g.addColorStop(1, 'rgba(255, 253, 247, 0)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, this.board.layout.pileY - 10, VIEW_W, this.board.layout.pileH + 20);
+    const b = this.bleed ?? { top: 0, right: 0, bottom: 0, left: 0 };
+    ctx.fillRect(x - 60, -b.top, 120, FRAME_TOTAL + b.top + b.bottom);
   }
 
-  private openOverlay(): void {
-    const buttons: Button[] = [];
-    let y = this.lost ? 410 : Math.max(410, 372 + (this.ending?.lines.length ?? 0) * 19 + 16);
-    if (this.lost) {
-      if (this.autoplay) this.ending = { lines: [], actions: [{ label: 'Rooms', run: () => this.app.home() }] };
-      else if (!this.ending) this.ending = this.mode.lose();
-      this.rescueOffered = this.mode.canRescue() || !!this.mode.canCarryOn;
-      if (this.mode.canCarryOn) {
-        buttons.push(new Button(70, y, 220, 44, 'Carry on with Second wind', () => this.rescue(true)));
-        y += 52;
-      } else if (this.rescueOffered) {
-        buttons.push(new Button(70, y, 220, 44, 'Use Second chance', () => this.rescue()));
-        y += 52;
-      }
-      if (this.session.canUndo) {
-        buttons.push(new Button(70, y, 220, 36, `Undo (${this.session.undos})`, () => this.undo(), QUIET));
-        y += 46;
-      }
-    } else if (this.autoplay || !this.ending) {
-      this.ending = { lines: [], actions: [{ label: 'Rooms', run: () => this.app.home() }] };
+  /** Shows how it ended, and what comes next. */
+  private openEnd(): void {
+    const saves: Extra[] = [];
+    if (this.lost && !this.autoplay) {
+      if (this.mode.canCarryOn) saves.push({ label: 'Second wind', icon: 'trinket_second_wind', run: () => this.rescue(true) });
+      else if (this.mode.canRescue()) saves.push({ label: 'Second chance', icon: 'tool_second_chance', run: () => this.rescue() });
+      if (this.session.canUndo) saves.push({ label: 'Undo', icon: 'tool_undo', count: this.session.undos, run: () => this.undo() });
+      this.ending ??= this.mode.lose(saves.length > 0);
     }
-    const acts = this.ending!.actions;
-    acts.forEach((a, i) => {
-      if (!a.quiet) {
-        buttons.push(new Button(70, y, 220, this.lost ? 36 : 44, a.label, a.run, this.lost && i > 0 ? QUIET : undefined));
-        y += this.lost ? 46 : 56;
-      }
-    });
-    const quiet = acts.filter((a) => a.quiet);
-    if (quiet.length === 1) buttons.push(new Button(70, y, 220, 36, quiet[0]!.label, quiet[0]!.run, QUIET));
-    else quiet.forEach((a, i) => buttons.push(new Button(70 + i * 115, y, 105, 36, a.label, a.run, QUIET)));
-    this.overlay = new ButtonGroup(buttons);
-    this.overlayAt = this.now;
-    // Nothing floats behind a card: words still in the air go, and none show while it's open.
+    this.ending ??= { go: 'Home', run: () => this.app.home(), over: false };
+    this.end = new EndView({ app: this.app, ending: this.ending, lost: this.lost, stars: this.level.stars, left: this.level.queue.open().length, saves });
+    // Nothing floats over it: words still in the air go, and none show while it's up.
     this.fx.clearWords();
     this.toast = null;
     if (!this.lost && !this.autoplay && !Motion.reduced) this.fx.confetti(VIEW_W);
-    this.overlayBottom = Math.max(...buttons.map((b) => b.y + b.h)) + 22;
   }
 
-  private overlayBottom = 510;
-  /** When the end card opened: its stars pop in one by one, quickly, and a tap shows them all. */
-  private overlayAt = 0;
-  private starsShown = 0;
   /** Until this time the board shakes a little (the tray spilled). */
   private shakeUntil = 0;
   private toastBorn = 0;
@@ -881,7 +857,7 @@ export class GameScreen implements Screen {
   draw(ctx: CanvasRenderingContext2D): void {
     this.runTimers();
     if (this.bleed) this.board.bleed = this.bleed;
-    this.board.quiet = this.controls.paused || this.overlay !== null || this.shopping;
+    this.board.quiet = this.controls.paused || this.end !== null || this.shopping;
     this.drawRoom(ctx);
     const shake = this.now < this.shakeUntil && !Motion.reduced ? Math.sin(this.now * 70) * 3 * ((this.shakeUntil - this.now) / 0.3) : 0;
     ctx.save();
@@ -889,7 +865,7 @@ export class GameScreen implements Screen {
     this.board.draw(ctx);
     ctx.restore();
     // Words that come due after a card opened (a find, a combo) never float behind it.
-    if (this.overlay || this.controls.paused) this.fx.clearWords();
+    if (this.end || this.controls.paused) this.fx.clearWords();
     this.fx.draw(ctx, (t, x, y, size, color) => {
       // Floating words stay on screen, shrunk a little if a long name needs it.
       const maxW = VIEW_W - 24;
@@ -900,7 +876,9 @@ export class GameScreen implements Screen {
     this.drawFound(ctx);
     if (this.stall) this.stall.bare = this.controls.paused;
     // While the stall is on its way up or down it passes in front of the controls.
-    if (this.stall && !this.stall.settled) {
+    if (this.end || this.revealAt !== null) {
+      // The room has ended: nothing to pause or use.
+    } else if (this.stall && !this.stall.settled) {
       this.controls.draw(ctx, this.doneAt !== null || this.shopping);
       this.stall.draw(ctx, this.bleed);
     } else {
@@ -910,7 +888,7 @@ export class GameScreen implements Screen {
     if (this.label && this.now < this.label.until) this.drawLabel(ctx, this.label.text, this.label.at);
     if (this.toast && this.now < this.toast.until) this.drawToast(ctx, this.toast.text);
     this.drawReveal(ctx);
-    if (this.overlay) this.drawOverlay(ctx);
+    this.end?.draw(ctx, this.bleed);
     this.controls.drawPaused(ctx, this.bleed);
   }
 
@@ -989,54 +967,5 @@ export class GameScreen implements Screen {
     ctx.fill();
     Text.draw(ctx, text, VIEW_W / 2, y, { size: 13, color: '#fffdf7', weight: 700, maxW: VIEW_W - 52 });
     ctx.globalAlpha = 1;
-  }
-
-  private drawOverlay(ctx: CanvasRenderingContext2D): void {
-    dimAll(ctx, 0.55, this.bleed);
-    ctx.fillStyle = '#fffaec';
-    ctx.strokeStyle = '#2a1d2c';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(40, 190, VIEW_W - 80, this.overlayBottom - 190, 18);
-    ctx.fill();
-    ctx.stroke();
-    const lines = this.ending?.lines ?? [];
-    if (this.lost) {
-      Text.draw(ctx, 'Out of room', VIEW_W / 2, 230, { size: 28 });
-      const left = this.level.queue.open().length;
-      Text.draw(ctx, `The tray spilled ${MAX_OVERFLOWS} times.`, VIEW_W / 2, 272, { size: 14, weight: 600 });
-      Text.draw(ctx, left === 1 ? 'Just 1 basket was left!' : `${left} baskets were left.`, VIEW_W / 2, 296, { size: 14, weight: 600, color: '#76462e' });
-      let y = 330;
-      for (const l of this.rescueOffered ? [this.mode.canCarryOn ? 'Second wind can keep the room going.' : 'You have a Second chance.'] : lines) y = Text.para(ctx, l, VIEW_W / 2, y, VIEW_W - 110, { size: 13 }) + 4;
-      this.overlay!.draw(ctx);
-      return;
-    }
-    const stars = this.level.stars;
-    Text.draw(ctx, stars === 3 ? 'Spotless!' : 'All tidy!', VIEW_W / 2, 230, { size: 28 });
-    const star = this.app.assets.get('ui_star');
-    for (let i = 0; i < 3; i++) {
-      const t = Motion.reduced ? 1 : Math.min(1, Math.max(0, (this.now - this.overlayAt - 0.15 - i * 0.2) / 0.25));
-      if (i < stars && t > 0 && i >= this.starsShown) {
-        this.starsShown = i + 1;
-        if (this.now - this.overlayAt < 2) this.app.sfx.pop(4 + i * 3);
-      }
-      ctx.globalAlpha = 0.2;
-      star.draw(ctx, VIEW_W / 2 + (i - 1) * 56, 300, 3);
-      if (i < stars && t > 0) {
-        ctx.globalAlpha = 1;
-        star.draw(ctx, VIEW_W / 2 + (i - 1) * 56, 300, 3 * easeBack(t));
-      }
-    }
-    ctx.globalAlpha = 1;
-    const spilt = this.level.overflows;
-    const note = this.level.rescued ? 'Saved by a Second chance.' : spilt === 0 ? 'Not a single spill.' : spilt === 1 ? 'The tray spilled once.' : spilt === 2 ? 'The tray spilled twice.' : `The tray spilled ${spilt} times.`;
-    Text.draw(ctx, note, VIEW_W / 2, 345, { size: 14, weight: 600 });
-    lines.forEach((l, i) => {
-      if (i === 0 && l.startsWith('+')) {
-        Icons.draw(ctx, this.app.assets, 'ui_coin', VIEW_W / 2 - Text.width(ctx, l, 16) / 2 - 14, 372, 18);
-        Text.draw(ctx, l, VIEW_W / 2 + 4, 372, { size: 16, color: '#a8701c' });
-      } else Text.draw(ctx, l, VIEW_W / 2, 372 + i * 19, { size: 12, weight: 700, color: '#3c8545' });
-    });
-    this.overlay!.draw(ctx);
   }
 }

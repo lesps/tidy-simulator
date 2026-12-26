@@ -2,14 +2,13 @@ import { ItemCatalog } from '../core/ItemCatalog';
 import { Level, ROOM_W } from '../core/Level';
 import { ROOM_INTENT } from '../data/intent';
 import { CATALOG } from '../data/catalog';
-import { KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES } from '../data/kitchenAngled';
+import { BIG_AREA, KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES } from '../data/kitchenAngled';
 import { type AngledArea } from '../gen/AngledStop';
 import { buildBigStop, type BigStopShape } from '../gen/BigStop';
 import type { DifficultyProfile } from '../gen/DifficultyCurve';
 import type { SceneStop } from '../gen/SceneStop';
 
 /** The area played as the big angled room. */
-const BIG_AREA = 'kitchen:counter';
 /** The Kitchen counter is the big angled room; `?flat` in the address plays it the old way. */
 const angledOn = () => !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('flat'));
 import { RUN_ROOMS } from '../data/rooms';
@@ -38,9 +37,8 @@ import { HousePlanScreen } from './HousePlanScreen';
 import { FurnishScreen } from './FurnishScreen';
 import { HouseScreen } from './HouseScreen';
 import { DemoMode, RunMode } from './PlayMode';
-import { RunEndScreen, RunScreen } from './RunScreen';
+import { RunScreen } from './RunScreen';
 import { StallScreen } from './StallScreen';
-import { RunSetupScreen } from './RunSetupScreen';
 import { Screen } from './Screen';
 import { SettingsScreen } from './SettingsScreen';
 import { Text } from './Text';
@@ -50,6 +48,8 @@ const RUN_KEY = 'run';
 const LAST_KEY = 'lastrun';
 /** Seconds a new room takes to open out from the button that asked for it. */
 const OPEN_TIME = 0.4;
+/** From the title the camera moves in for this share of that time before the room opens. */
+const ZOOM_LEAD = 0.55;
 /** What hops while a room is being made. */
 const LOADERS = ['teapot', 'blueberry_muffin', 'apple'];
 
@@ -192,12 +192,15 @@ export class App {
   }
 
   /** A new room opening over the old one, as a circle from a point on screen. */
-  private opening: { from: Screen; at: Point; since: number | null } | null = null;
+  private opening: { from: Screen; at: Point; since: number | null; zoom: boolean } | null = null;
   private openFrom: Point | null = null;
+  /** The next opening moves in on its point first, as from the title. */
+  private zoomIn = false;
 
   private show(screen: Screen): void {
-    this.opening = this.openFrom && this.screen && !Motion.reduced ? { from: this.screen, at: this.openFrom, since: null } : null;
+    this.opening = this.openFrom && this.screen && !Motion.reduced ? { from: this.screen, at: this.openFrom, since: null, zoom: this.zoomIn } : null;
     this.openFrom = null;
+    this.zoomIn = false;
     if (this.opening) screen.arrive?.();
     this.screen = screen;
     this.loading = null;
@@ -271,9 +274,24 @@ export class App {
     else this.store.remove(RUN_KEY);
   }
 
+  /** The title with the charm drawer open. */
   openSetup(): void {
-    this.resume.save({ screen: 'setup' });
-    this.show(new RunSetupScreen(this));
+    const title = new HomeScreen(this);
+    this.show(title);
+    title.doors.openDrawer();
+    this.makeSpare();
+  }
+
+  /** From the title into the run: the camera goes in at the Kitchen's window. Carries on the run in progress unless it's to be a new one. */
+  enter(window: Point, fresh = false): void {
+    this.openFrom = window;
+    this.zoomIn = true;
+    // A run nothing was put away in gives way when the rules were changed since it was made.
+    const s = this.run?.state;
+    const m = this.meta.data;
+    const changed = !!s?.fresh && JSON.stringify([s.trinkets, s.perk, s.spring ?? 0]) !== JSON.stringify([m.equipped, m.perk, s.gentle ? 0 : m.springOn]);
+    if (this.run && !fresh && !changed) this.openRun();
+    else this.startRun();
   }
 
   /**
@@ -340,7 +358,7 @@ export class App {
   /** The plan the next run's Kitchen starts on: the one after this run's, so rooms take turns even when runs are swapped untouched. */
   private nextPlans(): string[] {
     const keys = Object.keys(KITCHEN_SET.plans).sort();
-    const now = this.run?.planFor(0);
+    const now = this.run?.planFor(0) ?? this.lastPlan;
     const first = now ? keys.indexOf(now) + 1 : this.meta.data.records.runs;
     return keys.map((_, i) => keys[(first + i) % keys.length]!);
   }
@@ -383,18 +401,23 @@ export class App {
     this.spare = { key, run, room: this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small }) };
   }
 
-  /** Settles a finished run once: records and a keepsake for finishing, then it's gone. */
-  private settleRun(): { run: Run; bonus: number } | null {
+  /** Settles a finished run once: records and a keepsake for finishing (returned), then it's gone. */
+  finishRun(): number {
     const run = this.run;
-    if (!run || !run.isOver) return null;
+    if (!run || !run.isOver) return 0;
+    this.lastPlan = run.planFor(0);
     const bonus = this.meta.recordRun(run.state.status === 'won', run.heat, run.totals.coins);
     this.run = null;
     this.saveRun();
     this.resume.save({ screen: 'home' });
-    return { run, bonus };
+    this.makeSpare();
+    return bonus;
   }
 
-  /** Ends the run in progress as not won and shows how it went. */
+  /** The plan the last finished run started on, so the next one takes its turn. */
+  private lastPlan: string | undefined;
+
+  /** Ends the run in progress as not won. */
   giveUpRun(): void {
     if (!this.run) return;
     this.settleLast();
@@ -409,9 +432,8 @@ export class App {
     if (!run) return this.home();
     const s = run.state;
     if (s.status === 'won' || s.status === 'lost') {
-      const done = this.settleRun()!;
-      this.show(new RunEndScreen(this, done.run, done.bonus));
-      return;
+      this.finishRun();
+      return this.home();
     }
     this.resume.save({ screen: 'run' });
     if ((s.status === 'playing' || (s.status === 'shop' && s.midway && s.layout === GENERATOR_VERSION)) && s.level) {
@@ -628,17 +650,18 @@ export class App {
     ctx.translate(0, frameOffset(tall));
     if (this.screen) this.screen.bleed = tall ? b : undefined;
     const open = this.opening;
-    if (open) this.drawUnder(ctx, open.from, b);
+    if (open) this.drawUnder(ctx, open, now, b);
     ctx.beginPath();
     if (tall) ctx.rect(-b.left, -b.top, VIEW_W + b.left + b.right, FRAME_H + b.top + b.bottom);
     else ctx.rect(0, 0, VIEW_W, VIEW_H);
     ctx.clip();
     if (open) {
       open.since ??= now;
-      const k = Math.min(1, (now - open.since) / OPEN_TIME);
+      const t = (now - open.since) / OPEN_TIME - (open.zoom ? ZOOM_LEAD : 0);
+      const k = Math.min(1, Math.max(0, t));
       if (k >= 1) this.opening = null;
       ctx.beginPath();
-      ctx.arc(open.at.x, open.at.y, 24 + (1 - (1 - k) ** 2) * 860, 0, Math.PI * 2);
+      ctx.arc(open.at.x, open.at.y, t < 0 ? 0 : 24 + (1 - (1 - k) ** 2) * 860, 0, Math.PI * 2);
       ctx.clip();
     }
     this.screen?.update(now);
@@ -653,9 +676,17 @@ export class App {
     ctx.restore();
   }
 
-  /** The room being left, still behind the new one while that opens. */
-  private drawUnder(ctx: CanvasRenderingContext2D, screen: Screen, b: Insets): void {
+  /** The screen being left, still behind the new one while that opens; from the title, growing around the window gone in at. */
+  private drawUnder(ctx: CanvasRenderingContext2D, open: NonNullable<App['opening']>, now: number, b: Insets): void {
+    const { from: screen, at } = open;
     ctx.save();
+    if (open.zoom) {
+      const k = Math.min(1, (now - (open.since ?? now)) / (OPEN_TIME * (1 + ZOOM_LEAD)));
+      const z = 1 + 3.2 * k * k;
+      ctx.translate(at.x, at.y);
+      ctx.scale(z, z);
+      ctx.translate(-at.x, -at.y);
+    }
     if (!screen.tall) ctx.translate(0, frameOffset(false));
     screen.bleed = screen.tall ? b : undefined;
     screen.draw(ctx);
