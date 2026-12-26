@@ -2,7 +2,7 @@ import { ItemCatalog } from '../core/ItemCatalog';
 import { Level, ROOM_W } from '../core/Level';
 import { ROOM_INTENT } from '../data/intent';
 import { CATALOG } from '../data/catalog';
-import { BIG_AREA, KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES } from '../data/kitchenAngled';
+import { BIG_AREA, KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES, TURNED_SET } from '../data/kitchenAngled';
 import { type AngledArea } from '../gen/AngledStop';
 import { buildBigStop, type BigStopShape } from '../gen/BigStop';
 import type { DifficultyProfile } from '../gen/DifficultyCurve';
@@ -374,7 +374,7 @@ export class App {
       pool: meta.tools,
       gentle,
       spring: gentle ? 0 : meta.data.springOn,
-      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true } : {}),
+      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true, turnedSet: TURNED_SET } : {}),
     };
   }
 
@@ -396,7 +396,7 @@ export class App {
     const key = this.nextKey();
     if (this.spare?.key === key) return;
     const run = this.makeRun();
-    this.spare = { key, run, room: this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small, turned: run.state.turned }) };
+    this.spare = { key, run, room: this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small, turned: run.state.turned, set: run.state.turnedSet }) };
   }
 
   /** Settles a finished run once: records and a keepsake for finishing (returned), then it's gone. */
@@ -531,7 +531,7 @@ export class App {
       this.loading = '';
       const spare = this.ready?.run === run ? this.ready : null;
       this.ready = null;
-      (spare?.room ?? this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small, turned: run.state.turned }))
+      (spare?.room ?? this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small, turned: run.state.turned, set: run.state.turnedSet }))
         .then((made) => {
           if (this.run !== run || run.state.status !== 'map') return;
           this.show(this.startStop(run, made, true));
