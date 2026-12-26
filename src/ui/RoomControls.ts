@@ -11,7 +11,7 @@ export const HOLD = 0.75;
 /** The ring only shows once a press has lasted this long, so a tap never flashes it. */
 const RING_FROM = 0.15;
 
-const PAUSE = { x: 32, y: BAR_Y, r: 20 };
+const PAUSE = { x: 32, r: 20 };
 const TOOL_GAP = 50;
 const NEW_RUN = { x: 12, y: BAR_Y - 100, w: 176, h: 60 };
 const HOME = { x: 220, y: BAR_Y - 70, r: 25 };
@@ -47,6 +47,8 @@ const inside = (p: Point, b: { x: number; y: number; w: number; h: number }) => 
  */
 export class RoomControls {
   paused = false;
+  /** The height of the pause button's middle; the stall brings it level with its own button. */
+  barY = BAR_Y;
   private pressed: Hit | null = null;
   private heldFrom: number | null = null;
   private now = 0;
@@ -55,6 +57,10 @@ export class RoomControls {
     private readonly assets: AssetLoader,
     private readonly room: RoomActions,
   ) {}
+
+  private get pause(): Point & { r: number } {
+    return { ...PAUSE, y: this.barY };
+  }
 
   /** How far a hold on pause has filled its ring, 0 to 1. */
   get ring(): number {
@@ -68,7 +74,7 @@ export class RoomControls {
       this.heldFrom = null;
       this.pressed = null;
       Motion.buzz(25, this.room.sound());
-      this.room.newRun(PAUSE);
+      this.room.newRun(this.pause);
     }
   }
 
@@ -77,7 +83,7 @@ export class RoomControls {
   }
 
   private hit(p: Point): Hit | null {
-    if (near(p, PAUSE)) return 'pause';
+    if (near(p, this.pause)) return 'pause';
     if (this.paused) {
       if (this.room.newRun && inside(p, NEW_RUN)) return 'new';
       if (near(p, HOME, 4)) return 'home';
@@ -119,7 +125,7 @@ export class RoomControls {
         break;
       case 'new':
         this.paused = false;
-        this.room.newRun?.(PAUSE);
+        this.room.newRun?.(this.pause);
         break;
       case 'home':
         this.paused = false;
@@ -159,7 +165,7 @@ export class RoomControls {
   }
 
   private drawPause(ctx: CanvasRenderingContext2D): void {
-    const { x, y, r } = PAUSE;
+    const { x, y, r } = this.pause;
     disc(ctx, x, y, r);
     if (this.paused) {
       line(ctx, [[x - 6, y - 6], [x + 6, y + 6]], 3.4, INK);

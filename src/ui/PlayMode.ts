@@ -8,6 +8,7 @@ import type { Point } from '../render/Layout';
 import { Run } from '../run/Run';
 import { StopTally } from '../run/Scorer';
 import type { App } from './App';
+import { Stall } from './Stall';
 
 export type ToolId = 'undo' | 'magnifier' | 'peek';
 
@@ -66,8 +67,14 @@ export interface PlayMode {
   readonly tips?: readonly string[];
   /** Breaks of a long stop already taken: a level picked up past one it hasn't taken takes it now. */
   readonly breaksTaken?: number;
-  /** A part of a long stop is done: what the break card says and where it leads. */
-  partDone?(tally: StopTally, spills?: number): Ending;
+  /** A part of a long stop is done, and the shop opens. Returns the coins it paid. */
+  partDone?(tally: StopTally, spills?: number): number;
+  /** The shop is open over the room: a level picked up now shows it at once. */
+  readonly atStall?: boolean;
+  /** The stall to roll up over the room; `leave` is called when the player is done with it. */
+  openStall?(earned: number | undefined, leave: () => void): Stall;
+  /** Closes the shop and gives the level back with what was bought fitted to it. */
+  leaveStall?(): PlaySession;
   /** Leaves this run for a fresh one at once, from a point on screen. Absent when there's no run. */
   newRun?(from: Point): void;
   /** Whether the run before this one can still be gone back to: until something is put away. */
@@ -204,16 +211,26 @@ export class RunMode implements PlayMode {
     return this.run.state.breaks ?? 0;
   }
 
-  partDone(t: StopTally, spills?: number): Ending {
+  partDone(t: StopTally, spills?: number): number {
     const coins = this.run.breakStop(t, spills);
-    const free = this.run.state.freebie === true;
     this.app.meta.noteStreak(t.bestStreak);
     this.app.saveRun();
-    const lines = [`+${coins} coins`];
-    if (t.combos > 0) lines.push(t.combos === 1 ? 'One combo so far' : `${t.combos} combos so far`);
-    if (free) lines.push('No spills: pick one tool free at the shop!');
-    lines.push('Stars come at the end, for the whole room.');
-    return { lines, actions: [{ label: 'To the shop', run: () => this.app.openRun() }] };
+    return coins;
+  }
+
+  get atStall(): boolean {
+    return this.run.state.status === 'shop' && this.run.state.midway === true;
+  }
+
+  openStall(earned: number | undefined, leave: () => void): Stall {
+    const { app, run } = this;
+    return new Stall({ run, assets: app.assets, sfx: app.sfx, save: () => app.saveRun(), go: 'Keep tidying', leave, ...(earned ? { earned } : {}) });
+  }
+
+  leaveStall(): PlaySession {
+    this.run.leaveShop();
+    this.app.saveRun();
+    return PlaySession.fromState(this.run.state.level!);
   }
 
   canRescue(): boolean {

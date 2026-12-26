@@ -66,6 +66,13 @@ function move(game: AnyScreen): void {
   game.send(id, () => game.session.place(id, dests.length ? { basket: dests[0] } : 'tray'));
 }
 
+/** A tap on a spot. */
+function press(s: any, x: number, y: number): void {
+  (globalThis as Record<string, unknown>).window ??= {};
+  s.pointerDown({ x, y });
+  s.pointerUp({ x, y });
+}
+
 function pressLabel(group: { buttons: { label: string; enabled: boolean; onClick(): void }[] }, label: RegExp): boolean {
   const b = group.buttons.find((x) => label.test(x.label) && x.enabled);
   b?.onClick();
@@ -146,8 +153,18 @@ describe('screens', () => {
       const s = screenOf(app);
       if (s.constructor.name === 'RunScreen') {
         frame(app);
-        pressLabel(s.rows, /^Buy/);
-        pressLabel(s.footer, /Start stop|On to stop/);
+        pressLabel(s.footer, /Start stop/);
+        await settle();
+        continue;
+      }
+      if (s.constructor.name === 'StallScreen') {
+        frame(app, 5);
+        const can = app.run.state.offers.findIndex((_: unknown, i: number) => app.run!.canBuy(i));
+        if (can >= 0) {
+          press(s, (360 / app.run.state.offers.length) * (can + 0.5), 400);
+          expect(app.run.state.offers[can]!.sold).toBe(true);
+        }
+        press(s, 220, 660);
         await settle();
         continue;
       }
@@ -541,8 +558,9 @@ describe('screens', () => {
     frame(app, 40);
     if (run.state.status === 'shop') {
       app.openRun();
-      frame(app);
-      pressLabel(screenOf(app).footer, /On to stop/);
+      frame(app, 5);
+      expect(screenOf(app).constructor.name).toBe('StallScreen');
+      press(screenOf(app), 220, 660);
       if (run.choicesAt().length > 1) expect(screenOf(app).constructor.name).toBe('RunScreen');
       expect(run.state.status).toBe('map');
     }
@@ -589,32 +607,29 @@ describe('the big Kitchen on screen', () => {
       app.playStop();
       await settle();
       frame(app, 2);
-      let g = screenOf(app);
+      const g = screenOf(app);
       expect(g.level.search).toBe(true);
       expect(g.level.parts.length).toBe(2);
       // It never spills, so the first break always comes.
       const { buildBigStop } = await import('../src/gen/BigStop');
       const witness = buildBigStop(run.seedFor(), run.profileFor(), (k) => app.assets.info(k) ?? {}, { plan: 'a' }).witness;
-      for (let m = 0; m < witness.length && !g.overlay; m++) {
+      for (let m = 0; m < witness.length && !g.stall; m++) {
         const id = witness[m]!;
         const dests: number[] = g.level.destinations(id);
         g.send(id, () => g.session.place(id, dests.length ? { basket: dests[0] } : 'tray'));
         frame(app, 3);
+        if (run.state.midway) frame(app, 12);
       }
-      frame(app, 12);
-      expect(g.overlay).toBeTruthy();
+      expect(g.stall).toBeTruthy();
       expect(g.lost).toBeFalsy();
       expect(g.level.partsDone).toBe(1);
       expect(run.state.midway).toBe(true);
-      g.ending.actions[0].run();
-      await settle();
-      const shop = screenOf(app);
-      expect(shop.constructor.name).toBe('RunScreen');
-      expect(pressLabel(shop.footer, /Back to the Kitchen/)).toBe(true);
-      await settle();
-      frame(app, 2);
-      g = screenOf(app);
-      expect(g.constructor.name).toBe('GameScreen');
+      frame(app, 6);
+      press(g, 220, 660);
+      frame(app, 6);
+      expect(screenOf(app)).toBe(g);
+      expect(g.stall).toBeNull();
+      expect(run.state.status).toBe('playing');
       expect(g.level.partsDone).toBe(1);
       expect(g.overlay).toBeFalsy();
     }), 180000);

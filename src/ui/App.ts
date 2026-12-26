@@ -39,6 +39,7 @@ import { FurnishScreen } from './FurnishScreen';
 import { HouseScreen } from './HouseScreen';
 import { DemoMode, RunMode } from './PlayMode';
 import { RunEndScreen, RunScreen } from './RunScreen';
+import { StallScreen } from './StallScreen';
 import { RunSetupScreen } from './RunSetupScreen';
 import { Screen } from './Screen';
 import { SettingsScreen } from './SettingsScreen';
@@ -413,7 +414,7 @@ export class App {
       return;
     }
     this.resume.save({ screen: 'run' });
-    if (s.status === 'playing' && s.level) {
+    if ((s.status === 'playing' || (s.status === 'shop' && s.midway && s.layout === GENERATOR_VERSION)) && s.level) {
       // A stop laid out by an older version starts again with today's layout, so a change to how
       // rooms look shows up without giving up the run. Only this stop's moves are lost.
       if (s.layout !== GENERATOR_VERSION) {
@@ -426,7 +427,7 @@ export class App {
     }
     // A run that is only the big room has no route to look at: straight in.
     if (s.status === 'map' && run.onlyBig) return this.playStop();
-    this.show(new RunScreen(this, run));
+    this.show(s.status === 'shop' ? new StallScreen(this, run) : new RunScreen(this, run));
   }
 
   /** How clutter comes to rest in an area: on its furniture's surfaces as the art draws them, each item at its own height. */

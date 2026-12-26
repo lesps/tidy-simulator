@@ -1,5 +1,4 @@
-import { STOP_TAGS, stopTag } from '../data/route';
-import { trinketById } from '../data/trinkets';
+import { stopTag } from '../data/route';
 import { toolById } from '../data/tools';
 import { iconFor, Icons, workloadIcon, workloadText } from '../render/Icons';
 import { Point, VIEW_W } from '../render/Layout';
@@ -13,7 +12,6 @@ import { Text } from './Text';
 
 const X = 16;
 const W = VIEW_W - 32;
-const OFFER_H = 92;
 /** The route overview: a column per stop, its rows stacked, from ROUTE_Y down. */
 const ROUTE_Y = 70;
 const ROUTE_H = 112;
@@ -30,9 +28,8 @@ class CardButton extends Button {
   }
 }
 
-/** Between levels on a run: the route so far, then either the next stop or the shop. */
+/** Between levels on a run with a route: the way so far and the next stop to pick. */
 export class RunScreen extends MenuScreen {
-  private offerY = 0;
   private toolsY = 0;
   /** Giving up takes a second tap, so a stray one never ends a run. */
   private armed = false;
@@ -41,7 +38,7 @@ export class RunScreen extends MenuScreen {
     app: App,
     private readonly run: Run,
   ) {
-    super(app, run.state.status === 'shop' ? 'Shop' : 'Your run', 86);
+    super(app, 'Your run', 86);
     this.refresh();
   }
 
@@ -54,49 +51,21 @@ export class RunScreen extends MenuScreen {
     const s = r.state;
     const buttons: Button[] = [];
     let y = ROUTE_Y + ROUTE_H + 14;
-    if (s.status === 'shop') {
-      y += 24;
-      this.offerY = y;
-      s.offers.forEach((o, i) => {
-        const t = toolById(o.toolId)!;
-        const b = new Button(W - 74, y + 22, 82, 34, o.sold ? 'Bought' : o.price === 0 ? 'Take free' : `Buy · ${o.price}`, () => {
-          if (r.buy(i)) {
-            this.app.sfx.coin();
+    // The stops the path can reach next, one card each; the chosen one is green.
+    y += 22;
+    for (const i of r.choicesAt()) {
+      const top = y;
+      buttons.push(
+        new CardButton(X, top, W, CHOICE_H, () => {
+          if (r.choose(i)) {
             this.save();
             this.refresh();
           }
-        }, { fill: '#3c8545', text: '#fffdf7', size: 14 });
-        b.enabled = r.canBuy(i);
-        if (!o.sold && r.held(t.id) >= t.max) b.label = 'Full';
-        buttons.push(b);
-        y += OFFER_H + 8;
-      });
-      const reroll = new Button(X, y + 4, W, 36, r.rerollPrice === 0 ? 'New offers · free' : `New offers · ${r.rerollPrice} coins`, () => {
-        if (r.reroll()) {
-          this.save();
-          this.refresh();
-        }
-      }, QUIET);
-      reroll.enabled = s.coins >= r.rerollPrice;
-      buttons.push(reroll);
-      y += 56;
-    } else {
-      // The stops the path can reach next, one card each; the chosen one is green.
-      y += 22;
-      for (const i of r.choicesAt()) {
-        const top = y;
-        buttons.push(
-          new CardButton(X, top, W, CHOICE_H, () => {
-            if (r.choose(i)) {
-              this.save();
-              this.refresh();
-            }
-          }, (ctx, pressed) => this.drawChoice(ctx, i, top + (pressed ? 2 : 0))),
-        );
-        y += CHOICE_H + 8;
-      }
-      y += 4;
+        }, (ctx, pressed) => this.drawChoice(ctx, i, top + (pressed ? 2 : 0))),
+      );
+      y += CHOICE_H + 8;
     }
+    y += 4;
     this.toolsY = y;
     const held = Object.keys(s.tools).length;
     y += 30 + Math.max(1, held) * 30;
@@ -113,21 +82,8 @@ export class RunScreen extends MenuScreen {
     y += 60;
     this.rows.buttons = buttons;
     this.contentH = y;
-    const room = this.app.roomOf(r.area);
-    const next = s.status === 'shop' ? (s.midway ? `Back to the ${room ? room.name : 'room'}` : `On to stop ${s.stop + 2}`) : `Start stop ${s.stop + 1}`;
     this.footer.buttons = [
-      new Button(40, this.bottom + 22, VIEW_W - 80, 48, next, () => {
-        if (s.status === 'shop') {
-          const back = s.midway === true;
-          r.leaveShop();
-          this.save();
-          // Partway through a stop, the shop leads back into it, where it was left.
-          if (back) return this.app.openRun();
-          // With more than one way on, the route screen asks which.
-          if (r.choicesAt().length > 1) return this.app.openRun();
-        }
-        this.app.playStop();
-      }),
+      new Button(40, this.bottom + 22, VIEW_W - 80, 48, `Start stop ${s.stop + 1}`, () => this.app.playStop()),
     ];
   }
 
@@ -148,30 +104,8 @@ export class RunScreen extends MenuScreen {
     }
     Text.draw(ctx, `×${r.multiplier.toFixed(2).replace(/0$/, '')} coins`, W + X - 12, 33, { size: 12, weight: 700, color: '#76462e', align: 'right' });
     this.drawRoute(ctx);
-    if (s.status === 'shop') {
-      const sale = s.freebie ? (r.onlyBig ? 'No spills: one tool is yours free. ' : 'Heirloom: one tool is yours free. ') : s.midway ? 'Partway through the room. ' : r.tagAt().id === 'yard_sale' ? 'Yard sale: more offers, a coin cheaper. ' : '';
-      Text.draw(ctx, `${sale}Tools last the whole run.`, VIEW_W / 2, ROUTE_Y + ROUTE_H + 24, { size: 12, weight: 700, color: '#76462e', maxW: W });
-      s.offers.forEach((o, i) => {
-        const t = toolById(o.toolId)!;
-        const y = this.offerY + i * (OFFER_H + 8);
-        card(ctx, X, y, W, OFFER_H, o.sold ? '#e5f3dc' : '#fffaec');
-        Icons.draw(ctx, a, t.icon, X + 30, y + OFFER_H / 2, 36);
-        Text.draw(ctx, t.name, X + 56, y + 20, { size: 15, align: 'left' });
-        const tag = t.kind === 'charge' ? 'one use' : 'all run';
-        Text.draw(ctx, tag, X + 62 + Text.width(ctx, t.name, 15), y + 21, { size: 10, weight: 700, color: t.rarity === 'rare' ? '#8b4fb8' : '#76462e', align: 'left' });
-        let ty = y + 40;
-        for (const line of Text.wrap(ctx, (r.onlyBig && t.bigBlurb) || t.blurb, W - 150, 12).slice(0, 2)) {
-          Text.draw(ctx, line, X + 56, ty, { size: 12, weight: 600, align: 'left', color: '#4a3a46' });
-          ty += 16;
-        }
-        // Builds: say what it goes with that this run already has.
-        const pairs = r.pairsHeld(t.id).map(pairName);
-        if (pairs.length) Text.draw(ctx, `Goes with ${pairs.join(', ')}`, X + 56, y + OFFER_H - 12, { size: 11, align: 'left', color: '#3c8545', maxW: W - 150 });
-      });
-    } else {
-      const many = r.choicesAt().length > 1;
-      Text.draw(ctx, r.isFinal ? 'The final stop' : many ? `Pick stop ${s.stop + 1} of ${r.stopCount}` : `Stop ${s.stop + 1} of ${r.stopCount}`, X + 4, ROUTE_Y + ROUTE_H + 26, { size: 13, color: '#76462e', align: 'left' });
-    }
+    const many = r.choicesAt().length > 1;
+    Text.draw(ctx, r.isFinal ? 'The final stop' : many ? `Pick stop ${s.stop + 1} of ${r.stopCount}` : `Stop ${s.stop + 1} of ${r.stopCount}`, X + 4, ROUTE_Y + ROUTE_H + 26, { size: 13, color: '#76462e', align: 'left' });
     // Tools held.
     let y = this.toolsY;
     Text.draw(ctx, 'Your tools', X + 4, y + 10, { size: 13, color: '#76462e', align: 'left' });
@@ -339,9 +273,4 @@ export class RunEndScreen implements Screen {
   pointerUp(p: Point): void {
     this.buttons.up(p);
   }
-}
-
-/** What a tool's pair is called: a tool, a house rule or a route badge. */
-function pairName(id: string): string {
-  return toolById(id)?.name ?? trinketById(id)?.name ?? STOP_TAGS.find((t) => t.id === id)?.name ?? id;
 }
