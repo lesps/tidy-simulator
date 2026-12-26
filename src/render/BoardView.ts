@@ -449,7 +449,7 @@ export class BoardView {
    * bigger the fewer there are; things that have landed peek out of the basket.
    */
   private wantTarget(b: Basket, slot: number): WantSpot {
-    if (b.category !== undefined) return this.sortingSpot(b, slot);
+    if (this.signed(b) !== undefined) return this.sortingSpot(b, slot);
     const inside = b.wants.map((_, i) => i).filter((i) => this.landed(b, i));
     const wanted = b.wants.map((_, i) => i).filter((i) => !this.landed(b, i));
     const at = inside.indexOf(slot);
@@ -471,6 +471,11 @@ export class BoardView {
     const j = at - first;
     const back = j >= 3;
     return { x: ((j % 3) - 1) * 19 * k + (back ? 9 * k : 0), y: (back ? -40 : -33) * k, size: 25 * k };
+  }
+
+  /** The category on a basket's sign. A basket of one of the older rooms' own groups has none: it shows pictures. */
+  private signed(b: Basket): string | undefined {
+    return b.category !== undefined && kitchenCategorySign(b.category) !== undefined ? b.category : undefined;
   }
 
   /** The word on a sorting basket's sign. */
@@ -629,7 +634,7 @@ export class BoardView {
     }
     for (const b of this.rowBaskets()) {
       if (b.isFull) continue;
-      if (b.category !== undefined) {
+      if (this.signed(b) !== undefined) {
         const x = this.basketX(b.id);
         if (Math.abs(p.x - x) < this.layout.basketGap / 2 && p.y < this.layout.basketBaseY + 12) return { type: 'basket', basket: b.id, at: { x, y: this.layout.basketBaseY } };
         continue;
@@ -912,8 +917,9 @@ export class BoardView {
       ctx.beginPath();
       ctx.ellipse(x, L.basketBaseY - 0.5, 34 * L.basketK, 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      if (b.category !== undefined) {
-        this.drawSorting(ctx, b, b.category, x, y, closing ? this.now - closingAt! : null);
+      const cat = this.signed(b);
+      if (cat !== undefined) {
+        this.drawSorting(ctx, b, cat, x, y, closing ? this.now - closingAt! : null);
         ctx.globalAlpha = 1;
         continue;
       }
@@ -1172,7 +1178,7 @@ export class BoardView {
 
   /** The level's baskets each ask for one category. */
   get sorting(): boolean {
-    return this.level.queue.baskets.length > 0 && this.level.queue.baskets.every((b) => b.category !== undefined);
+    return this.level.queue.baskets.length > 0 && this.level.queue.baskets.every((b) => this.signed(b) !== undefined);
   }
 
   drawTag(ctx: CanvasRenderingContext2D, word: string, x: number, y: number): void {

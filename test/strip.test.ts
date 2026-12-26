@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Level } from '../src/core/Level';
 
-const ctx: Record<string | symbol, unknown> = new Proxy({}, { get: (t: Record<string | symbol, unknown>, k) => (k in t ? t[k] : () => ({ data: new Uint8ClampedArray(4) })), set: (t, k, v) => ((t[k] = v), true) });
+const ctx: Record<string | symbol, unknown> = new Proxy({}, { get: (t: Record<string | symbol, unknown>, k) => (k in t ? t[k] : () => ({ data: new Uint8ClampedArray(4), width: 20, addColorStop() {} })), set: (t, k, v) => ((t[k] = v), true) });
 beforeAll(() => {
   const el = () => ({ style: {}, width: 0, height: 0, getContext: () => ctx });
   Object.assign(globalThis, { document: { createElement: el, addEventListener() {}, visibilityState: 'visible', body: { append() {} } }, matchMedia: () => ({ matches: false }), window: globalThis, location: { search: '' } });
@@ -107,5 +107,23 @@ describe('the shelf', () => {
     expect(row()).toEqual([0, 2]);
     b.update(4);
     expect(row()).toEqual([1, 2]);
+  });
+
+  it('puts signs only on baskets that have a sign word: others show what they want as pictures', async () => {
+    const { BoardView } = await import('../src/render/BoardView');
+    const { AssetLoader } = await import('../src/render/AssetLoader');
+    const { CATALOG } = await import('../src/data/catalog');
+    const signs = (cat: string) => {
+      const lv = Level.fromSpec({ trayCapacity: 5, window: 1, items: [{ id: 0, kind: 'apple', x: 0.5, y: 0.5, z: 0, r: 0.05 }], categories: { apple: cat }, baskets: [[`cat:${cat}`]] });
+      const b = new BoardView(new AssetLoader('/', CATALOG), lv);
+      const words: string[] = [];
+      b.drawSign = (_c, word) => void words.push(word);
+      b.update(1);
+      b.draw(ctx as unknown as CanvasRenderingContext2D);
+      return words;
+    };
+    expect(signs('fruit')).toEqual(['Fruit']);
+    // The Living room's own groups have only a long name.
+    expect(signs('play')).toEqual([]);
   });
 });
