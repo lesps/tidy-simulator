@@ -2,6 +2,7 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json' with { type: 'json' };
+import { OFFLINE_GLOBS } from './scripts/offline';
 
 export default defineConfig({
   // GitHub Pages serves the site under /<repo>/.
@@ -11,7 +12,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png', 'icons/*.svg'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,json,webmanifest}', 'icons/*.png', 'fonts/*.woff2', 'art/**/*@*x.png'], maximumFileSizeToCacheInBytes: 6 * 1024 * 1024 },
+      workbox: { globPatterns: OFFLINE_GLOBS, maximumFileSizeToCacheInBytes: 6 * 1024 * 1024 },
       manifest: {
         name: 'Tidy Simulator',
         short_name: 'Tidy',
