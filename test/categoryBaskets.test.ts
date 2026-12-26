@@ -11,7 +11,7 @@ import { buildBigStop } from '../src/gen/BigStop';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { KITCHEN } from '../src/data/rooms';
 import { TOOLS } from '../src/data/tools';
-import { LONG_EASIER, Run, SMALL_HARDER, SORT_LONG_EASIER, SORT_SMALL_HARDER } from '../src/run/Run';
+import { DEEP_CLEAN_HARDER, LONG_EASIER, Run, SMALL_HARDER, SORT_LONG_EASIER, SORT_SMALL_HARDER } from '../src/run/Run';
 import { TURNED_SET } from '../src/data/kitchenAngled';
 
 const man = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
@@ -125,5 +125,17 @@ describe('difficulty with sorting baskets', () => {
     expect(t(['quick_tidy'], true) - t(['quick_tidy'], false)).toBeCloseTo(SORT_SMALL_HARDER - SMALL_HARDER);
     expect(t(['long_lease'], true) - t(['long_lease'], false)).toBeCloseTo(LONG_EASIER - SORT_LONG_EASIER);
     expect(t([], true)).toBeCloseTo(t([], false));
+  });
+});
+
+describe('house rules in the big Kitchen', () => {
+  const base = { seed: 'h', perk: null, areas: KITCHEN.areas, pool: [], big: 'kitchen:counter', only: true, plans: ['a'], turned: true, turnedSet: TURNED_SET, sorting: true };
+  it('Deep clean makes the Kitchen harder for its workload', () => {
+    const t = (trinkets: string[]) => Run.start({ ...base, trinkets }).profileFor().t;
+    expect(t(['deep_clean']) - t([])).toBeCloseTo(DEEP_CLEAN_HARDER);
+  });
+
+  it('Look-alikes adds no workload while it does nothing in the Kitchen', () => {
+    expect(Run.start({ ...base, trinkets: ['look_alikes'] }).heat).toBe(0);
   });
 });

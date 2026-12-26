@@ -612,11 +612,12 @@ describe('spring cleaning', () => {
   it('adds workload on top of the house rules: harder stops, more coins, and keepsakes past workload 8', () => {
     const base = Run.start({ seed: 's', trinkets: ['small_tray', 'narrow_counter', 'quick_tidy', 'deep_clean', 'look_alikes'], perk: null, areas: KITCHEN.areas, pool: [] });
     const spring = Run.start({ seed: 's', trinkets: ['small_tray', 'narrow_counter', 'quick_tidy', 'deep_clean', 'look_alikes'], perk: null, areas: KITCHEN.areas, pool: [], spring: 4 });
-    expect(base.heat).toBe(8);
-    expect(spring.heat).toBe(12);
-    expect(spring.multiplier).toBeCloseTo(coinMultiplier(12));
+    // Look-alikes adds no workload until the Kitchen has look-alikes to add.
+    expect(base.heat).toBe(7);
+    expect(spring.heat).toBe(11);
+    expect(spring.multiplier).toBeCloseTo(coinMultiplier(11));
     expect(spring.profileFor(1).t).toBeGreaterThan(base.profileFor(1).t);
-    expect(Run.fromState(spring.toState(), AREAS)!.heat).toBe(12);
+    expect(Run.fromState(spring.toState(), AREAS)!.heat).toBe(11);
     const m = new Meta(new MemoryStore());
     expect(m.awardKeepsakes('kitchen:counter', 3, 12)).toBe(7);
   });

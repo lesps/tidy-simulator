@@ -5,6 +5,9 @@ import { Modifier } from '../run/Modifier';
  * Their heat, shown to players as workload, sums and sets the coin multiplier. A new one is one
  * entry here plus a house plan node.
  */
+/** How much harder Deep clean makes a stop, on the difficulty curve. */
+export const DEEP_CLEAN_HARDER = 0.06;
+
 export const TRINKETS: readonly Modifier[] = [
   {
     id: 'long_lease',
@@ -45,7 +48,10 @@ export const TRINKETS: readonly Modifier[] = [
     name: 'Deep clean',
     short: 'Piles go two layers deeper',
     blurb: 'Piles stack two layers deeper.',
+    bigBlurb: 'The Kitchen is messier: more to dig out of turn, less room to spare in the tray.',
     heat: 1,
+    // The big Kitchen's heaps are drawn, so there it's a harder stop.
+    config: (c) => ({ ...c, hardness: c.hardness + DEEP_CLEAN_HARDER }),
     profile: (p) => ({ ...p, depthCap: p.depthCap + 2, stackMax: p.stackMax + 2, stackRate: Math.min(0.8, p.stackRate + 0.15) }),
   },
   {
@@ -53,7 +59,9 @@ export const TRINKETS: readonly Modifier[] = [
     name: 'Look-alikes',
     short: 'More muffins, mugs and other varieties',
     blurb: 'More muffins, mugs and other varieties side by side.',
-    heat: 1,
+    bigBlurb: 'Does nothing in the Kitchen yet, so it adds no workload.',
+    // No workload until the Kitchen has look-alikes for it to add.
+    heat: 0,
     profile: (p) => ({ ...p, varietyRate: p.varietyRate + 0.3 }),
   },
   {
