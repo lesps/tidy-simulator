@@ -288,6 +288,13 @@ export class Meta {
     return true;
   }
 
+  /** Hangs a charm, or takes it off if it's on. A full rail swaps the last one hung for it, so it always goes on. */
+  wear(id: string): boolean {
+    const eq = this.data.equipped;
+    if (!eq.includes(id) && this.trinkets.includes(id) && eq.length >= this.slots) eq.length = this.slots - 1;
+    return this.toggleTrinket(id);
+  }
+
   setPerk(id: string | null): void {
     this.data.perk = id && this.perks.includes(id) ? id : null;
     this.save();

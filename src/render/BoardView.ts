@@ -320,6 +320,9 @@ export class BoardView {
     this.drag = null;
   }
 
+  /** How far the shelf and the tray have slid out of sight, 0 to 1, leaving the room to itself. */
+  away = 0;
+
   /** Skips the settling in: the room is there whole from its first frame. */
   settle(): void {
     this.introAt = -1e9;
@@ -610,8 +613,16 @@ export class BoardView {
   draw(ctx: CanvasRenderingContext2D): void {
     // A room that's dragged up slides its top under the basket row, so the baskets go over it.
     this.drawPile(ctx);
-    this.drawBaskets(ctx);
-    this.drawTray(ctx);
+    if (this.away < 1) {
+      ctx.save();
+      ctx.translate(0, -this.away * (ROOM_WINDOW.top + this.bleed.top + 24));
+      this.drawBaskets(ctx);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(0, this.away * 190);
+      this.drawTray(ctx);
+      ctx.restore();
+    }
     for (const f of this.animator.all()) {
       const { p, size } = f.position(this.now);
       const s = this.assets.get(f.kind);

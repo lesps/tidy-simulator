@@ -4,6 +4,8 @@ export interface TextStyle {
   size?: number;
   color?: string;
   outline?: string;
+  /** How thick the outline is, both sides together; 4 unless said. */
+  outlineW?: number;
   align?: CanvasTextAlign;
   weight?: number;
   /** Widest the text may be; a longer line is drawn a little smaller so it fits. */
@@ -25,7 +27,7 @@ export const Text = {
     ctx.textBaseline = 'middle';
     if (style.outline) {
       ctx.strokeStyle = style.outline;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = style.outlineW ?? 4;
       ctx.lineJoin = 'round';
       ctx.strokeText(text, x, y);
     }

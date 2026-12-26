@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.0 (2026-12-26)
+
+- The title, the third step of the menu redesign: the house fills the screen, with one button and a door to each side of it. Play goes in through the Kitchen's window, straight into the room. With a run waiting it reads Carry on, and a small New run sits above it.
+- House rules are charms in a drawer from the left. A tap hangs one on the rail, another takes it off, and a full rail swaps with the last one hung. The line below says what it does, with the workload and what coins are worth for it. Head starts and spring cleaning are there too. Charms, hooks, head starts and spring cleaning levels not owned yet are bought in the drawer: a tap shows the price, a tap on the price buys. It takes the place of the Plan your run page.
+- A run's end is the room itself. A tidy room is left alone, with its stars and the keepsakes flying to the house; a lost one says how many baskets were left. Play again or New run is one tap, and the charms and the house are beside it. A lost room that an Undo, a Second chance or a Second wind could still save waits for it, even after New run, until something is put away in the new room.
+- A run with nothing left to save it is settled as it ends, so closing the app on the last screen loses nothing. The separate Run over page is gone, and giving up a run goes home.
+- The house's Kitchen window shows the Kitchen as it's played, tidy once all three of its layouts have a keepsake. Rooms waiting to be redrawn show plain curtains.
+
 ## 0.24.0 (2026-12-26)
 
 - The shop is a market stall that rolls up over the room, the second step of the menu redesign. It takes the place of the break card and the shop page: finish a part and the coins count in with the tools on the shelf, and one tap on Keep tidying goes back to the room, which never left the screen.

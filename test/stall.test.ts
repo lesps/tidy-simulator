@@ -84,7 +84,7 @@ describe('the stall', () => {
     const g = app.screen;
     expect(g.constructor.name).toBe('GameScreen');
     expect(g.stall).toBeTruthy();
-    expect(g.overlay).toBeNull();
+    expect(g.end).toBeNull();
     const left = g.level.pile.size;
     go(app);
     expect(app.screen).toBe(g);
