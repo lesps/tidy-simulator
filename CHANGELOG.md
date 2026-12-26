@@ -7,6 +7,8 @@
 - It sits just under the basket shelf and drags up far enough to bring its lowest things clear of the tray.
 - Nothing free to take hides more than four fifths behind the things standing in front of it: such things are left out (about 25 per plan, listed for the art side in `tidy-game/build/turned-hidden-slots.json`). With fewer and better shown things the room is a little easier, so it starts harder (`TURNED_HARDER`): plain runs win about 45% to 55% in the simulation, about 236 moves a clear.
 - Leaned things now turn the right way at the turned camera: the art turns them counter-clockwise, the canvas clockwise.
+- The title's Kitchen window, which Play goes in through, shows the turned room, messy or tidy. The end of a run already shows the room itself.
+- On a wide computer window the title's sky no longer fills the screen by growing until the sky and trees are cut off: it grows at most a fifth past what its height needs, and its sky and lawn run on past its sides (`drawSky`). Phones look as before.
 
 ## 0.26.0 (2026-12-26)
 

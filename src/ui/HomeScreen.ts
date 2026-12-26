@@ -173,12 +173,42 @@ export class HomeScreen implements Screen {
   }
 }
 
-/** The art's sky and lawn, out to the screen's edges. */
+/** The title's sky and lawn, as 32 bands down the art's height away from its sun and trees, to run it on sideways. */
+const SKY_BANDS = ['#cde5f9', '#d0e6fa', '#d2e8fa', '#d5e9fb', '#d7eafb', '#daecfb', '#dcedfc', '#dfeefc', '#e1f0fd', '#e4f1fd', '#e6f2fe', '#e9f4fe', '#ebf5fe', '#edf6ff', '#eef7ff', '#eef7ff', '#eef7ff', '#eef7ff', '#eef7ff', '#eef7ff', '#e6f3f4', '#c4e1c1', '#bfdebb', '#c2e39a', '#bbe08e', '#b4dc87', '#acd781', '#a4d27b', '#9ecd76', '#96c972', '#8dc36a', '#87bd67'];
+/** How much wider than its height needs the art may be drawn to fill a wide screen, cropping sky and lawn. */
+export const SKY_STRETCH = 1.2;
+/** How far into the art its sides fade into the sky and lawn run on past them. */
+const SKY_FADE = 36;
+
+/**
+ * The art's sky and lawn, out to the screen's edges. On a phone it covers the screen; on a screen much
+ * wider than tall (a computer), it is drawn no more than `SKY_STRETCH` times larger than its height needs,
+ * so its sky and trees stay in view, and its sky and lawn run on past its sides.
+ */
 export function drawSky(ctx: CanvasRenderingContext2D, app: App, bleed?: Insets): void {
   const b = bleed ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const w = VIEW_W + b.left + b.right;
   const h = FRAME_H + b.top + b.bottom;
   const bg = app.assets.get('ui_title_bg');
-  const k = Math.max(w / 360, h / 640);
-  bg.draw(ctx, -b.left + (w - 360 * k) / 2, -b.top + h - 640 * k, k);
+  const kh = h / 640;
+  const k = Math.max(kh, Math.min(w / 360, kh * SKY_STRETCH));
+  const x = -b.left + (w - 360 * k) / 2;
+  // Any crop is taken more from the lawn than the sky, so the sun stays.
+  const y = -b.top + (h - 640 * k) * 0.35;
+  bg.draw(ctx, x, y, k);
+  if (x <= -b.left) return;
+  const band = (640 * k) / SKY_BANDS.length;
+  for (const [i, c] of SKY_BANDS.entries()) {
+    const top = y + i * band - 0.5;
+    const tall = i === SKY_BANDS.length - 1 ? h + b.top - top + 1 : band + 1;
+    for (const [from, to] of [[x, x + SKY_FADE], [x + 360 * k, x + 360 * k - SKY_FADE]] as const) {
+      const g = ctx.createLinearGradient(from, 0, to, 0);
+      g.addColorStop(0, c);
+      g.addColorStop(1, `${c}00`);
+      ctx.fillStyle = g;
+      const left = from < to ? -b.left - 1 : to;
+      const right = from < to ? to : -b.left + w + 1;
+      ctx.fillRect(left, i === 0 ? -b.top - 1 : top, right - left, i === 0 ? tall + (top + b.top) + 1 : tall);
+    }
+  }
 }
