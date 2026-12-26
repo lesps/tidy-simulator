@@ -147,6 +147,26 @@ describe('the house up close', () => {
     expect(app.meta.data.bought).toEqual([]);
   });
 
+  it('a tap on a window says which room it is, on a card that stays on screen and clear of the window', async () => {
+    const { app, yard } = await house();
+    const { openingOf, YARD_VIEW } = await import('../src/render/Cottage');
+    const { RUN_ROOMS } = await import('../src/data/rooms');
+    app.meta.roomReady = () => true;
+    app.meta.data.bought.push(...RUN_ROOMS.map((r) => `room_${r.id}`));
+    for (const room of RUN_ROOMS) {
+      yard.picked = null;
+      const o = openingOf(room.id, YARD_VIEW)!;
+      press(app, o.x + o.w / 2, o.y + o.h / 2);
+      frame(app, 3);
+      expect(yard.picked?.room.id).toBe(room.id);
+      const b = yard.bubble(yard.picked);
+      expect(b.x).toBeGreaterThanOrEqual(12);
+      expect(b.x + b.w).toBeLessThanOrEqual(348);
+      expect(b.y).toBeGreaterThanOrEqual(44);
+      expect(b.y + b.h <= o.y || b.y >= o.y + o.h).toBe(true);
+    }
+  });
+
   it('a room with a second look already owned still changes to it with a tap', async () => {
     const { app, yard } = await house();
     const { RUN_ROOMS } = await import('../src/data/rooms');

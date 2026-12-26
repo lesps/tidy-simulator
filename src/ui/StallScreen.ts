@@ -1,25 +1,32 @@
-import { Insets, Point, VIEW_W } from '../render/Layout';
-import { wallOf } from '../render/Paint';
+import { Cottage, SKY_TOP, STALL_VIEW } from '../render/Cottage';
+import { Faces, movementFor } from '../render/Faces';
+import { Insets, Point } from '../render/Layout';
+import { Motion } from '../render/Motion';
 import type { Run } from '../run/Run';
 import type { App } from './App';
+import { cottageScene } from './HouseView';
 import { Screen } from './Screen';
 import { RunMode } from './PlayMode';
 import { RoomControls } from './RoomControls';
-import { Stall, STALL_BAR, STALL_TOP } from './Stall';
+import { Stall, STALL_BAR } from './Stall';
 
 /** The stall between two rooms, set up on the lawn: there's no room in progress to roll it up over. */
 export class StallScreen implements Screen {
   readonly tall = true;
   bleed?: Insets;
-  /** The wall it fills its top with runs on up behind the phone's status bar. */
-  readonly barColor = wallOf(undefined);
+  /** Its sky runs on up behind the phone's status bar. */
+  readonly barColor = SKY_TOP;
   readonly stall: Stall;
   readonly controls: RoomControls;
+  private readonly cottage = new Cottage([STALL_VIEW]);
+  private readonly faces: Faces;
+  private now = 0;
 
   constructor(
     private readonly app: App,
     run: Run,
   ) {
+    this.faces = new Faces(movementFor(app.meta.data.movement, Motion.reduced));
     this.stall = new Stall({
       run,
       assets: app.assets,
@@ -50,18 +57,15 @@ export class StallScreen implements Screen {
   }
 
   update(now: number): void {
+    this.now = now;
+    this.faces.tick(now);
     this.controls.update(now);
     if (!this.controls.paused) this.stall.update(now);
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
-    const b = this.bleed ?? { top: 0, right: 0, bottom: 0, left: 0 };
-    ctx.fillStyle = wallOf(undefined);
-    ctx.fillRect(-b.left - 2, -b.top - 2, VIEW_W + b.left + b.right + 4, 700 + b.top + b.bottom);
-    // The lawn shows above the awning, so the stall stands on it.
-    const bg = this.app.assets.get('ui_title_bg');
-    const k = (VIEW_W + b.left + b.right) / VIEW_W;
-    bg.draw(ctx, -b.left, STALL_TOP + 40 - bg.h * k, k);
+    // The cottage stands a little way behind it.
+    this.cottage.draw(ctx, cottageScene(this.app, STALL_VIEW, this.faces, this.now), this.bleed);
     this.stall.bare = this.controls.paused;
     this.stall.draw(ctx, this.bleed);
     this.controls.draw(ctx, true);

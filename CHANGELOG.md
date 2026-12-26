@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.32.0 (2026-12-26)
+
+- A new home: one plump cottage on a hill in place of the dollhouse, with a path from its door down to Play. Every room has a window of its own shape; only the open ones have a light on. A wide window shows more meadow, trees and fence, not a bigger picture.
+- Keepsakes are flowers. An open room has a window box, and each of its three keepsakes blooms in it, on the title too. A new one opens as you come back.
+- Up close, a tap on a window shows the room's picture, its name and its three keepsakes on one card, with small arrows when it has more than one look. Windows, the gear and the recipe box are all at least 44 points to tap on the smallest phone.
+- The stall between two rooms stands in front of the cottage. The sun looks at your finger and the smoke drifts, as far as Movement lets them (Lots).
+- The scene is drawn by the game (`src/render/Cottage.ts`); what stays still is kept as one picture, so a frame of the title costs about a millisecond on a computer. Not yet timed on a phone.
+
 ## 0.31.2 (2026-12-26)
 
 - The tests play the same rooms and property cases on every machine, with the finger's clock standing still (`src/core/outside.ts`, `test/setup.ts`). Before, each run of the tests made new rooms and timed drags by the real clock, so a change could pass on its pull request and fail on main, which is what kept 0.31.0 and 0.31.1 from going live. `ROOMS=2 npm test` plays another set of rooms.

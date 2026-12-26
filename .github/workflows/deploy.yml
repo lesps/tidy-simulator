@@ -11,8 +11,9 @@ permissions:
   pages: write
   id-token: write
 
+# One release at a time. Pull requests queue apart, so they never push a waiting release out of the line.
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
   cancel-in-progress: false
 
 jobs:

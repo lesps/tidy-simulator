@@ -45,5 +45,7 @@ Since 0.13.0 rooms are drawn from above: backdrops and furniture carry `view: "t
 
 ## House
 
+Since 0.32.0 the title and the house are a cottage drawn in code (`src/render/Cottage.ts`); the pictures below are only for `?flat`. `ui_window_kitchen_messy` and `_tidy` still show through the Kitchen's window and on its card.
+
 `ui_house_shell` (360x520, 8 transparent openings of `slotSize` at `slots`) is the house the home screen and Your house draw, with each room's backdrop and furniture drawn into its opening. Rooms not opened show `ui_room_closed` (curtains) with the lock on top. The title screen draws `ui_title_bg` full screen and `ui_logo` at the top; layout in the art folder's `title-screen.md`. The old `ui_house_frame` and `before_`/`after_` scenes were removed in 0.12.1.
 
