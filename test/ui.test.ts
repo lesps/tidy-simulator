@@ -411,7 +411,8 @@ describe('screens', () => {
     const g = screenOf(app);
     frame(app, 30);
     const board = g.board;
-    const twoWay = () => g.level.pile.freeItems().find((it: { id: number }) => g.level.destinations(it.id).length >= 2);
+    // A thing in front may be drawn over the middle of a free thing behind it, and a tap lifts the picture on top: tap one whose middle is its own.
+    const twoWay = () => g.level.pile.freeItems().find((it: { id: number }) => g.level.destinations(it.id).length >= 2 && board.targetAt(board.itemPoint(it))?.id === it.id);
     for (let i = 0; i < 60 && !twoWay() && !g.level.isComplete; i++) {
       move(g);
       frame(app, 12);
