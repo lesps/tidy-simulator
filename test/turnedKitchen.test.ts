@@ -64,11 +64,13 @@ describe('the big Kitchen at the turned camera', () => {
   it('is its own room, clears, and every thing can be brought between the shelf and the tray', () => {
     for (const { plan, stop } of stops) {
       expect(stop.spec.backdrop?.sprite).toBe(`trn_kitchen_plan_${plan}_room`);
+      // Its floor runs on below the art in strips whose boards line up.
+      expect(stop.spec.backdrop?.floor).toBe(106);
       expect(stop.spec.items.length).toBeGreaterThan(200);
       expect(replay(stop.spec, stop.witness)).not.toBeNull();
       const lv = Level.fromSpec(stop.spec);
-      // Across: the whole plan, 640 wide, dragged 280 on a 360 screen.
-      expect(stop.spec.width).toBe(640);
+      // Across: the whole plan, shown 1.12 times larger.
+      expect(stop.spec.width).toBe(Math.round(640 * 1.12));
       for (const it of stop.spec.items) {
         const box = drawnBox(lv.pile.get(it.id)!, art(it.look ?? it.kind));
         // Under the shelf at the top of the room, and up out from behind the tray at full drag.
@@ -86,6 +88,16 @@ describe('the big Kitchen at the turned camera', () => {
       const free = all.filter((it) => lv.pile.blockersOf(it.id).length === 0);
       for (const it of free) expect(shownShare(it, all, []), `${it.kind} at ${it.x.toFixed(2)},${it.y.toFixed(2)}`).toBeGreaterThanOrEqual(0.2);
     }
+  });
+
+  it('shows things no smaller than the square-on room did', () => {
+    const square = buildBigStop('size:a', curve.profileAt(0.5), art, { plan: 'a' });
+    const median = (stop: typeof square) => {
+      const lv = Level.fromSpec(stop.spec);
+      const px = lv.pile.items().map((it) => { const b = drawnBox(it, art(it.look ?? it.kind)); return Math.max(b.right - b.left, b.bottom - b.top); }).sort((a, b) => a - b);
+      return px[Math.floor(px.length / 2)]!;
+    };
+    for (const { stop } of stops) expect(median(stop)).toBeGreaterThanOrEqual(median(square) - 1);
   });
 
   it('shows turned things as drawn: not leaned, flipped or squashed', () => {

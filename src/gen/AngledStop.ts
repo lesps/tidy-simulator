@@ -246,7 +246,7 @@ export type Bundles = Record<string, { base: string; count: number }>;
 
 export interface AngledArt {
   /** The room's backdrop: a file wider and taller than the room by its bleed (left, top). */
-  background?: { id: string; bleed: [number, number]; scale?: number };
+  background?: { id: string; bleed: [number, number]; scale?: number; floor?: number };
   /** How wide the room is, when it isn't 640. */
   width?: number;
   /** Drawn this much larger than the art: things and furniture alike, so their sizes keep to each other. */
@@ -404,7 +404,7 @@ export function buildTargetStop(
   const holds = (p: AngledArt['pieces'][number]) => p.split || 'inside' in p.surfaces;
   const empty = new Set(art.pieces.filter((p) => holds(p) && !used.has(p.name)).map((p) => p.layers[0]!.id));
   if (empty.size) stop.spec.furniture = (stop.spec.furniture ?? []).filter((f) => !empty.has(f.sprite));
-  if (art.background) stop.spec.backdrop = { sprite: art.background.id, x: -art.background.bleed[0], y: -art.background.bleed[1], ...(art.background.scale ? { scale: art.background.scale } : {}) };
+  if (art.background) stop.spec.backdrop = { sprite: art.background.id, x: -art.background.bleed[0], y: -art.background.bleed[1], ...(art.background.scale ? { scale: art.background.scale } : {}), ...(art.background.floor ? { floor: art.background.floor } : {}) };
   return stop;
 }
 
@@ -429,7 +429,7 @@ export function planArea(
   width = 640,
   lowest = CAMERA.floorY + 20,
   /** Shown this much larger, with the art's y 580 (the tray's top) drawn at `bottom`: things then reach down behind the tray. */
-  frame: { zoom?: number; bottom?: number; below?: number; search?: boolean; top?: number; leastShown?: number } = {},
+  frame: { zoom?: number; bottom?: number; below?: number; search?: boolean; top?: number; leastShown?: number; floor?: number } = {},
 ): { target: AngledTarget; art: AngledArt } {
   const plan = data.plans[key]!;
   const lens = data.camera ? lensFrom(data.camera) : SQUARE_ON;
@@ -463,7 +463,7 @@ export function planArea(
   const [bx, by] = plan.room.topLeft;
   return {
     target: { slots },
-    art: { pieces, width: Math.round(width * k), zoom: k, ...(below !== STRIP ? { below } : {}), ...(frame.search ? { search: true } : {}), ...(frame.top !== undefined ? { top: frame.top } : {}), ...(frame.leastShown ? { leastShown: frame.leastShown } : {}), ...(data.bundles ? { bundles: data.bundles } : {}), ...(data.camera?.theta !== undefined ? { lens } : {}), background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}) } },
+    art: { pieces, width: Math.round(width * k), zoom: k, ...(below !== STRIP ? { below } : {}), ...(frame.search ? { search: true } : {}), ...(frame.top !== undefined ? { top: frame.top } : {}), ...(frame.leastShown ? { leastShown: frame.leastShown } : {}), ...(data.bundles ? { bundles: data.bundles } : {}), ...(data.camera?.theta !== undefined ? { lens } : {}), background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}), ...(frame.floor ? { floor: frame.floor } : {}) } },
   };
 }
 
@@ -494,12 +494,14 @@ export const QUICK_ROOM = [80, 480, 900, { zoom: 1.25, bottom: 680, below: 420, 
 export const LEAST_SHOWN = 0.2;
 
 /**
- * The big room at the turned camera: a whole plan as drawn, with no zoom (its things are already drawn
- * bigger). The art is drawn 40 px higher than its own frame, so its first things sit just under the shelf
- * (which ends at 102) and the room's painted floor still reaches the screen's bottom edge when it is
- * dragged up as far as its lowest things need, to bring them clear of the tray (at 590).
+ * The big room at the turned camera: a whole plan, shown 1.12 times larger so its things are no smaller on
+ * screen than the square-on room's (they're drawn 15% bigger, but that room is shown 1.25 times larger).
+ * The art's y 150, where its first things are, is drawn just under the shelf (which ends at 102), and the
+ * room runs on under the tray as far as its lowest things need to come clear of it (at 590). Its floor
+ * runs on below the art with the boards lined up: they rise one to one, about 35.4 px apart across, so
+ * three boards down (106 px) they line up again.
  */
-export const TURNED_ROOM = [0, 640, 900, { zoom: 1, bottom: 540, below: 160, search: true, top: 106, leastShown: LEAST_SHOWN }] as const;
+export const TURNED_ROOM = [0, 640, 900, { zoom: 1.12, bottom: 592, below: 250, search: true, top: 106, leastShown: LEAST_SHOWN, floor: 106 }] as const;
 
 /** The smaller turned room (Quick tidy): the middle 480 of a plan. */
-export const TURNED_QUICK = [80, 480, 900, { zoom: 1, bottom: 540, below: 160, search: true, top: 106, leastShown: LEAST_SHOWN }] as const;
+export const TURNED_QUICK = [80, 480, 900, { zoom: 1.12, bottom: 592, below: 250, search: true, top: 106, leastShown: LEAST_SHOWN, floor: 106 }] as const;

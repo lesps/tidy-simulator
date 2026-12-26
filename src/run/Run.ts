@@ -140,7 +140,7 @@ export const BIG_UNITS = 4;
 /** How hard the big room is when it is the whole run, and how much harder a second one (Long lease). */
 export const BIG_T = 0.42;
 /** The turned Kitchen leaves out things hidden behind others, so it starts this much harder to match. */
-export const TURNED_HARDER = 0.07;
+export const TURNED_HARDER = 0.13;
 export const BIG_STEP = 0.05;
 /** The smaller cut of the room (Quick tidy) is easier for its size, so it's made this much messier on top. */
 export const SMALL_HARDER = 0.15;
