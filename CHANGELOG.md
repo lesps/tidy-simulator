@@ -2,7 +2,7 @@
 
 ## Unreleased (branch feature/kawaii-kitchen)
 
-- The kawaii Kitchen: all 112 things, the room in its three plans and the keepsakes, from the art side.
+- The kawaii Kitchen: all 112 things, the room in its three plans (about 280 things each) and the keepsakes, from the art side, with the room and furniture drawn at 4x. The apron goes with Cloths & sponges.
 - Faces on things in the room for everyone, not just with `?faces` (`?nofaces` hides them). A face sits where the art's anchor puts it, and the art says how many eggs (about a third) and sugar cookies (half) wear one. Faces cost no time worth measuring in the fullest view.
 - Categories fit the new pictures: the layer cake (once the cake stand), the berry pie and the four jellies are Cakes & desserts, the boiled egg (once the egg cup) is with the eggs in Dairy, and the colander is a cooking tool. A stop already under way keeps the categories it began with, and holding its basket shows them.
 - The art sync no longer loses the first turned plans' pictures when their folder is gone from the art side, and won't start while pictures the art manifest lists are missing.

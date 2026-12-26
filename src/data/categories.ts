@@ -30,7 +30,7 @@ export const KITCHEN_CATEGORIES: readonly Category[] = [
   { id: 'pans', sign: 'Pans', name: 'Pots & pans', kinds: ['frying_pan', 'saucepan', 'casserole'] },
   { id: 'baking', sign: 'Baking', name: 'Baking things', kinds: ['rolling_pin', 'measuring_cup', 'stand_mixer', 'muffin_tin', 'baking_tray', 'cutter_star', 'cutter_heart', 'cutter_gingerbread', 'cutter_fluted'] },
   { id: 'jars', sign: 'Jars', name: 'Jars, tins & spices', kinds: ['jar', 'honey_jar', 'cookie_jar', 'red_tea_tin', 'blue_tea_tin', 'green_tea_tin', 'paprika_jar', 'turmeric_jar', 'basil_jar', 'salt_shaker', 'pepper_shaker'] },
-  { id: 'cloths', sign: 'Cloths', name: 'Cloths & sponges', kinds: ['oven_mitt', 'dish_towel', 'sponge'] },
+  { id: 'cloths', sign: 'Cloths', name: 'Cloths & sponges', kinds: ['oven_mitt', 'dish_towel', 'sponge', 'apron'] },
 ];
 
 const OF = new Map<string, string>(KITCHEN_CATEGORIES.flatMap((c) => c.kinds.map((k) => [k, c.id] as const)));
