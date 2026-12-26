@@ -8,7 +8,7 @@ import { Rng } from '../gen/Rng';
 import { SessionState } from '../meta/PlaySession';
 import { Area } from '../meta/Room';
 import { makeRoute, RouteNode } from './Route';
-import { coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS, Modifier, RunConfig, springModifier } from './Modifier';
+import { BIG_LIMITS, coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS, Modifier, RunConfig, springModifier } from './Modifier';
 import { StopTally } from './Scorer';
 import { makeOffers, Offer, rerollCost } from './Shop';
 
@@ -107,6 +107,8 @@ export interface RunState {
   small?: boolean;
   /** Nothing has been put away in it yet: it can be swapped for another, or for the run before it, as if it never was. */
   fresh?: boolean;
+  /** How many of the tools that change the board (Bigger tray, Wider counter) the stop in progress already has. */
+  fitted?: { tray: number; window: number };
   /** The run's one free tool for a spotless third has been given. */
   heirloomGiven?: boolean;
 }
@@ -241,8 +243,17 @@ export class Run {
       ...(s.fresh === true ? { fresh: true } : {}),
       ...(s.heirloomGiven === true ? { heirloomGiven: true } : {}),
     };
+    if (state.level) {
+      // Before 0.23.1, what was bought at a break never reached the room in progress. In a run's first big
+      // room that is every one held, so those are still to be fitted.
+      const all = !state.big || state.stop > 0;
+      const n = (id: string) => (all ? (state.tools[id] ?? 0) : 0);
+      state.fitted = s.fitted && typeof s.fitted.tray === 'number' && typeof s.fitted.window === 'number' ? { ...s.fitted } : { tray: n('bigger_tray'), window: n('wider_counter') };
+    }
     if (state.status === 'playing' && !state.level) state.status = 'map';
-    return new Run(state);
+    const run = new Run(state);
+    if (state.big && !s.fitted && state.status === 'playing') run.fitLevel();
+    return run;
   }
 
   toState(): RunState {
@@ -364,15 +375,46 @@ export class Run {
   withTools(spec: LevelSpec): LevelSpec {
     return {
       ...spec,
-      trayCapacity: Math.max(spec.trayCapacity, Math.min(LIMITS.trayMax, spec.trayCapacity + this.held('bigger_tray'))),
-      window: Math.max(spec.window, Math.min(LIMITS.windowMax, spec.window + this.held('wider_counter'))),
+      trayCapacity: this.widen(spec.trayCapacity, this.held('bigger_tray'), this.most.tray),
+      window: this.widen(spec.window, this.held('wider_counter'), this.most.window),
     };
+  }
+
+  private widen(from: number, by: number, most: number): number {
+    return Math.max(from, Math.min(most, from + by));
+  }
+
+  /** The most tray slots and baskets that bought tools can take the stop to. */
+  private get most(): { tray: number; window: number } {
+    return this.isBig ? BIG_LIMITS : { tray: LIMITS.trayMax, window: LIMITS.windowMax };
+  }
+
+  /** Fits what was bought at a break into the stop in progress: more tray, more baskets, more undos. */
+  private fitLevel(): void {
+    const { level, fitted = { tray: 0, window: 0 } } = this.state;
+    if (!level) return;
+    const tray = this.held('bigger_tray');
+    const window = this.held('wider_counter');
+    level.level.trayCapacity = this.widen(level.level.trayCapacity, tray - fitted.tray, this.most.tray);
+    level.level.window = this.widen(level.level.window, window - fitted.window, this.most.window);
+    level.undos = this.held('undo');
+    this.state.fitted = { tray, window };
+  }
+
+  /** Whether buying a tool now would do anything: a board already as big as it gets has no use for another. */
+  private helps(id: string): boolean {
+    const { level, fitted = { tray: 0, window: 0 } } = this.state;
+    if (!this.state.midway || !level) return true;
+    if (id === 'bigger_tray') return level.level.trayCapacity + this.held(id) - fitted.tray < this.most.tray;
+    if (id === 'wider_counter') return level.level.window + this.held(id) - fitted.window < this.most.window;
+    return true;
   }
 
   beginStop(level: SessionState, layout?: number): void {
     if (this.state.status !== 'map') return;
     this.state.status = 'playing';
     this.state.level = level;
+    this.state.fitted = { tray: this.held('bigger_tray'), window: this.held('wider_counter') };
     this.state.scorer = null;
     if (layout === undefined) delete this.state.layout;
     else this.state.layout = layout;
@@ -567,6 +609,7 @@ export class Run {
     if (!this.canBuy(i)) return false;
     const o = this.state.offers[i]!;
     this.state.coins -= o.price;
+    o.paid = o.price;
     if (o.price === 0 && this.state.freebie) {
       delete this.state.freebie;
       // The rest of the shop goes back to its prices.
@@ -574,6 +617,23 @@ export class Run {
     }
     o.sold = true;
     this.state.tools[o.toolId] = this.held(o.toolId) + 1;
+    return true;
+  }
+
+  /** Gives a thing bought at this shop back for what it cost. A free one gives its free pick back too. */
+  giveBack(i: number): boolean {
+    const o = this.state.offers[i];
+    if (this.state.status !== 'shop' || !o?.sold || o.paid === undefined || this.held(o.toolId) <= 0) return false;
+    const left = this.held(o.toolId) - 1;
+    if (left > 0) this.state.tools[o.toolId] = left;
+    else delete this.state.tools[o.toolId];
+    this.state.coins += o.paid;
+    if (o.paid === 0 && o.free !== undefined) {
+      this.state.freebie = true;
+      for (const x of this.state.offers) if (x === o || !x.sold) [x.free, x.price] = [x.free ?? x.price, 0];
+    } else if (this.state.freebie) [o.free, o.price] = [o.free ?? o.price, 0];
+    o.sold = false;
+    delete o.paid;
     return true;
   }
 
@@ -593,6 +653,7 @@ export class Run {
     if (this.state.status !== 'shop') return;
     if (this.state.midway) {
       // Back to the stop in progress, where it was left.
+      this.fitLevel();
       delete this.state.midway;
       delete this.state.freebie;
       this.state.offers = [];
@@ -614,7 +675,7 @@ export class Run {
   }
 
   private rollOffers(): Offer[] {
-    const pool = TOOLS.filter((t) => this.state.pool.includes(t.id));
+    const pool = TOOLS.filter((t) => this.state.pool.includes(t.id) && this.helps(t.id));
     const part = this.state.midway ? `:${this.state.breaks ?? 0}` : '';
     const rng = Rng.fromString(`run:${this.state.seed}:shop:${this.state.stop}${part}:${this.state.rerolls}`);
     // A yard sale's offers come at the shop after the whole stop, not at its breaks.
