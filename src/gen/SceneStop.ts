@@ -630,14 +630,17 @@ export function categoryBasketsFor(
     // on a buried basket with the tray full; and the bigger categories more often.
     const waiting = ready.filter(([c]) => (parked.get(c) ?? 0) > 0);
     const at = ([c]: [string, number]) => (reach.get(c) ?? 0) + (parked.get(c) ?? 0);
-    let reachable = ready.filter((p) => at(p) > 0);
-    if (!reachable.length && !early && !unlocked()) {
+    const small = Math.round(cats.least + (cats.most - 2 - cats.least) * (claimed / total));
+    const reachable = ready.filter((p) => at(p) > 0);
+    // Nothing kept for now can make a proper basket: open the kept categories early rather than ask for scraps.
+    if (!early && !unlocked() && !ready.some((p) => at(p) >= Math.min(small, p[1]))) {
       early = true;
       return openBasket();
     }
     // Only when nothing left to open can be reached does a basket open that must be dug for.
     const pool = waiting.length ? waiting : reachable.length ? reachable : ready;
-    const weight = (p: [string, number]) => (at(p) >= Math.min(cats.least, p[1]) ? at(p) + 0.25 * p[1] : 0.2) + 0.01;
+    // A category that can only make a small basket now waits, where there's another to open.
+    const weight = (p: [string, number]) => (at(p) >= Math.min(small, p[1]) ? at(p) + 0.25 * p[1] : 0.05) + 0.01;
     let roll = rng.next() * pool.reduce((a, p) => a + weight(p), 0);
     const [cat] = pool.find((p) => (roll -= weight(p)) <= 0) ?? pool[pool.length - 1]!;
     const ids = choose(cat);

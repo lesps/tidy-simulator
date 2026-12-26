@@ -8,6 +8,10 @@ import { KITCHEN_TURNED } from '../src/data/kitchenAngled';
 import { kindsFor } from '../src/gen/SceneStop';
 import { buildBigStop } from '../src/gen/BigStop';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
+import { KITCHEN } from '../src/data/rooms';
+import { TOOLS } from '../src/data/tools';
+import { Run } from '../src/run/Run';
+import { TURNED_SET } from '../src/data/kitchenAngled';
 
 const man = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
 const art = (k: string) => man.items[k] ?? {};
@@ -38,7 +42,8 @@ describe('baskets that ask for a category and a number', () => {
       const sizes = spec.baskets.map((b) => b.length);
       const third = Math.floor(sizes.length / 3);
       const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-      expect(avg(sizes.slice(third))).toBeGreaterThan(avg(sizes.slice(0, third)));
+      // The middle of the room asks for more at a time than its start; its end mops up what's left.
+      expect(avg(sizes.slice(third, 2 * third))).toBeGreaterThan(avg(sizes.slice(0, third)));
       expect(Math.max(...sizes.slice(0, third))).toBeLessThanOrEqual(5);
       expect(Math.max(...sizes.slice(third))).toBeGreaterThanOrEqual(6);
     }
@@ -66,4 +71,29 @@ describe('baskets that ask for a category and a number', () => {
       expect(lv.overflows).toBe(0);
     }
   });
+});
+
+describe('the signs', () => {
+  it('has one word of at most 8 letters for each category, no two alike', () => {
+    const signs = KITCHEN_CATEGORIES.map((c) => c.sign);
+    expect(new Set(signs).size).toBe(signs.length);
+    for (const w of signs) expect(w).toMatch(/^[A-Z][a-z]{1,7}$/);
+  });
+});
+
+describe('a run keeps the basket rule it started with', () => {
+  const setup = { seed: 'sort', trinkets: [], perk: null, areas: KITCHEN.areas, pool: TOOLS.map((t) => t.id), big: 'kitchen:counter', only: true, plans: ['a'], turned: true, turnedSet: TURNED_SET };
+  const known = new Set(KITCHEN.areas.map((a) => a.id));
+  it('a new run sorts by category, through a save; a run from before keeps baskets of kinds', () => {
+    const r = Run.start({ ...setup, sorting: true });
+    expect(r.state.sorting).toBe(true);
+    expect(Run.fromState(JSON.parse(JSON.stringify(r.toState())), known)!.state.sorting).toBe(true);
+    expect(Run.fromState(JSON.parse(JSON.stringify(Run.start(setup).toState())), known)!.state.sorting).toBeUndefined();
+  });
+
+  it('builds an old run’s stops with baskets of kinds', () => {
+    const old = buildBigStop('kinds', curve.profileAt(0.4), art, { plan: 'b', turned: true, set: 2 });
+    expect(old.spec.categories).toBeUndefined();
+    expect(old.spec.baskets.every((b) => b.length === 3 && !b[0]!.startsWith(CATEGORY))).toBe(true);
+  }, 60000);
 });

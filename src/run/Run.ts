@@ -115,6 +115,8 @@ export interface RunState {
   turned?: boolean;
   /** Which set of turned plans it started on, from the second (0.28) on; a turned run without one keeps the first. */
   turnedSet?: number;
+  /** Its baskets ask for a category and a number (runs from 0.29 on); older runs keep baskets of kinds to the end. */
+  sorting?: boolean;
 }
 
 export interface RunSetup {
@@ -136,6 +138,8 @@ export interface RunSetup {
   turned?: boolean;
   /** Which set of turned plans. */
   turnedSet?: number;
+  /** Baskets ask for a category and a number. */
+  sorting?: boolean;
 }
 
 /** A big room is as long as this many short stops; a run with one has that many fewer rows less one. */
@@ -211,6 +215,7 @@ export class Run {
       ...(only && s.plans?.length ? { plans: areas.map((_, i) => s.plans![i % s.plans!.length]!) } : {}),
       ...(only && config.stops < BASE_STOPS ? { small: true } : {}),
       ...(only && s.turned ? { turned: true, ...(s.turnedSet ? { turnedSet: s.turnedSet } : {}) } : {}),
+      ...(only && s.turned && s.sorting ? { sorting: true } : {}),
     });
   }
 
@@ -257,6 +262,7 @@ export class Run {
       ...(s.heirloomGiven === true ? { heirloomGiven: true } : {}),
       ...(s.turned === true ? { turned: true } : {}),
       ...(s.turned === true && typeof s.turnedSet === 'number' && s.turnedSet > 1 ? { turnedSet: Math.floor(s.turnedSet) } : {}),
+      ...(s.turned === true && s.sorting === true ? { sorting: true } : {}),
     };
     if (state.level) {
       // Before 0.23.1, what was bought at a break never reached the room in progress. In a run's first big
