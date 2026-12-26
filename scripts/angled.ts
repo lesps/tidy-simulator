@@ -184,6 +184,9 @@ function drawnBox(path: string, k: number): [number, number, number, number] {
   return [Math.floor(x0 / k), Math.floor(y0 / k), Math.ceil((x1 + 1) / k) - 1, Math.ceil((y1 + 1) / k) - 1];
 }
 
+/** Which set of turned plans the art folder holds now: the first (0.27) is kept beside it, as local art. */
+export const TURNED_SET_SYNCED = 2;
+
 /** The id a turned item's drawing goes by: `turned_` and its kind. */
 export const turnedLook = (kind: string) => `turned_${kind}`;
 
@@ -193,17 +196,22 @@ export const turnedLook = (kind: string) => `turned_${kind}`;
  * at the turned camera as their own sprites (`turned_<kind>`), with each slot of one saying which
  * sprite it shows and at what size, so it is drawn at the plain sprite's scale.
  */
-export function syncTurnedSet(src: string, dest = resolve('public/art')): number {
+export function syncTurnedSet(src: string, dest = resolve('public/art'), version = TURNED_SET_SYNCED): number {
   const art = JSON.parse(readFileSync(join(src, 'manifest.json'), 'utf8'));
   const room = art.turned?.kitchen;
   if (!room) return 0;
   const manifest = JSON.parse(readFileSync(join(dest, 'manifest.json'), 'utf8'));
+  // Each set of turned plans keeps its own pictures, so a run started on an earlier set keeps its room:
+  // this set's files go in their own folder, under ids of their own; earlier sets' are kept as local art.
+  const dir = `turned${version}`;
+  const to = (file: string) => file.replace(/^turned\//, `${dir}/`);
+  const pre = `trn${version}`;
   const copy = (file: string) => {
-    mkdirSync(dirname(join(dest, file)), { recursive: true });
-    copyFileSync(join(src, file), join(dest, file));
+    mkdirSync(dirname(join(dest, to(file))), { recursive: true });
+    copyFileSync(join(src, file), join(dest, to(file)));
   };
-  for (const section of [manifest.ui, manifest.items] as Record<string, { view?: string }>[])
-    for (const [id, info] of Object.entries(section)) if (info.view === 'turned') delete section[id];
+  for (const section of [manifest.ui, manifest.items] as Record<string, { view?: string; set?: number }>[])
+    for (const [id, info] of Object.entries(section)) if (info.view === 'turned' && (info.set === version || section === manifest.items)) delete section[id];
   const set = Object.fromEntries(
     Object.entries(room.set as Record<string, SetPiece>).map(([name, p]) => [
       name,
@@ -215,8 +223,8 @@ export function syncTurnedSet(src: string, dest = resolve('public/art')): number
         surfaces: Object.fromEntries(Object.entries(p.surfaces).map(([k, s]) => [k, [s.u0, s.u1, s.v0, s.v1, s.z]])),
         layers: Object.entries(p.layers).map(([layer, l]) => {
           copy(l.file);
-          const id = `trn_kitchen_set_${name}_${layer}`;
-          manifest.ui[id] = { file: l.file, fileHD: l.file, hdScale: l.hdScale, name: `${name} ${layer}`, w: l.w, h: l.h, anchor: [0, 0], view: 'turned', room: 'kitchen' };
+          const id = `${pre}_kitchen_set_${name}_${layer}`;
+          manifest.ui[id] = { file: to(l.file), fileHD: to(l.file), set: version, hdScale: l.hdScale, name: `${name} ${layer}`, w: l.w, h: l.h, anchor: [0, 0], view: 'turned', room: 'kitchen' };
           return { layer, id, w: l.w, h: l.h, mask: mask(join(src, l.file), l.w, l.h, l.hdScale) };
         }),
       },
@@ -228,8 +236,8 @@ export function syncTurnedSet(src: string, dest = resolve('public/art')): number
   const plans = Object.fromEntries(
     Object.entries(room.plans as Record<string, PlanIn>).map(([key, p]) => {
       copy(p.room.file);
-      const id = `trn_kitchen_plan_${key}_room`;
-      manifest.ui[id] = { file: p.room.file, fileHD: p.room.file, hdScale: p.room.hdScale, name: `Kitchen plan ${key} (turned)`, w: p.room.w, h: p.room.h, anchor: [0, 0], view: 'turned', room: 'kitchen' };
+      const id = `${pre}_kitchen_plan_${key}_room`;
+      manifest.ui[id] = { file: to(p.room.file), fileHD: to(p.room.file), set: version, hdScale: p.room.hdScale, name: `Kitchen plan ${key} (turned)`, w: p.room.w, h: p.room.h, anchor: [0, 0], view: 'turned', room: 'kitchen' };
       const pieces = Object.fromEntries(Object.entries(p.pieces).map(([name, at]) => [name, { x: at.x, y: at.y, ...(at.rank ? { ranks: at.rank } : {}) }]));
       return [key, { name: p.name, backWall: backWall.get(key) ?? 0, room: { id, topLeft: p.room.topLeft }, pieces }];
     }),
@@ -245,7 +253,7 @@ export function syncTurnedSet(src: string, dest = resolve('public/art')): number
     const longest = Math.max(b[2] - b[0], b[3] - b[1]);
     grow[kind] = longest / Math.max(1, Math.max(pb[2]! - pb[0]!, pb[3]! - pb[1]!));
     manifest.items[turnedLook(kind)] = {
-      file: e.fileHD, fileHD: e.fileHD, hdScale: e.hdScale, name: `${kind} (turned)`, w: e.w, h: e.h,
+      file: to(e.fileHD), fileHD: to(e.fileHD), hdScale: e.hdScale, name: `${kind} (turned)`, w: e.w, h: e.h,
       anchor: [(b[0] + b[2] + 1) / 2, (b[1] + b[3] + 1) / 2], bbox: b, footprintRadius: longest / 2, view: 'turned', room: 'kitchen',
     };
   }

@@ -337,7 +337,8 @@ export function targetComposition(target: AngledTarget, art: AngledArt): { slots
     const p = pieces.get(s.piece);
     const sz = p?.surfaces[s.surface]?.[4] ?? 0;
     const named = s.host !== undefined ? byN.get(s.host) : undefined;
-    const stacked = !!named || z > sz + 0.5;
+    // A thing packed in a bag or crate sits in it, however high the art set it; only one the art set on another is stacked.
+    const stacked = !!named || (z > sz + 0.5 && s.surface !== 'inside');
     // What it rests on: the slot the artist set it on, or else the nearest slot under it on the same surface.
     const host =
       named ??
@@ -399,8 +400,10 @@ export function buildTargetStop(
   const k = art.zoom ?? 1;
   if (k !== 1 && opts.sizes) opts = { ...opts, sizes: Object.fromEntries(Object.entries(opts.sizes).map(([kind, px]) => [kind, px * k])) };
   const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: art.width ?? 640, below: art.below ?? STRIP, search: art.search, ...(art.top !== undefined ? { top: art.top } : {}), ...(art.leastShown ? { leastShown: art.leastShown } : {}) });
-  // A bag, crate or basket with nothing in it is left out of the room, so none shows empty.
-  const used = new Set(stop.slotOf.map((s) => s.piece));
+  // A bag, crate or basket with nothing in it is left out of the room, so none shows empty. At the turned
+  // camera the art sets heaps spilling from them, so they stay: one left bare is only one whose things
+  // fell past the room's edge.
+  const used = new Set(art.lens ? art.pieces.map((p) => p.name) : stop.slotOf.map((s) => s.piece));
   const holds = (p: AngledArt['pieces'][number]) => p.split || 'inside' in p.surfaces;
   const empty = new Set(art.pieces.filter((p) => holds(p) && !used.has(p.name)).map((p) => p.layers[0]!.id));
   if (empty.size) stop.spec.furniture = (stop.spec.furniture ?? []).filter((f) => !empty.has(f.sprite));
@@ -457,7 +460,7 @@ export function planArea(
       ...(at.ranks ? { ranks: at.ranks } : {}),
     };
   });
-  const slots = data.slots[key]!
+  const slots = [...data.slots[key]!, ...openHolderSlots(data, key, lens)]
     .filter((s) => s.screen[0] >= x0 + 6 && s.screen[0] <= x0 + width - 6 && s.screen[1] <= lowest && ty(s.screen[1]) <= 580 + below - 10)
     .map((s) => ({ ...s, px: s.px * k, ...(s.lookPx ? { lookPx: s.lookPx * k } : {}), screen: [tx(s.screen[0]), ty(s.screen[1])] as [number, number] }));
   const [bx, by] = plan.room.topLeft;
@@ -465,6 +468,41 @@ export function planArea(
     target: { slots },
     art: { pieces, width: Math.round(width * k), zoom: k, ...(below !== STRIP ? { below } : {}), ...(frame.search ? { search: true } : {}), ...(frame.top !== undefined ? { top: frame.top } : {}), ...(frame.leastShown ? { leastShown: frame.leastShown } : {}), ...(data.bundles ? { bundles: data.bundles } : {}), ...(data.camera?.theta !== undefined ? { lens } : {}), background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}), ...(frame.floor ? { floor: frame.floor } : {}) } },
   };
+}
+
+/** What a crate, box, bag or basket the art left empty holds, by its name: so that none stands open and bare. */
+const PACKED: [RegExp, [string, string, number][]][] = [
+  [/^box/, [['plate', 'stand', 66], ['bowl', 'stand', 48], ['glass', 'stand', 38]]],
+  [/^(bag|tote)/, [['bread_boule', 'stand', 60], ['croissant', 'stand', 38], ['apple', 'round', 33]]],
+  [/./, [['apple', 'round', 33], ['pear', 'round', 37], ['orange', 'round', 33], ['lemon', 'round', 33], ['peach', 'round', 33], ['plum', 'round', 33]]],
+];
+
+/**
+ * Slots for the open crates, boxes, bags and baskets a plan's art leaves empty: three things set along the
+ * middle of each one's inside, drawn after its body and before its front.
+ */
+export function openHolderSlots(data: AngledSet, key: string, lens: Lens): AngledTarget['slots'] {
+  const plan = data.plans[key]!;
+  const used = new Set(data.slots[key]!.map((s) => s.piece));
+  const out: AngledTarget['slots'] = [];
+  let n = 900000;
+  for (const [name, at] of Object.entries(plan.pieces)) {
+    const inside = data.set[name]?.surfaces.inside;
+    if (!inside || used.has(name)) continue;
+    const [u0, u1, v0, v1, z] = inside;
+    const kinds = PACKED.find(([re]) => re.test(name))![1];
+    const first = Rng.fromString(`packed:${key}:${name}`).int(kinds.length);
+    const body = at.ranks?.body ?? 0;
+    const front = at.ranks?.front ?? body + 1;
+    for (let i = 0; i < 3; i++) {
+      const [id, pose, px] = kinds[(first + i) % kinds.length]!;
+      const x = at.x + u0 + ((u1 - u0) * (i + 1)) / 4;
+      const y = at.y + (v0 + v1) / 2 + (i === 1 ? 4 : -2);
+      const q = lensProject(lens, x, y, z + 4);
+      out.push({ piece: name, surface: 'inside', id, pose, lean: 0, px, accepts: [id], world: [x, y, z + 4], screen: [q.x, q.y], n: n++, scene: 'packed', rank: body + ((front - body) * (i + 1)) / 4 });
+    }
+  }
+  return out;
 }
 
 /** Which of the room's plans a stop uses: one of them by its seed, so stops rotate through them. */
@@ -503,5 +541,5 @@ export const LEAST_SHOWN = 0.2;
  */
 export const TURNED_ROOM = [0, 640, 900, { zoom: 1.12, bottom: 592, below: 250, search: true, top: 106, leastShown: LEAST_SHOWN, floor: 106 }] as const;
 
-/** The smaller turned room (Quick tidy): the middle 506 of a plan (480 won about two runs in three in the simulation, 540 under half). */
-export const TURNED_QUICK = [67, 506, 900, { zoom: 1.12, bottom: 592, below: 250, search: true, top: 106, leastShown: LEAST_SHOWN, floor: 106 }] as const;
+/** The smaller turned room (Quick tidy): the right-hand 506 of a plan, where the fuller plans' heaps make it no harder than its catch. */
+export const TURNED_QUICK = [134, 506, 900, { zoom: 1.12, bottom: 592, below: 250, search: true, top: 106, leastShown: LEAST_SHOWN, floor: 106 }] as const;

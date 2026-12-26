@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.28.0 (2026-12-26)
+
+- New runs open in the art side's fuller turned Kitchen: three plans of about 275 to 290 things, with crates, boxes, bags and baskets that heaps spill from, a carpet under the tray and the tidier finds the art moved into view. Runs in progress keep the room they started in: the first turned plans (0.27) are kept beside the new ones, under their own pictures.
+- A find hidden almost wholly behind the things standing in front of it is no longer left out: it is tucked into a heap with the thing hiding most of it, so it comes free when that thing is taken (finds under a fifth showing: 0.27 left out about 25 a plan).
+- Every open crate, box, bag and basket holds a few things, and none is taken out of the room for being empty. One the art left empty gets three things fitting it (fruit, bread or crockery). Things packed in one were sometimes dropped as if stacked on nothing; they stay now.
+- Retuned for the fuller room, in the simulation: plain runs win about 49%, about 279 moves a clear (0.27: 46%, 238). Quick tidy is the right-hand 506 of the room and wins about 58%. Long lease's two Kitchens start a little less messy (`LONG_EASIER`) and win about 22% to 32%.
+- The title's Kitchen window shows the fuller room.
+
+
 ## 0.27.1 (2026-12-26)
 
 - Quick tidy at the turned camera is the middle 506 of the room (was 480) and starts a little less messy, so it wins about 58% of simulated runs (0.27.0: about 43%), at about 177 moves. Long lease, measured again over 80 runs, already wins about 28%, so it stays as it is.

@@ -387,16 +387,24 @@ function fill(
       p.s.on !== undefined ? kept.has(bySlot.get(p.s.on)!) : p.s.layer < 2 || restsOn(p).filter((o) => kept.has(o)).every((o) => HOLDERS.includes(o.it.kind)),
     );
   }
-  // Nothing left in that the things standing in front of it hide almost wholly: a finger couldn't reach it.
-  // A thing in front isn't heaped on it, so it wouldn't count as covering it. Back to front, so a thing
-  // left out no longer hides another.
+  // Nothing free to take that the things standing in front of it hide almost wholly: a finger couldn't reach
+  // it. A thing in front isn't heaped on it, so it wouldn't count as covering it: tuck the hidden thing into a
+  // heap with the one hiding most of it, so it is found by taking that one first.
   if (opts.leastShown) {
     const zs = new Map(keep.map((p) => [p, p.s.z ?? p.s.layer * 1000 + p.s.y]));
-    const restsOnIt = new Set(keep.flatMap((o) => (o.s.on !== undefined ? [bySlot.get(o.s.on)] : restsOn(o).filter((h) => o.s.layer > h.s.layer))));
-    for (const p of [...keep].sort((a, b) => zs.get(a)! - zs.get(b)!)) {
-      if (p.s.required || restsOnIt.has(p)) continue;
-      const all = keep.map((o) => Object.assign(Object.create(o.it), { z: zs.get(o)! }));
-      if (shownShare(all[keep.indexOf(p)]!, all, []) < opts.leastShown) keep.splice(keep.indexOf(p), 1);
+    const drawn = new Map(keep.map((o) => [o, Object.assign(Object.create(o.it), { z: zs.get(o)! })]));
+    const all = [...drawn.values()];
+    for (const p of keep) {
+      const me = drawn.get(p)!;
+      if (!p.it.rest || shownShare(me, all, []) >= opts.leastShown) continue;
+      let worst: (typeof keep)[number] | undefined;
+      let hid = 0;
+      for (const o of keep) {
+        if (zs.get(o)! <= zs.get(p)! || !o.it.rest) continue;
+        const h = 1 - shownShare(me, [me, drawn.get(o)!], []);
+        if (h > hid) (hid = h), (worst = o);
+      }
+      if (worst) p.it.rest = [worst.it.rest![0], Math.max(p.it.rest[1], worst.it.rest![1])];
     }
   }
   // Whole baskets: drop spare things from the top layers first.

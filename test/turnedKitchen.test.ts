@@ -4,7 +4,7 @@ import { Level } from '../src/core/Level';
 import { KITCHEN } from '../src/data/rooms';
 import { TOOLS } from '../src/data/tools';
 import { Run, TURNED_HARDER } from '../src/run/Run';
-import { KITCHEN_TURNED } from '../src/data/kitchenAngled';
+import { KITCHEN_TURNED, KITCHEN_TURNED_1, TURNED_SET } from '../src/data/kitchenAngled';
 import { buildBigStop } from '../src/gen/BigStop';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { drawnBox, ROOM_BOX } from '../src/gen/SceneStop';
@@ -40,13 +40,38 @@ describe("the art side's turned Kitchen, as synced", () => {
   });
 });
 
+describe('the turned plans by version', () => {
+  it('keeps the first turned plans, under their own pictures, for runs started on them', () => {
+    expect(TURNED_SET).toBe(2);
+    const first = Object.values(KITCHEN_TURNED_1.plans).map((p) => p.room.id);
+    const now = Object.values(KITCHEN_TURNED.plans).map((p) => p.room.id);
+    expect(first.every((id) => id.startsWith('trn_'))).toBe(true);
+    expect(now.every((id) => id.startsWith('trn2_'))).toBe(true);
+    for (const id of [...first, ...now]) expect(man.ui[id]).toBeDefined();
+    // The first plans' pictures are kept by the art sync, which replaces only what the art folder lists.
+    for (const id of first) expect(man.ui[id].local).toBe(true);
+  });
+
+  it('builds a run from the plans it started on', () => {
+    const old = buildBigStop('v1', curve.profileAt(0.5), art, { plan: 'a', turned: true });
+    const now = buildBigStop('v2', curve.profileAt(0.5), art, { plan: 'a', turned: true, set: TURNED_SET });
+    expect(old.spec.backdrop?.sprite).toBe('trn_kitchen_plan_a_room');
+    expect(now.spec.backdrop?.sprite).toBe('trn2_kitchen_plan_a_room');
+  }, 60000);
+});
+
 describe('a run keeps the camera it started with', () => {
   const setup = { seed: 'cam', trinkets: [], perk: null, areas: KITCHEN.areas, pool: TOOLS.map((t) => t.id), big: 'kitchen:counter', only: true, plans: ['a'] };
   it('a new run is turned, through a save; a run from before stays square-on', () => {
-    const r = Run.start({ ...setup, turned: true });
+    const r = Run.start({ ...setup, turned: true, turnedSet: TURNED_SET });
     expect(r.state.turned).toBe(true);
+    expect(r.state.turnedSet).toBe(TURNED_SET);
     const back = Run.fromState(JSON.parse(JSON.stringify(r.toState())), new Set(KITCHEN.areas.map((a) => a.id)))!;
     expect(back.state.turned).toBe(true);
+    expect(back.state.turnedSet).toBe(TURNED_SET);
+    // A turned run from 0.27 has no set: it keeps the first turned plans.
+    const first = Run.fromState(JSON.parse(JSON.stringify(Run.start({ ...setup, turned: true }).toState())), new Set(KITCHEN.areas.map((a) => a.id)))!;
+    expect(first.state.turnedSet).toBeUndefined();
     const old = Run.fromState(JSON.parse(JSON.stringify(Run.start(setup).toState())), new Set(KITCHEN.areas.map((a) => a.id)))!;
     expect(old.state.turned).toBeUndefined();
     // It leaves out things hidden behind others, so it starts harder to match.
@@ -57,13 +82,13 @@ describe('a run keeps the camera it started with', () => {
 describe('the big Kitchen at the turned camera', () => {
   const stops = (['a', 'b', 'c'] as const).map((plan) => {
     const t0 = Date.now();
-    const stop = buildBigStop(`turned:${plan}`, curve.profileAt(0.5), art, { plan, turned: true });
+    const stop = buildBigStop(`turned:${plan}`, curve.profileAt(0.5), art, { plan, turned: true, set: TURNED_SET });
     return { plan, stop, ms: Date.now() - t0 };
   });
 
   it('is its own room, clears, and every thing can be brought between the shelf and the tray', () => {
     for (const { plan, stop } of stops) {
-      expect(stop.spec.backdrop?.sprite).toBe(`trn_kitchen_plan_${plan}_room`);
+      expect(stop.spec.backdrop?.sprite).toBe(`trn2_kitchen_plan_${plan}_room`);
       // Its floor runs on below the art in strips whose boards line up.
       expect(stop.spec.backdrop?.floor).toBe(106);
       expect(stop.spec.items.length).toBeGreaterThan(200);
@@ -98,6 +123,22 @@ describe('the big Kitchen at the turned camera', () => {
       return px[Math.floor(px.length / 2)]!;
     };
     for (const { stop } of stops) expect(median(stop)).toBeGreaterThanOrEqual(median(square) - 1);
+  });
+
+  it('leaves no crate, box, bag or basket bare: each has things in it, and none is left out of the room', () => {
+    for (const { plan, stop } of stops) {
+      const holders = Object.keys(KITCHEN_TURNED.plans[plan]!.pieces).filter((n) => 'inside' in KITCHEN_TURNED.set[n]!.surfaces);
+      expect(holders.length).toBeGreaterThan(6);
+      const drawn = new Map((stop.spec.furniture ?? []).map((f) => [f.sprite, f]));
+      const inside = new Map<string, number>();
+      for (const s of stop.slotOf) if (s.piece && s.inside) inside.set(s.piece, (inside.get(s.piece) ?? 0) + 1);
+      for (const h of holders) {
+        const f = drawn.get(`trn2_kitchen_set_${h}_body`);
+        expect(f, `${plan}: ${h} drawn`).toBeDefined();
+        // One standing past the room's edge may be empty: its things would be out of reach.
+        if (f!.x >= 0 && f!.x + f!.w <= stop.spec.width!) expect(inside.get(h) ?? 0, `${plan}: things in ${h}`).toBeGreaterThan(0);
+      }
+    }
   });
 
   it('shows turned things as drawn: not leaned, flipped or squashed', () => {
