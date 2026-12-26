@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.1 (2026-12-26)
+
+- Deep clean now does something in the big Kitchen, where its deeper piles never reached: the room is a little messier, as if one step harder (`DEEP_CLEAN_HARDER`, 0.06 on the difficulty curve), for its point of workload. Look-alikes still adds nothing in the Kitchen, so until it does it adds no workload either (it added 1, and with it coins). Charms already bought stay bought.
+- Sorting runs give nothing away before a thing lands: a carried thing no longer lights up the basket that would take it, and a thing dropped on a basket that doesn't take it goes to the tray, as a tap would, instead of coming back to try again. In the big Kitchen a drag in the room looks around, so this is about tray things and any room where things are carried.
+
 ## 0.29.0 (2026-12-26)
 
 - New runs sort by category: each basket in the big Kitchen asks for one category and a number ("Fruit, 4"), and any thing of it counts. 17 categories (`src/data/categories.ts`), each Kitchen kind in exactly one, named so that no thing honestly fits another's name (Cookies & candy, Cooking tools & boards, Baking things, Jars, tins & spices and so on). A stack counts as one thing. The room still ends spotless: each category's baskets add up to all of its things.

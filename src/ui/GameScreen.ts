@@ -461,7 +461,8 @@ export class GameScreen implements Screen {
     const item = t.type === 'item' ? this.level.pile.get(t.id)! : null;
     b.hide(this.keyOf(t));
     b.drag = { kind: t.kind, at: p, size: item ? b.itemSize(item) : b.layout.trayItemSize };
-    b.choices = new Set(this.level.destinations(t.id));
+    // Sorting: no basket lights up for what's carried, or a look-alike would give itself away.
+    b.choices = b.sorting ? new Set() : new Set(this.level.destinations(t.id));
   }
 
   private endDrag(t: Movable, p: Point): void {
@@ -472,8 +473,12 @@ export class GameScreen implements Screen {
     if (basket !== null) {
       const events = this.send(t.id, () => this.session.place(t.id, { basket }), p);
       if (events.length === 0) {
-        this.dropBack(t, p);
-        this.say("That basket doesn't want it.");
+        // Sorting: a wrong guess costs a tray slot, as a tap would, rather than coming back free to try again.
+        if (b.sorting && t.type === 'item') this.send(t.id, () => this.session.place(t.id, 'tray'), p);
+        else {
+          this.dropBack(t, p);
+          if (!b.sorting) this.say("That basket doesn't want it.");
+        }
       }
       return;
     }

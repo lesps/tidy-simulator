@@ -146,6 +146,7 @@ export interface RunSetup {
 export const BIG_UNITS = 4;
 
 /** How hard the big room is when it is the whole run, and how much harder a second one (Long lease). */
+export { DEEP_CLEAN_HARDER } from '../data/trinkets';
 export const BIG_T = 0.42;
 /** The turned Kitchen leaves out things hidden behind others, so it starts this much harder to match. */
 export const TURNED_HARDER = 0.13;
