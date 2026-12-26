@@ -2,7 +2,7 @@
 
 ## 0.27.1 (2026-12-26)
 
-- Quick tidy at the turned camera is the middle 500 of the room (was 480) and starts a little less messy, so it wins about 55% to 60% of simulated runs (0.27.0: about 43%), at about 177 moves. Long lease, measured again over 80 runs, already wins about 28%, so it stays as it is.
+- Quick tidy at the turned camera is the middle 506 of the room (was 480) and starts a little less messy, so it wins about 58% of simulated runs (0.27.0: about 43%), at about 177 moves. Long lease, measured again over 80 runs, already wins about 28%, so it stays as it is.
 
 
 ## 0.27.0 (2026-12-26)
