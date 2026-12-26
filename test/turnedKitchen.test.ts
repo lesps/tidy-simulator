@@ -4,7 +4,7 @@ import { Level } from '../src/core/Level';
 import { KITCHEN } from '../src/data/rooms';
 import { TOOLS } from '../src/data/tools';
 import { Run, TURNED_HARDER } from '../src/run/Run';
-import { KITCHEN_TURNED, KITCHEN_TURNED_1, TURNED_SET } from '../src/data/kitchenAngled';
+import { KITCHEN_TURNED, KITCHEN_TURNED_1, KITCHEN_TURNED_2, TURNED_SET } from '../src/data/kitchenAngled';
 import { buildBigStop } from '../src/gen/BigStop';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { drawnBox, ROOM_BOX } from '../src/gen/SceneStop';
@@ -43,22 +43,28 @@ describe("the art side's turned Kitchen, as synced", () => {
 });
 
 describe('the turned plans by version', () => {
-  it('keeps the first turned plans, under their own pictures, for runs started on them', () => {
-    expect(TURNED_SET).toBe(2);
+  it('keeps the earlier turned plans, under their own pictures, for runs started on them', () => {
+    expect(TURNED_SET).toBe(3);
     const first = Object.values(KITCHEN_TURNED_1.plans).map((p) => p.room.id);
+    const second = Object.values(KITCHEN_TURNED_2.plans).map((p) => p.room.id);
     const now = Object.values(KITCHEN_TURNED.plans).map((p) => p.room.id);
     expect(first.every((id) => id.startsWith('trn_'))).toBe(true);
-    expect(now.every((id) => id.startsWith('trn2_'))).toBe(true);
-    for (const id of [...first, ...now]) expect(man.ui[id]).toBeDefined();
-    // The first plans' pictures are kept by the art sync, which replaces only what the art folder lists.
-    for (const id of first) expect(man.ui[id].local).toBe(true);
+    expect(second.every((id) => id.startsWith('trn2_'))).toBe(true);
+    expect(now.every((id) => id.startsWith('trn3_'))).toBe(true);
+    for (const id of [...first, ...second, ...now]) expect(man.ui[id]).toBeDefined();
+    // Earlier plans' pictures are kept by the art sync, which replaces only what the art folder lists.
+    for (const id of [...first, ...second]) expect(man.ui[id].local).toBe(true);
+    // Every piece an earlier set draws is still there.
+    for (const data of [KITCHEN_TURNED_1, KITCHEN_TURNED_2]) for (const p of Object.values(data.set)) for (const l of p.layers as { id: string }[]) expect(man.ui[l.id], l.id).toBeDefined();
   });
 
   it('builds a run from the plans it started on', () => {
     const old = buildBigStop('v1', curve.profileAt(0.5), art, { plan: 'a', turned: true });
-    const now = buildBigStop('v2', curve.profileAt(0.5), art, { plan: 'a', turned: true, set: TURNED_SET });
+    const second = buildBigStop('v2', curve.profileAt(0.5), art, { plan: 'a', turned: true, set: 2 });
+    const now = buildBigStop('v3', curve.profileAt(0.5), art, { plan: 'a', turned: true, set: TURNED_SET });
     expect(old.spec.backdrop?.sprite).toBe('trn_kitchen_plan_a_room');
-    expect(now.spec.backdrop?.sprite).toBe('trn2_kitchen_plan_a_room');
+    expect(second.spec.backdrop?.sprite).toBe('trn2_kitchen_plan_a_room');
+    expect(now.spec.backdrop?.sprite).toBe('trn3_kitchen_plan_a_room');
   }, 60000);
 });
 
@@ -90,7 +96,7 @@ describe('the big Kitchen at the turned camera', () => {
 
   it('is its own room, clears, and every thing can be brought between the shelf and the tray', () => {
     for (const { plan, stop } of stops) {
-      expect(stop.spec.backdrop?.sprite).toBe(`trn2_kitchen_plan_${plan}_room`);
+      expect(stop.spec.backdrop?.sprite).toBe(`trn3_kitchen_plan_${plan}_room`);
       // Its floor runs on below the art in strips whose boards line up.
       expect(stop.spec.backdrop?.floor).toBe(106);
       expect(stop.spec.items.length).toBeGreaterThan(200);
@@ -136,7 +142,7 @@ describe('the big Kitchen at the turned camera', () => {
       const inside = new Map<string, number>();
       for (const s of stop.slotOf) if (s.piece && s.inside) inside.set(s.piece, (inside.get(s.piece) ?? 0) + 1);
       for (const h of holders) {
-        const f = drawn.get(`trn2_kitchen_set_${h}_body`);
+        const f = drawn.get(`trn3_kitchen_set_${h}_body`);
         expect(f, `${plan}: ${h} drawn`).toBeDefined();
         // One standing past the room's edge may be empty: its things would be out of reach.
         if (f!.x >= 0 && f!.x + f!.w <= stop.spec.width!) expect(inside.get(h) ?? 0, `${plan}: things in ${h}`).toBeGreaterThan(0);

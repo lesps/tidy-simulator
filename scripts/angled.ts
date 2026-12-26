@@ -185,7 +185,7 @@ function drawnBox(path: string, k: number): [number, number, number, number] {
 }
 
 /** Which set of turned plans the art folder holds now: the first (0.27) is kept beside it, as local art. */
-export const TURNED_SET_SYNCED = 2;
+export const TURNED_SET_SYNCED = 3;
 
 /** The id a turned item's drawing goes by: `turned_` and its kind. */
 export const turnedLook = (kind: string) => `turned_${kind}`;
