@@ -26,6 +26,8 @@ export interface SpriteInfo {
   view?: 'top' | 'side';
   /** Furniture: the style's name, when the art names it. */
   styleName?: string;
+  /** Kawaii items: where a face goes, in picture px (ux/SPEC.md "Living faces"). The odds of wearing it are the game's. */
+  face?: { x: number; y: number; size: number; tilt?: number; calm?: boolean };
 }
 
 export interface ArtManifest {

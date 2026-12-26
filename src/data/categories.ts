@@ -29,7 +29,11 @@ export const KITCHEN_CATEGORIES: readonly Category[] = [
   { id: 'pans', sign: 'Pans', name: 'Pots & pans', kinds: ['frying_pan', 'saucepan', 'casserole', 'colander'] },
   { id: 'baking', sign: 'Baking', name: 'Baking things', kinds: ['rolling_pin', 'measuring_cup', 'stand_mixer', 'muffin_tin', 'baking_tray', 'pie_dish', 'cutter_star', 'cutter_heart', 'cutter_gingerbread', 'cutter_fluted', 'mould_ring', 'mould_fish', 'mould_castle', 'mould_rabbit'] },
   { id: 'jars', sign: 'Jars', name: 'Jars, tins & spices', kinds: ['jar', 'honey_jar', 'cookie_jar', 'red_tea_tin', 'blue_tea_tin', 'green_tea_tin', 'paprika_jar', 'turmeric_jar', 'basil_jar', 'salt_shaker', 'pepper_shaker'] },
-  { id: 'cloths', sign: 'Cloths', name: 'Cloths & sponges', kinds: ['oven_mitt', 'dish_towel', 'sponge'] },
+  { id: 'cloths', sign: 'Cloths', name: 'Cloths & sponges', kinds: ['oven_mitt', 'dish_towel', 'sponge', 'cheese_sponge'] },
+  // Lookalikes' own categories (art/LOOKALIKES-kitchen.md); their plain members wait for art.
+  { id: 'crafts', sign: 'Crafts', name: 'Crafts & sewing', kinds: ['tomato_pincushion', 'big_button', 'peach_yarn', 'coloured_pencil'] },
+  { id: 'toys', sign: 'Toybox', name: 'Toys & games', kinds: ['pingpong_ball', 'yo_yo', 'bouncy_ball', 'felt_cupcake'] },
+  { id: 'party', sign: 'Party', name: 'Party things', kinds: ['party_blower', 'birthday_candle'] },
 ];
 
 const OF = new Map<string, string>(KITCHEN_CATEGORIES.flatMap((c) => c.kinds.map((k) => [k, c.id] as const)));

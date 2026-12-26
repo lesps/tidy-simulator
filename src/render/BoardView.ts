@@ -12,7 +12,8 @@ import { easeBack, Motion } from './Motion';
 import { disc, FONT, INK, LEAF, line, paper, shade, WHITE, shelfPlank, shelfWall, trayBoard, wallOf } from './Paint';
 import { furnitureOver } from '../core/Occlusion';
 import { kitchenCategorySign } from '../data/categories';
-import { BASKET_FACE, FACE_CAST, Faces } from './Faces';
+import { BASKET_FACE, faceCastOf, Faces } from './Faces';
+import { CATALOG } from '../data/catalog';
 import { shownShare } from '../core/Occlusion';
 import { categoryName } from '../data/catalog';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
@@ -26,6 +27,9 @@ const SIGN_MIN = 58;
 const SIGN_MAX = 84;
 /** How long a filled sorting basket's sign takes to drop in, and its number's hop as a thing lands. */
 const SIGN_DROP = 0.22;
+export const SIGN_SHAKE = 0.55;
+/** A sign's sideways wobble `a` seconds into a shake, in px: three swings that die away. */
+export const signShakeAt = (a: number): number => (a <= 0 || a >= SIGN_SHAKE ? 0 : Math.sin((a / SIGN_SHAKE) * Math.PI * 6) * 4 * (1 - a / SIGN_SHAKE));
 /** The least of itself a thing shows past what's drawn over it for its face to be drawn. */
 const FACE_SHOWN = 0.4;
 const COUNT_HOP = 0.22;
@@ -147,6 +151,7 @@ export class BoardView {
   quiet = false;
   private readonly calm = Motion.reduced;
   private now = 0;
+  private readonly shakes = new Map<number, number>();
   private dt = 0;
   /** Where the view is in a room wider than the screen, in view pixels from its left edge. */
   private cam = 0;
@@ -371,10 +376,9 @@ export class BoardView {
     }
   }
 
-  /** Where a kind's face goes: the art's own anchor once it gives one, otherwise the UX side's table. */
+  /** Where a kind's face goes: the art's own anchor once it gives one, otherwise the UX side's table; a lookalike wears its twin's. */
   private castOf(kind: string): readonly number[] | undefined {
-    const face = (this.assets.info(kind) as { face?: number[] } | undefined)?.face;
-    return face ?? FACE_CAST[kind];
+    return faceCastOf(kind, CATALOG, (id) => this.assets.info(id));
   }
 
   /** A face is drawn only on a thing that shows at least 40% of itself; worked out again as the pile changes. */
@@ -567,6 +571,16 @@ export class BoardView {
     if (this.calm || this.introAt === null) return 1;
     const t = this.now - this.introAt - (rank / Math.max(1, count)) * INTRO_SPREAD;
     return Math.max(0, Math.min(1, t / INTRO_DROP));
+  }
+
+  /** A lookalike went to the tray: the basket it passed for shakes its sign, "not mine". */
+  shakeSign(id: number, delay = 0): void {
+    this.shakes.set(id, this.now + delay);
+  }
+
+  /** The sign's sideways wobble now, in px: three quick swings that die away over `SIGN_SHAKE`. */
+  signShake(id: number): number {
+    return signShakeAt(this.now - (this.shakes.get(id) ?? -9));
   }
 
   closeBasket(id: number, delay: number): void {
@@ -811,7 +825,7 @@ export class BoardView {
         ctx.globalAlpha = 1;
       } else if (free) sprite.draw(ctx, 0, 0, scale);
       else sprite.drawShaded(ctx, 0, 0, scale);
-      const cast = this.faces ? this.castOf(it.look ?? it.kind) : undefined;
+      const cast = this.faces ? this.castOf(it.kind) : undefined;
       if (cast && this.faces!.has(it.id, it.kind, cast) && this.showsFace(it)) {
         const f = this.faces!.get(it.id, it.kind);
         this.faces!.sleep(f, !free);
@@ -994,7 +1008,7 @@ export class BoardView {
       this.faces.draw(ctx, f, BASKET_FACE * k);
       ctx.restore();
     }
-    if (drop < 1) this.drawSign(ctx, this.signOf(cat), x, signY, b.id, 1 - drop);
+    if (drop < 1) this.drawSign(ctx, this.signOf(cat), x + this.signShake(b.id), signY, b.id, 1 - drop);
     // How many are still needed, with a hop as one lands; a tick once it's full.
     const left = spots.filter((p) => !p.in).length;
     const hop = Math.max(0, ...b.wants.map((_, s) => this.now - (this.pops.get(`b${b.id}:${s}`) ?? -9)).filter((a) => a < COUNT_HOP).map((a) => Math.sin((a / COUNT_HOP) * Math.PI)));

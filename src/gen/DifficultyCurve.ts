@@ -19,6 +19,8 @@ export interface DifficultyProfile {
   varietyRate: number;
   /** Multiplies how many layers deep the pile is packed. */
   density: number;
+  /** Share of a sorting stop's things that are lookalikes: set from workload (`foldProfile`), plus what house rules add. */
+  lookalikes?: number;
   /** Accepted range for the simulated casual player's 3-star rate. */
   targetBand: [number, number];
 }

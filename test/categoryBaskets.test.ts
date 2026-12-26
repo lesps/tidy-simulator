@@ -135,7 +135,7 @@ describe('house rules in the big Kitchen', () => {
     expect(t(['deep_clean']) - t([])).toBeCloseTo(DEEP_CLEAN_HARDER);
   });
 
-  it('Look-alikes adds no workload while it does nothing in the Kitchen', () => {
-    expect(Run.start({ ...base, trinkets: ['look_alikes'] }).heat).toBe(0);
+  it('Look-alikes adds its point of workload now that it adds lookalikes', () => {
+    expect(Run.start({ ...base, trinkets: ['look_alikes'] }).heat).toBe(1);
   });
 });

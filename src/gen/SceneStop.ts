@@ -167,6 +167,8 @@ export function buildSceneStop(
     leastShown?: number;
     /** Baskets that ask for a category and a number, not three kinds. */
     categories?: CategoryBaskets;
+    /** The share of things turned into lookalikes (sorting stops only). */
+    lookalikes?: number;
   } = {},
 ): SceneStop {
   const rng = Rng.fromString(`v${GENERATOR_VERSION}:${seed}`);
@@ -194,7 +196,9 @@ export function buildSceneStop(
     const r = rng.fork(`attempt${attempt}`);
     // A miss keeps the same harder or easier settings and tries other fillings.
     // At the angled camera every stop is as full as the picture; gentler stops get friendlier baskets instead.
-    const { items, kept } = fill(opts.angled ? slots : keepSlots(slots, profile.t, r, thin), catalog, artOf, opts, r);
+    const filled = fill(opts.angled ? slots : keepSlots(slots, profile.t, r, thin), catalog, artOf, opts, r);
+    const { kept } = filled;
+    const items = opts.lookalikes ? toLookalikes(filled.items, opts.lookalikes, catalog, artOf, r.fork('lookalikes')) : filled.items;
     if (items.length < 6) continue;
     const k = { ...profile, trayCapacity: profile.trayCapacity + trayExtra, outOfOrder, window, traySlack };
     const opener = opts.search ? { opener: profile.t < 0.3 ? 6 : 0 } : undefined;
@@ -535,6 +539,14 @@ export type { ItemData };
 
 /** About this share of a room's things are in categories kept for its last part, for bigger baskets there. */
 const LATE_SHARE = 0.35;
+/** The lookalikes' own baskets open once this share of the room is asked for. */
+const HELD_FROM = 0.08;
+/** How much less likely a basket is to open while a basket it shouldn't share the shelf with is up. */
+const APART = 0.12;
+/** How much more likely a lookalike's own basket is to open just after its twin's basket fills. */
+const FOLLOW = 6;
+/** The lookalikes' own baskets ask for this many at a time. */
+const HELD_SIZE = 2;
 /** From this share of a room on, a category's basket takes all of the category that's left, where it can. */
 const LATE_WHOLE = 0.6;
 /** From this share on, with the tray empty, a basket takes all that's left of its category even if some must be dug for. */
@@ -544,6 +556,10 @@ const LAST_DIG = 0.85;
 export interface CategoryBaskets {
   /** The category a kind counts for. */
   of: (kind: string) => string;
+  /** The lookalikes' own categories: none opens before `HELD_FROM` of the room is asked for, then they come through the rest. */
+  late?: readonly string[];
+  /** A lookalike's twin kind: its own basket is kept off the shelf while its twin's is up, so a guess by looks goes to the tray. */
+  twinOf?: (kind: string) => string | undefined;
   /** The smallest and largest baskets at the start, and the largest by the end (the smallest by then is two less). */
   least: number;
   mid: number;
@@ -574,6 +590,19 @@ export function categoryBasketsFor(
   // Some categories are kept for the last part of the room, so its baskets can be big ones.
   const late = new Set<string>();
   let kept = 0;
+  // The lookalikes' own categories wait a little whatever else unlocks early; then each avoids the shelf
+  // while its lookalikes' twins' categories are up (and they while it is), so a guess by looks is wrong.
+  const apart = new Map<string, Set<string>>();
+  for (const it of items) {
+    const twin = cats.twinOf?.(it.kind);
+    if (!twin) continue;
+    const [own, looks] = [catOf(it), cats.of(twin)];
+    if (own === looks) continue;
+    (apart.get(own) ?? apart.set(own, new Set()).get(own)!).add(looks);
+    (apart.get(looks) ?? apart.set(looks, new Set()).get(looks)!).add(own);
+  }
+  const held = new Set((cats.late ?? []).filter((c) => unclaimed.has(c)));
+  const heldOpen = () => claimed >= total * HELD_FROM || [...unclaimed].every(([c, left]) => held.has(c) || left === 0);
   for (const [c, count] of rng.shuffle([...unclaimed])) if (kept + count <= total * LATE_SHARE) (late.add(c), (kept += count));
   let early = false;
   const unlocked = () => early || claimed >= total * (1 - LATE_SHARE) - 1 || [...unclaimed].every(([c, left]) => late.has(c) || left === 0);
@@ -596,7 +625,8 @@ export function categoryBasketsFor(
     const p = claimed / total;
     const least = Math.round(cats.least + (cats.most - 2 - cats.least) * p);
     const most = Math.round(cats.mid + (cats.most - cats.mid) * p);
-    const want = Math.min(left, least + Math.floor(rng.next() * (most - least + 1)));
+    // The lookalikes' own categories come as small baskets, often, so one taken for its twin soon has a home.
+    const want = Math.min(left, held.has(cat) ? HELD_SIZE : least + Math.floor(rng.next() * (most - least + 1)));
     const mine = pile.items().filter((it) => catOf(it) === cat && !reserved.has(it.id));
     const chosen = new Set<number>();
     let size = parked.get(cat) ?? 0;
@@ -607,7 +637,7 @@ export function categoryBasketsFor(
     for (const it of [...mine].sort((x, y) => y.z - x.z)) if (size < want && !chosen.has(it.id) && clear(it)) (chosen.add(it.id), size++);
     // The last few of a category all to hand: one basket for them, not a small leftover; late in the room,
     // a whole category's rest at once, so the room ends on bigger baskets.
-    if (left - size > 0 && (left - size < cats.least || (p > LATE_WHOLE && left <= most + 2))) {
+    if (left - size > 0 && ((left - size < cats.least && !held.has(cat)) || (left - size < 2 && held.has(cat)) || (p > LATE_WHOLE && left <= most + 2))) {
       const rest = new Set(chosen);
       for (const it of [...mine].sort((x, y) => y.z - x.z)) if (!rest.has(it.id) && pile.blockersOf(it.id).every((b) => reserved.has(b.id) || rest.has(b.id))) rest.add(it.id);
       if (rest.size + (parked.get(cat) ?? 0) >= left) return [...rest];
@@ -620,11 +650,12 @@ export function categoryBasketsFor(
     }
     return [...chosen];
   };
+  const seenFull = new Set<number>();
   const openBasket = () => {
     const shut = new Set(open().map((b) => b.cat));
     reach.clear();
     for (const it of pile.freeItems()) reach.set(catOf(it), (reach.get(catOf(it)) ?? 0) + n(it));
-    const ready = [...unclaimed].filter(([c, left]) => left > 0 && !shut.has(c) && (!late.has(c) || unlocked()));
+    const ready = [...unclaimed].filter(([c, left]) => left > 0 && !shut.has(c) && (!late.has(c) || unlocked()) && (!held.has(c) || heldOpen()));
     for (const id of reserved) {
       const it = pile.get(id);
       if (it) reach.set(catOf(it), Math.max(0, (reach.get(catOf(it)) ?? 0) - n(it)));
@@ -644,7 +675,18 @@ export function categoryBasketsFor(
     // Only when nothing left to open can be reached does a basket open that must be dug for.
     const pool = waiting.length ? waiting : reachable.length ? reachable : ready;
     // A category that can only make a small basket now waits, where there's another to open.
-    const weight = (p: [string, number]) => (at(p) >= Math.min(small, p[1]) ? at(p) + 0.25 * p[1] : 0.05) + 0.01;
+    const clash = (c: string) => [...(apart.get(c) ?? [])].some((o) => shut.has(o));
+    // Baskets filled since the last one opened: a lookalike's own basket likes to come right after its twin's,
+    // so one taken for its twin waits in the tray only a little.
+    const justFilled = new Set<string>();
+    baskets.forEach((b, i) => {
+      if (b.got === b.size && !seenFull.has(i)) (seenFull.add(i), justFilled.add(b.cat));
+    });
+    // And a lookalike out in the open soon has its own basket, once its twin's is down.
+    const due = new Set<string>();
+    if (cats.twinOf) for (const it of pile.freeItems()) if (cats.twinOf(it.kind) && !reserved.has(it.id)) due.add(catOf(it));
+    const follows = (c: string) => due.has(c) || [...(apart.get(c) ?? [])].some((o) => justFilled.has(o));
+    const weight = (p: [string, number]) => ((at(p) >= Math.min(small, p[1]) ? at(p) + 0.25 * p[1] : 0.05) + 0.01) * (clash(p[0]) ? APART : follows(p[0]) ? FOLLOW : 1);
     let roll = rng.next() * pool.reduce((a, p) => a + weight(p), 0);
     const [cat] = pool.find((p) => (roll -= weight(p)) <= 0) ?? pool[pool.length - 1]!;
     const ids = choose(cat);
@@ -665,7 +707,7 @@ export function categoryBasketsFor(
     return at >= 0 ? baskets[at] : undefined;
   };
   // Lifting it out of turn is fine only if a basket still to open will take it.
-  const canPark = (it: Item) => !reserved.has(it.id) && !it.fragile && (!late.has(catOf(it)) || unlocked()) && tray < budget && !open().some((b) => b.cat === catOf(it)) && (unclaimed.get(catOf(it)) ?? 0) >= (parked.get(catOf(it)) ?? 0) + n(it);
+  const canPark = (it: Item) => !reserved.has(it.id) && !it.fragile && (!late.has(catOf(it)) || unlocked()) && (!held.has(catOf(it)) || heldOpen()) && tray < budget && !open().some((b) => b.cat === catOf(it)) && (unclaimed.get(catOf(it)) ?? 0) >= (parked.get(catOf(it)) ?? 0) + n(it);
 
   const order: Item[] = [];
   const pick = (from: Item[]) => (search ? searchPick(from, order, search, rng) : rng.pick(from));
@@ -713,4 +755,28 @@ export function categoryBasketsFor(
   };
   const witness = order.map((it) => it.id);
   return replay(spec as unknown as LevelSpec, witness) ? { baskets: spec.baskets, witness, categories } : null;
+}
+
+/**
+ * Turns about `share` of the things into lookalikes: each takes the place of a thing of its twin's kind,
+ * with its size and pose, and is drawn as the twin until its own art is in. Deeper things are picked
+ * more often, so few turn up early in the room.
+ */
+export function toLookalikes(items: readonly Item[], share: number, catalog: ItemCatalog, artOf: (kind: string) => SpriteArt, rng: Rng): Item[] {
+  const fakesOf = new Map<string, string[]>();
+  for (const k of catalog.all()) if (k.imitates) (fakesOf.get(k.imitates) ?? fakesOf.set(k.imitates, []).get(k.imitates)!).push(k.id);
+  const want = Math.round(share * items.length);
+  const zs = items.map((it) => it.z).sort((a, b) => a - b);
+  const depth = (it: Item) => 1 - zs.indexOf(it.z) / Math.max(1, zs.length - 1);
+  // A deeper thing (lower in draw order) is about three times as likely as one on top.
+  const pool = rng.shuffle(items.filter((it) => fakesOf.has(it.kind) && !(it.count && it.count > 1))).sort((a, b) => depth(b) * (0.5 + rng.next()) - depth(a) * (0.5 + rng.next()));
+  const pick = new Set(pool.slice(0, want).map((it) => it.id));
+  return items.map((it) => {
+    if (!pick.has(it.id)) return it;
+    const fake = rng.pick(fakesOf.get(it.kind)!);
+    const d = it.toData();
+    // Its own picture once the art has one; until then, its twin's.
+    const own = Object.keys(artOf(fake)).length > 0;
+    return Item.from({ ...d, kind: fake, ...(own ? (d.look ? { look: undefined } : {}) : { look: d.look ?? it.kind }) });
+  });
 }

@@ -36,6 +36,32 @@ export const FACE_CAST: Record<string, readonly number[]> = {
   sugar_cookie: [0.5, 0.5, 0.5, 0.5],
 };
 
+/** The art's face anchor in the manifest, in picture px: the face's middle, its size, its lean, and whether a calm patch is under it. */
+export interface FaceAnchor {
+  x: number;
+  y: number;
+  size: number;
+  tilt?: number;
+  calm?: boolean;
+}
+
+/**
+ * A kind's face, as shares of its visible picture (x, y, size, odds, lean): from the art's anchor when it
+ * has one, else the table. A lookalike wears its twin's, at the same odds. The odds are always the game's.
+ */
+export function faceCastOf(kind: string, catalog: { has(id: string): boolean; get(id: string): { imitates?: string } }, info?: (id: string) => { face?: FaceAnchor; bbox?: readonly number[]; w?: number; h?: number } | undefined): readonly number[] | undefined {
+  const own = catalog.has(kind) ? (catalog.get(kind).imitates ?? kind) : kind;
+  const table = FACE_CAST[own];
+  if (!table) return undefined;
+  const art = info?.(own);
+  const a = art?.face;
+  if (!a) return table;
+  const [l, t, r, b] = art.bbox ?? [0, 0, (art.w ?? 32) - 1, (art.h ?? 32) - 1];
+  const w = r! - l! + 1;
+  const h = b! - t! + 1;
+  return [(a.x - l!) / w, (a.y - t!) / h, a.size / Math.min(w, h), table[3] ?? 1, a.tilt ?? 0];
+}
+
 /** A basket's face: 31 px across on its front. */
 export const BASKET_FACE = 31;
 
@@ -141,7 +167,7 @@ export class Faces {
   has(id: number, kind: string, cast: readonly number[] | undefined = FACE_CAST[kind]): boolean {
     if (!cast || !this.things) return false;
     const odds = cast[3];
-    return odds === undefined || rnd(id * 31 + 7)() < odds;
+    return odds === undefined || odds >= 1 || rnd(id * 31 + 7)() < odds;
   }
 
   moving(f: Face): boolean {
@@ -358,6 +384,7 @@ export class Faces {
     const h = (b! - t! + 1) * k;
     c.save();
     c.translate((l! - spr.anchor[0]!) * k + x * w, (t! - spr.anchor[1]!) * k + y * h);
+    if (cast[4]) c.rotate((cast[4] * Math.PI) / 180);
     this.draw(c, f, z * Math.min(w, h), alpha);
     c.restore();
   }

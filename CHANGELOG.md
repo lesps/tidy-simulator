@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (branch feature/lookalikes)
+
+- Lookalikes in sorting runs: things that pass for a kind of another basket at a glance. Ten (tomato pincushion, big button, ball of yarn, ping-pong ball, yo-yo, bouncy ball, felt toy cupcake, cheese sponge, party blower, and the coloured pencil that passes for a birthday candle), drawn as their twin until their own art is in, with their own name when held. The pencil and the birthday candles turn up once the art gives candles places in the room; the release waits for that pair. Three new categories hold them: Crafts & sewing, Toys & games and Party things; the cheese sponge goes with Cloths & sponges. A wrong guess goes to the tray, as any wrong pick does.
+- About 3% of a sorting stop's things at workload 0, 1% more a point of workload, at most 12%; deeper things are picked more often. The new categories' baskets ask for two at a time and come through the room from 8% on, kept off the shelf while their lookalikes' twins' baskets are up (so a guess by looks still goes to the tray) and coming soon after. Look-alikes adds 3% more, makes the room a little messier, and costs its point of workload again.
+- A lookalike wears its twin's face at the same odds. When one lands in the tray, the basket it passed for glances at it and shakes its sign.
+- The art's `face` anchor is read as `{x, y, size, tilt, calm}` in picture px; each kind's odds stay in the game's table.
+
 ## 0.32.0 (2026-12-26)
 
 - A new home: one plump cottage on a hill in place of the dollhouse, with a path from its door down to Play. Every room has a window of its own shape; only the open ones have a light on. A wide window shows more meadow, trees and fence, not a bigger picture.
