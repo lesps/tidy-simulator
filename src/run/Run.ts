@@ -143,7 +143,7 @@ export const BIG_T = 0.42;
 export const TURNED_HARDER = 0.13;
 export const BIG_STEP = 0.05;
 /** The smaller cut of the room (Quick tidy) is easier for its size, so it's made this much messier on top. */
-export const SMALL_HARDER = 0.15;
+export const SMALL_HARDER = 0.12;
 /** The stop count runs start from; house rules that add or take away stops are read against it. */
 const BASE_STOPS = 5;
 
