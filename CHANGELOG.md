@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.31.0 (2026-12-26)
+
+- The kawaii look for everything around the room: a honey-cream shelf, a cream tray with pink spill studs, round baskets, a pink and cream awning on the shop, plum ink in place of near black, and new soft icons for every tool, charm, head start and small sign (coin, star, keepsake, house, recipe box, gear, workload). The house and the title come next.
+- The baskets have faces for everyone now: they watch a thing fly, hop as it lands and beam when they fill. Things in the room keep theirs behind `?faces` until their new pictures are in. The Movement setting (None, Some, Lots) is always in Settings, where an egg and a basket act out the choice.
+- Pausing and "Out of room" lie on a pale pink mist with dark words, in place of a dark dim. The middle star smiles over a tidy room.
+- Fixed: the shelf could show two baskets with the same sign while the rules had another one open (since 0.29.0). A basket that waits for its own category now stays off the shelf until it's really open, and none that stands there moves aside while another closes.
+
 ## 0.30.1 (2026-12-26)
 
 - In the big Kitchen a thing can be carried: hold a free thing until its name shows, then move the finger, and it's picked up and dragged to a basket or the tray. A quick drag still looks around and a quick tap still puts it away; let go over the room and it goes back where it was at no cost. Covered things can't be lifted. In a sorting run a drop on the wrong basket goes to the tray, as a wrong tap would.

@@ -8,8 +8,8 @@ import type { Point } from './Layout';
 
 export type Movement = 'none' | 'some' | 'lots';
 
-/** Faces are drawn only with `?faces` in the address until the kawaii art, with a calm place for each face, is in. */
-export const facesOn = (): boolean => typeof location !== 'undefined' && /[?&]faces\b/.test(location.search ?? '');
+/** Things in the room have faces only with `?faces` in the address, until the kawaii art, with a calm place for each face, is in. Baskets always have one. */
+export const thingFacesOn = (): boolean => typeof location !== 'undefined' && /[?&]faces\b/.test(location.search ?? '');
 
 /** The Movement setting as played: the player's pick, or None on a phone that asks for less motion. */
 export const movementFor = (picked: Movement | undefined, reduced: boolean): Movement => picked ?? (reduced ? 'none' : 'lots');
@@ -123,7 +123,11 @@ export class Faces {
   private flights: { from: Point; to: Point; start: number; dur: number; who: Set<Face> }[] = [];
   private moves: number[] = [];
 
-  constructor(public level: Movement = 'lots') {}
+  /** `things`: whether things have faces too, or only the baskets. */
+  constructor(
+    public level: Movement = 'lots',
+    private readonly things = true,
+  ) {}
 
   /** The face of a thing (by item id) or of a basket (kind `basket`, by basket id). */
   get(id: number, kind: string): Face {
@@ -135,7 +139,7 @@ export class Faces {
 
   /** Whether this thing has a face: by its kind, and for kinds that only sometimes do, by its id alone. */
   has(id: number, kind: string, cast: readonly number[] | undefined = FACE_CAST[kind]): boolean {
-    if (!cast) return false;
+    if (!cast || !this.things) return false;
     const odds = cast[3];
     return odds === undefined || rnd(id * 31 + 7)() < odds;
   }

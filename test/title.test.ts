@@ -222,6 +222,15 @@ describe('how a run ends', () => {
     expect(app.meta.data.records.runs).toBe(1);
   }, 60000);
 
+  it('one star smiles over a tidy room, and only baskets have faces in it for now', async () => {
+    const { app } = await room(0);
+    expect(app.screen.board.faces.has(7, 'kettle')).toBe(false);
+    app.meta.setMovement('lots');
+    end(app, 'won');
+    const { faces } = app.screen.end;
+    expect(faces.get(0, 'star').v.beam).toBeGreaterThan(0.8);
+  }, 60000);
+
   it('a lost room with nothing to save it is over at once', async () => {
     const { app } = await room(0);
     app.firstMove();

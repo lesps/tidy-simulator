@@ -9,7 +9,7 @@ import { AssetLoader } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
 import { BoardLayout, FRAME_H, Insets, Point, ROOM_WINDOW, SHELF_H, SHELF_Y, TRAY_H, TRAY_TOP, TRAY_X, VIEW_W, WantSpot } from './Layout';
 import { easeBack, Motion } from './Motion';
-import { disc, FONT, INK, line, paper, WHITE, shelfPlank, shelfWall, trayBoard, wallOf } from './Paint';
+import { disc, FONT, INK, LEAF, line, paper, shade, WHITE, shelfPlank, shelfWall, trayBoard, wallOf } from './Paint';
 import { furnitureOver } from '../core/Occlusion';
 import { kitchenCategorySign } from '../data/categories';
 import { BASKET_FACE, FACE_CAST, Faces } from './Faces';
@@ -103,6 +103,8 @@ export class BoardView {
   private readonly hidden = new Set<string>();
   /** Basket id -> time it started closing. */
   private readonly departing = new Map<number, number>();
+  /** The baskets that stood on the shelf at the last frame. */
+  private stood = new Set<number>();
   private readonly wiggles = new Map<number, number>();
   hintId: number | null = null;
   /** Item picked up by a tap, waiting for the player to choose a basket. */
@@ -173,6 +175,7 @@ export class BoardView {
     this.animator.clear();
     this.hidden.clear();
     this.departing.clear();
+    this.stood.clear();
     this.wiggles.clear();
     this.glide.clear();
     this.hintId = null;
@@ -361,6 +364,7 @@ export class BoardView {
     this.moveCam(this.dt);
     this.puffs = this.puffs.filter((p) => now - p.born < PUFF_LIFE);
     for (const [id, t] of this.departing) if (now - t > CLOSE_HOLD + CLOSE_LEAVE) this.departing.delete(id);
+    this.stood = new Set(this.rowBaskets().map((b) => b.id));
     if (this.faces) {
       this.faces.watch(this.drag ? this.drag.at : null);
       this.faces.tick(now);
@@ -399,16 +403,22 @@ export class BoardView {
     return this.layout.radiusPx(item.r) / sprite.footprint;
   }
 
-  /** Baskets that hold a place in the row: open ones, plus any still showing their closed lid. */
+  /**
+   * Baskets that hold a place in the row: the ones the rules have open (a sorting basket waits off the shelf
+   * while its category is on it), plus any still showing their closed lid. While a closed one keeps its
+   * place, the basket that comes next waits for it, not one already standing there.
+   */
   private rowBaskets(): Basket[] {
     const q = this.level.queue;
-    const out: Basket[] = [];
-    for (const b of q.baskets) {
-      if (out.length >= q.window) break;
-      const closedAt = this.departing.get(b.id);
-      if (!b.isFull || (closedAt !== undefined && this.now < closedAt + CLOSE_HOLD)) out.push(b);
-    }
-    return out;
+    const open = q.visible();
+    const closing = q.baskets.filter((b) => {
+      const at = this.departing.get(b.id);
+      return at !== undefined && this.now < at + CLOSE_HOLD && !open.includes(b);
+    });
+    let over = open.length + closing.length - q.window;
+    const kept = [...open];
+    for (let i = kept.length - 1; i >= 0 && over > 0; i--) if (!this.stood.has(kept[i]!.id)) (kept.splice(i, 1), over--);
+    return [...closing, ...kept].sort((a, b) => a.id - b.id).slice(0, q.window);
   }
 
   /** Row baskets plus closed ones fading out at their last place. */
@@ -898,7 +908,7 @@ export class BoardView {
       const slide = this.calm || this.introAt === null ? 1 : Math.min(1, (this.now - this.introAt) / 0.3);
       const y = L.basketBaseY - leave * 26 + bob - (1 - easeBack(slide)) * 40;
       if (!closing && this.choices.has(b.id)) this.drawChoice(ctx, x);
-      ctx.fillStyle = 'rgba(58, 34, 48, 0.16)';
+      ctx.fillStyle = shade(0.16);
       ctx.beginPath();
       ctx.ellipse(x, L.basketBaseY - 0.5, 34 * L.basketK, 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -961,7 +971,7 @@ export class BoardView {
     // The stick, behind what's in the basket.
     if (drop < 1) {
       ctx.globalAlpha = was * (1 - drop);
-      ctx.fillStyle = '#a8743f';
+      ctx.fillStyle = '#eab27c';
       ctx.fillRect(x - 2.5, signY + SIGN_H / 2 - 2, 5, Math.max(0, rim + 6 - (signY + SIGN_H / 2 - 2)));
       ctx.globalAlpha = was;
     }
@@ -985,7 +995,7 @@ export class BoardView {
     const r = 13.5 * (this.calm ? 1 : 1 + 0.3 * hop);
     const cx = x + 27 * k;
     const cy = y - 13;
-    ctx.fillStyle = 'rgba(58, 34, 48, 0.18)';
+    ctx.fillStyle = shade(0.18);
     ctx.beginPath();
     ctx.arc(cx, cy + 1.5, r, 0, Math.PI * 2);
     ctx.fill();
@@ -994,7 +1004,7 @@ export class BoardView {
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fill();
     if (left === 0 || closedFor !== null) {
-      ctx.strokeStyle = '#3f9a52';
+      ctx.strokeStyle = LEAF;
       ctx.lineWidth = 3.6;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -1021,7 +1031,7 @@ export class BoardView {
     ctx.globalAlpha *= alpha;
     ctx.translate(x, y);
     ctx.rotate((((seed * 7) % 5) - 2) * 0.5 * (Math.PI / 180));
-    ctx.fillStyle = 'rgba(58, 34, 48, 0.16)';
+    ctx.fillStyle = shade(0.16);
     ctx.beginPath();
     ctx.roundRect(-w / 2, -SIGN_H / 2 + 2, w, SIGN_H, 8);
     ctx.fill();

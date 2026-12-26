@@ -8,7 +8,7 @@ import { AssetLoader } from './AssetLoader';
 const ICON_IDS: Record<string, string> = { trinket_look_alikes: 'trinket_lookalikes' };
 
 /** Workload (heat in the code) is shown with a work glove, and a lighter one with a cup of tea. */
-export const workloadIcon = (workload: number) => (workload < 0 ? 'teacup' : 'orange_work_glove');
+export const workloadIcon = (workload: number) => (workload < 0 ? 'ui_workload_light' : 'ui_workload');
 
 /** A workload as players read it: 3, 0, or −1 with a proper minus. */
 export const workloadText = (workload: number) => (workload < 0 ? `−${-workload}` : String(workload));

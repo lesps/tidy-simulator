@@ -16,7 +16,7 @@ interface Entry {
 }
 const manifest = JSON.parse(readFileSync(join(src, 'manifest.json'), 'utf8')) as { items: Record<string, Entry>; ui: Record<string, Entry> };
 
-// Pictures the game makes of itself (the Kitchen seen through the house's window) aren't in the art folder: keep them.
+// Pictures made here (the Kitchen seen through the house's window, the small icons of scripts/icons.cjs) aren't in the art folder: keep them.
 const own: Record<string, { entry: Entry; files: [string, Buffer][] }> = {};
 if (existsSync(join(dest, 'manifest.json'))) {
   const was = JSON.parse(readFileSync(join(dest, 'manifest.json'), 'utf8')) as { ui: Record<string, Entry> };
@@ -37,7 +37,8 @@ for (const section of [manifest.items, manifest.ui]) {
   }
 }
 for (const [id, { entry, files }] of Object.entries(own)) {
-  manifest.ui[id] ??= entry;
+  // What's made here wins, until the art folder's own is meant to take over (drop its `local` mark then).
+  manifest.ui[id] = entry;
   for (const [file, bytes] of files) writeFileSync(join(dest, file), bytes);
 }
 writeFileSync(join(dest, 'manifest.json'), JSON.stringify(manifest));

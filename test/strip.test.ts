@@ -80,3 +80,32 @@ describe('dragging a room that runs on under the tray', () => {
     expect(g.board.drag).not.toBeNull();
   });
 });
+
+describe('the shelf', () => {
+  it('shows the sorting baskets the rules have open: one that waits for its own category stays off it', async () => {
+    const { BoardView } = await import('../src/render/BoardView');
+    const { AssetLoader } = await import('../src/render/AssetLoader');
+    const { CATALOG } = await import('../src/data/catalog');
+    const kinds = ['apple', 'pear', 'plum', 'fork', 'spoon', 'bread', 'bread_bagel'];
+    const lv = Level.fromSpec({
+      trayCapacity: 5,
+      window: 2,
+      items: kinds.map((kind, id) => ({ id, kind, x: 0.1 + (id % 3) * 0.4, y: 0.3 + Math.floor(id / 3) * 0.4, z: id, r: 0.04 })),
+      categories: { apple: 'fruit', pear: 'fruit', plum: 'fruit', fork: 'cutlery', spoon: 'cutlery', bread: 'bread', bread_bagel: 'bread' },
+      baskets: [['cat:fruit', 'cat:fruit'], ['cat:fruit'], ['cat:cutlery', 'cat:cutlery'], ['cat:bread', 'cat:bread']],
+    });
+    const b = new BoardView(new AssetLoader('/', CATALOG), lv);
+    const row = () => [...new Set(b.shelfIcons().map((i) => i.basket))];
+    b.update(1);
+    expect(row()).toEqual([0, 2]);
+    expect(row()).toEqual(lv.queue.visible().map((q) => q.id));
+    // As the first closes, it keeps its place and the cutlery stays put; then the second fruit basket comes on.
+    lv.place(0, { basket: 0 });
+    expect(lv.place(1, { basket: 0 }).length).toBeGreaterThan(0);
+    b.closeBasket(0, 0);
+    b.update(1.05);
+    expect(row()).toEqual([0, 2]);
+    b.update(4);
+    expect(row()).toEqual([1, 2]);
+  });
+});

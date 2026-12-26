@@ -1,16 +1,19 @@
 import { Insets, Point, ROOM_WINDOW, VIEW_W } from '../render/Layout';
 import { Motion } from '../render/Motion';
 import { INK, pill } from '../render/Paint';
+import { Faces, movementFor } from '../render/Faces';
 import type { App } from './App';
 import { Doors, Extra } from './Doors';
 import type { Ending } from './PlayMode';
-import { dimAll } from './RoomControls';
+import { veil } from './RoomControls';
 import { Text } from './Text';
 
 type Ctx = CanvasRenderingContext2D;
 
 const PILL = { x: 86, y: 624, w: VIEW_W - 172, h: 60 };
 const STAR_Y = 58;
+/** The middle star's face, across, at the star's full size. */
+const STAR_FACE = 46;
 
 export interface EndHost {
   readonly app: App;
@@ -34,8 +37,11 @@ export class EndView {
   private born: number | null = null;
   private starsShown = 0;
   private pressed = false;
+  /** The middle star's face. */
+  private readonly faces: Faces;
 
   constructor(private readonly host: EndHost) {
+    this.faces = new Faces(movementFor(host.app.meta.data.movement, Motion.reduced));
     const e = host.ending;
     this.doors = e.over
       ? new Doors(host.app, { go: e.go, onGo: (from) => e.run(from), extras: host.saves, ...(e.keepsakes ? { earned: { n: e.keepsakes, from: { x: VIEW_W / 2, y: STAR_Y + 20 } } } : {}) })
@@ -46,6 +52,7 @@ export class EndView {
     this.now = now;
     this.born ??= now;
     this.doors?.update(now);
+    this.faces.tick(now);
   }
 
   /** The first moments of it: a press only shows the rest at once, so a tap meant for the room does nothing. */
@@ -84,11 +91,21 @@ export class EndView {
     this.doors?.drawOver(ctx, bleed);
   }
 
+  /** The middle star is pleased with the room. */
+  private drawSmile(ctx: Ctx): void {
+    const f = this.faces.get(0, 'star');
+    if (!f.act && this.faces.moving(f)) f.react('beam', this.now, 3600, { delay: 0 });
+    ctx.save();
+    ctx.translate(0, 5);
+    this.faces.draw(ctx, f, STAR_FACE);
+    ctx.restore();
+  }
+
   private drawLost(ctx: Ctx, k: number, bleed?: Insets): void {
-    dimAll(ctx, 0.66 * k, bleed);
+    veil(ctx, k, bleed);
     const { left } = this.host;
-    Text.draw(ctx, 'Out of room', VIEW_W / 2, 247, { size: 45, weight: 900, color: '#fff', maxW: VIEW_W - 40 });
-    Text.draw(ctx, left === 1 ? 'Just 1 basket to go' : `${left} baskets to go`, VIEW_W / 2, 291, { size: 19, weight: 800, color: 'rgba(255, 255, 255, 0.92)' });
+    Text.draw(ctx, 'Out of room', VIEW_W / 2, 247, { size: 45, weight: 900, color: INK, outline: '#fff', outlineW: 9, maxW: VIEW_W - 40 });
+    Text.draw(ctx, left === 1 ? 'Just 1 basket to go' : `${left} baskets to go`, VIEW_W / 2, 291, { size: 19, weight: 900, color: INK, outline: '#fff', outlineW: 5 });
   }
 
   private drawTidy(ctx: Ctx, t: number, k: number, bleed?: Insets): void {
@@ -111,6 +128,7 @@ export class EndView {
       ctx.rotate((i - 1) * 0.16);
       if (i >= stars || p < 1) star.drawIcon(ctx, 0, 0, size, 0.16);
       if (i < stars && p > 0) star.drawIcon(ctx, 0, 0, size * back(p));
+      if (i === 1 && i < stars && p >= 1) this.drawSmile(ctx);
       ctx.restore();
       if (i < stars && p > 0 && i >= this.starsShown) {
         this.starsShown = i + 1;

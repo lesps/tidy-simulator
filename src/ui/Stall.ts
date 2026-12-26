@@ -6,7 +6,7 @@ import { countBadge } from '../render/BoardView';
 import { iconFor } from '../render/Icons';
 import { FRAME_H, Insets, Point, ROOM_WINDOW, VIEW_W } from '../render/Layout';
 import { Motion } from '../render/Motion';
-import { disc, GOLD, INK, LEAF, line, pill, plank, shade, SOFT, softShadow, WHITE } from '../render/Paint';
+import { awning, disc, GOLD, INK, LEAF, line, pill, plank, shade, SOFT, softShadow, WHITE } from '../render/Paint';
 import type { Sfx } from '../render/Sfx';
 import type { Run } from '../run/Run';
 import type { Offer } from '../run/Shop';
@@ -184,7 +184,7 @@ export class Stall {
 
   draw(ctx: Ctx, bleed?: Insets): void {
     if (this.closed) return;
-    const { assets, earned } = this.host;
+    const { earned } = this.host;
     const t = this.height;
     dimAll(ctx, 0.42 * t, bleed);
     ctx.save();
@@ -205,14 +205,12 @@ export class Stall {
     ctx.fillRect(x, 4, w, FRAME_H + (bleed?.bottom ?? 0));
     // The back of the stall, lighter toward the shelf.
     const back = ctx.createLinearGradient(0, 30, 0, SHELF);
-    back.addColorStop(0, '#e3d3bf');
-    back.addColorStop(0.35, '#fbf4e8');
+    back.addColorStop(0, '#f6dfd2');
+    back.addColorStop(0.35, '#fff4ea');
     back.addColorStop(1, WHITE);
     ctx.fillStyle = back;
     ctx.fillRect(x, 4, w, SHELF - 4);
-    const awning = assets.get('ui_shop_awning');
-    const k = w / Math.max(1, awning.w - 4);
-    awning.draw(ctx, VIEW_W / 2, 14 * k - 6, k);
+    awning(ctx, x, 0, w, 50, 9);
     plank(ctx, x, SHELF, w, 15);
     const under = ctx.createLinearGradient(0, SHELF + 16, 0, SHELF + 28);
     under.addColorStop(0, shade(0.16));

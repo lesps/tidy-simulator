@@ -13,6 +13,13 @@ describe('living faces', () => {
     expect(share).toBeLessThan(0.65);
   });
 
+  it('can keep faces to the baskets alone, until things have art for them', () => {
+    const f = new Faces('lots', false);
+    expect(f.has(7, 'kettle')).toBe(false);
+    f.landed(0);
+    expect(f.moving(f.get(0, 'basket'))).toBe(true);
+  });
+
   it('naps while covered and wakes once free, at every level', () => {
     for (const level of ['none', 'some', 'lots'] as const) {
       const f = new Faces(level);

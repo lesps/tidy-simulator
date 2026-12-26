@@ -182,6 +182,28 @@ describe('the sheets', () => {
     expect(app.resume.load()).toEqual({ screen: 'home' });
   });
 
+  it('Movement is always in settings, picks one of three with a tap, and an egg and a basket act it out', async () => {
+    const { app } = await boot();
+    app.home();
+    app.openSettings();
+    frame(app, 5);
+    const sheet = app.screen.sheet;
+    const pick = (label: string) => {
+      const b = sheet.pills.find((q: { label: string }) => q.label === label);
+      press(app, b.x + b.w / 2, sheet.top + b.y + b.h / 2);
+      frame(app, 1, 0.05);
+    };
+    const kinds = () => ['basket', 'egg'].filter((k) => sheet.faces.moving(sheet.faces.get(k === 'basket' ? 0 : 1, k)));
+    expect(kinds()).toEqual(['basket', 'egg']);
+    pick('Some');
+    expect(app.meta.data.movement).toBe('some');
+    expect(kinds()).toEqual(['basket']);
+    pick('None');
+    expect(app.meta.data.movement).toBe('none');
+    expect(kinds()).toEqual([]);
+    expect(app.screen.sheet).toBe(sheet);
+  });
+
   it('a pull down puts a sheet away, and a short one springs back', async () => {
     const { app } = await boot();
     app.home();
