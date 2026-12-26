@@ -62,8 +62,8 @@ export class PlaySession {
   }
 
   /** Second chance after the last spill; there is no undoing back past it. */
-  rescue(): number[] {
-    const back = this.level.rescue();
+  rescue(fresh = false): number[] {
+    const back = this.level.rescue(fresh);
     if (back.length > 0 || this.level.rescued) this.history.length = 0;
     return back;
   }

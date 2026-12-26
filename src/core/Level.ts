@@ -150,6 +150,8 @@ export interface LevelState {
   partsDone?: number;
   /** Spills since the long stop's last break. */
   partSpills?: number;
+  /** Spills in each of the long stop's finished parts. */
+  partLog?: number[];
   /** What went into each basket slot, when a level has category slots. */
   got?: (string | null)[][];
 }
@@ -259,6 +261,7 @@ export class Level {
       ...this.extras(),
       ...(this.partsDone ? { partsDone: this.partsDone } : {}),
       ...(this.partSpills && this.parts.length ? { partSpills: this.partSpills } : {}),
+      ...(this.partLog.length ? { partLog: [...this.partLog] } : {}),
       ...(this.queue.baskets.some((b) => b.wants.some((w) => w.startsWith(CATEGORY))) ? { got: this.queue.baskets.map((b) => [...b.got]) } : {}),
     };
   }
@@ -279,6 +282,7 @@ export class Level {
     level.overflowCount = s.overflows;
     level.wasRescued = s.rescued;
     level.partSpills = s.partSpills ?? (level.parts.length && !level.partsDone ? s.overflows : 0);
+    level.partLog = Array.isArray(s.partLog) ? s.partLog.filter((n) => typeof n === 'number') : [];
     return level;
   }
 
@@ -289,6 +293,8 @@ export class Level {
   partsDone = 0;
   /** Spills since the last break of a long stop: each part can take two, and a third ends the stop. */
   partSpills = 0;
+  /** Spills in each finished part of a long stop. */
+  partLog: number[] = [];
 
   /** After a basket closes: a long stop's part is done once enough baskets are full. */
   private partCheck(events: TapEvent[]): void {
@@ -296,6 +302,7 @@ export class Level {
     const full = this.queue.baskets.filter((b) => b.isFull).length;
     if (full >= this.parts[this.partsDone]!) {
       events.push({ type: 'partDone', part: ++this.partsDone });
+      this.partLog.push(this.partSpills);
       this.partSpills = 0;
     }
   }
@@ -313,9 +320,10 @@ export class Level {
 
   /**
    * Second chance: after the last spill, everything in the tray goes back on the pile and
-   * play goes on one spill from losing, for no stars.
+   * play goes on one spill from losing, for no stars. `fresh` (a spare life in a long stop)
+   * forgives the part's spills too, so the part starts over.
    */
-  rescue(): number[] {
+  rescue(fresh = false): number[] {
     if (!this.isFailed || this.isComplete) return [];
     const back: number[] = [];
     let entry = this.tray.shiftOldest();
@@ -328,7 +336,7 @@ export class Level {
     }
     // A long stop keeps its count of spills (a saved stop earns no stars anyway); only this part's start over.
     if (!this.parts.length) this.overflowCount = MAX_OVERFLOWS - 1;
-    this.partSpills = MAX_OVERFLOWS - 1;
+    this.partSpills = fresh && this.parts.length ? 0 : MAX_OVERFLOWS - 1;
     this.wasRescued = true;
     return back;
   }
@@ -514,6 +522,7 @@ export class Level {
     copy.overflowCount = this.overflowCount;
     copy.wasRescued = this.wasRescued;
     copy.partSpills = this.partSpills;
+    copy.partLog = [...this.partLog];
     for (const [id, it] of this.parked) copy.parked.set(id, it.clone());
     return copy;
   }

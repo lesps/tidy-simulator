@@ -9,13 +9,15 @@ import type { App } from './App';
 import { CATEGORY } from '../core/Basket';
 import { easeBack, Motion } from '../render/Motion';
 import { categoryName } from '../data/catalog';
-import { Button, ButtonGroup, QUIET } from './Button';
+import { Button, ButtonGroup, MenuButton, QUIET } from './Button';
 import { Ending, PlayMode, ToolId } from './PlayMode';
 import { Screen } from './Screen';
 import { Text } from './Text';
 
 const LONG_PRESS = 0.45;
 const IDLE_HINT = 20;
+/** Seconds the Undo on an ended run stays. */
+const UNDO_END = 5;
 const CLOSE_DELAY = 0.75;
 const DRAG_START = 12;
 /** Seconds, from the pointer events' own clock: frames can lag behind a quick flick. */
@@ -109,7 +111,9 @@ export class GameScreen implements Screen {
       const b = new Button(xs[i]!, 600 + ROOM_EXTRA, w, 32, TOOL_LABEL[tool], () => this.useTool(tool), QUIET);
       this.toolButtons.set(tool, b);
     });
-    this.hud = new ButtonGroup([new Button(10, 8, 44, 32, '‹', () => this.leave(), QUIET), ...this.toolButtons.values()]);
+    // With a run to end, the corner button opens a small menu (Home, End run); otherwise it goes home.
+    const corner = mode.endRun ? new MenuButton(10, 8, 44, 32, '☰', () => this.openMenu(), QUIET) : new Button(10, 8, 44, 32, '‹', () => this.leave(), QUIET);
+    this.hud = new ButtonGroup([corner, ...this.toolButtons.values()]);
     // A level picked up already lost or won goes straight to its ending card.
     if (this.level.isFailed) this.lose();
     // One picked up past a break it hasn't taken takes it now.
@@ -130,12 +134,71 @@ export class GameScreen implements Screen {
     this.mode.back();
   }
 
+  // ---- the corner menu, and ending the run from the room ----
+
+  /** The small menu under the corner button, while open. */
+  menu: ButtonGroup | null = null;
+  /** The run was just ended from the menu: Undo puts it back until `until`, when it's settled for good. */
+  ended: { until: number; settled: boolean; buttons: ButtonGroup } | null = null;
+
+  private openMenu(): void {
+    if (this.doneAt !== null) return;
+    this.board.clearChoice();
+    this.menu = new ButtonGroup([
+      new Button(12, 46, 150, 38, 'Home', () => ((this.menu = null), this.leave()), QUIET),
+      new Button(12, 88, 150, 38, 'End run', () => ((this.menu = null), this.endRun()), QUIET),
+    ]);
+  }
+
+  /**
+   * Ends the run at once, with no question: a card offers a fresh run or home, and for a few seconds
+   * an Undo that puts everything back. Only once that time is up (or a way on is picked) is it settled.
+   */
+  private endRun(): void {
+    this.persist();
+    const go = (then: () => void) => () => {
+      this.settleEnd();
+      then();
+    };
+    this.ended = {
+      until: this.now + UNDO_END,
+      settled: false,
+      buttons: new ButtonGroup([
+        new Button(70, 318, 220, 44, 'Start a new run', go(() => this.mode.newRun?.())),
+        new Button(70, 370, 105, 36, 'Home', go(() => this.app.home()), QUIET),
+        new Button(185, 370, 105, 36, 'Undo', () => this.undoEnd(), QUIET),
+      ]),
+    };
+    this.fx.clearWords();
+    this.toast = null;
+  }
+
+  private undoEnd(): void {
+    if (!this.ended || this.ended.settled) return;
+    this.ended = null;
+    this.lastAction = this.now;
+  }
+
+  private settleEnd(): void {
+    if (!this.ended || this.ended.settled) return;
+    this.ended.settled = true;
+    this.mode.endRun?.();
+    // Undo goes once the run is settled.
+    this.ended.buttons.buttons = this.ended.buttons.buttons.filter((b) => b.label !== 'Undo');
+  }
+
   private get level(): Level {
     return this.session.level;
   }
 
   update(now: number): void {
     this.now = now;
+    if (this.ended && !this.ended.settled && now > this.ended.until) this.settleEnd();
+    if (this.ended) {
+      const undo = this.ended.buttons.buttons.find((b) => b.label.startsWith('Undo'));
+      if (undo) undo.label = `Undo (${Math.max(1, Math.ceil(this.ended.until - now))})`;
+      return;
+    }
     if (!this.lastAction) this.lastAction = now;
     this.board.update(now);
     const tips = this.mode.tips ?? [];
@@ -179,6 +242,15 @@ export class GameScreen implements Screen {
 
   pointerDown(p: Point): void {
     this.app.sfx.unlock();
+    if (this.ended) {
+      this.ended.buttons.down(p);
+      return;
+    }
+    if (this.menu) {
+      // A tap anywhere off the menu closes it and does nothing else.
+      if (!this.menu.down(p)) this.menu = null;
+      return;
+    }
     if (this.overlay) {
       this.overlayAt = -9;
       this.overlay.down(p);
@@ -241,6 +313,14 @@ export class GameScreen implements Screen {
 
   pointerUp(p: Point): void {
     this.board.pressedId = null;
+    if (this.ended) {
+      this.ended.buttons.up(p);
+      return;
+    }
+    if (this.menu) {
+      this.menu.up(p);
+      return;
+    }
     if (this.overlay) {
       this.overlay.up(p);
       return;
@@ -646,15 +726,16 @@ export class GameScreen implements Screen {
     this.app.sfx.lose();
   }
 
-  private rescue(): void {
-    this.mode.rescue();
-    const back = this.session.rescue();
+  private rescue(life = false): void {
+    if (life) this.mode.carryOn?.();
+    else this.mode.rescue();
+    const back = this.session.rescue(life);
     this.board.reset(this.session.level);
     for (const id of back) {
       const it = this.level.pile.get(id);
       if (it) this.fx.sparkle(this.board.itemPoint(it), 4);
     }
-    this.say('Second chance! The tray went back on the pile.');
+    this.say(life ? 'Second wind! The tray went back, and this part starts over.' : 'Second chance! The tray went back on the pile.');
     this.overlay = null;
     this.ending = null;
     this.doneAt = null;
@@ -688,7 +769,7 @@ export class GameScreen implements Screen {
     this.persist();
     this.breakPart = part;
     this.doneAt = this.now + 0.5;
-    this.ending = this.mode.partDone(this.scorer.result());
+    this.ending = this.mode.partDone(this.scorer.result(), this.level.partLog[part - 1]);
   }
 
   /** The part of a long stop just done, while its card shows. */
@@ -728,8 +809,11 @@ export class GameScreen implements Screen {
     if (this.lost) {
       if (this.autoplay) this.ending = { lines: [], actions: [{ label: 'Rooms', run: () => this.app.home() }] };
       else if (!this.ending) this.ending = this.mode.lose();
-      this.rescueOffered = this.mode.canRescue();
-      if (this.rescueOffered) {
+      this.rescueOffered = this.mode.canRescue() || !!this.mode.canCarryOn;
+      if (this.mode.canCarryOn) {
+        buttons.push(new Button(70, y, 220, 44, 'Carry on with Second wind', () => this.rescue(true)));
+        y += 52;
+      } else if (this.rescueOffered) {
         buttons.push(new Button(70, y, 220, 44, 'Use Second chance', () => this.rescue()));
         y += 52;
       }
@@ -793,6 +877,36 @@ export class GameScreen implements Screen {
     if (this.toast && this.now < this.toast.until) this.drawToast(ctx, this.toast.text);
     this.drawReveal(ctx);
     if (this.overlay) this.drawOverlay(ctx);
+    if (this.menu) this.drawMenu(ctx);
+    if (this.ended) this.drawEnded(ctx);
+  }
+
+  private drawMenu(ctx: CanvasRenderingContext2D): void {
+    ctx.fillStyle = 'rgba(42, 29, 44, 0.25)';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = '#fffaec';
+    ctx.strokeStyle = '#2a1d2c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(6, 42, 162, 88, 12);
+    ctx.fill();
+    ctx.stroke();
+    this.menu!.draw(ctx);
+  }
+
+  private drawEnded(ctx: CanvasRenderingContext2D): void {
+    ctx.fillStyle = 'rgba(42, 29, 44, 0.55)';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = '#fffaec';
+    ctx.strokeStyle = '#2a1d2c';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(40, 200, VIEW_W - 80, 228, 18);
+    ctx.fill();
+    ctx.stroke();
+    Text.draw(ctx, 'Run ended', VIEW_W / 2, 238, { size: 26 });
+    Text.para(ctx, 'Your finds and keepsakes are kept.', VIEW_W / 2, 276, VIEW_W - 110, { size: 13, weight: 600 });
+    this.ended!.buttons.draw(ctx);
   }
 
   /**
@@ -870,7 +984,8 @@ export class GameScreen implements Screen {
     }
     // Slides up and fades in quickly.
     const k = Motion.reduced ? 1 : Math.min(1, (this.now - this.toastBorn) / 0.15);
-    const y = this.board.layout.trayY - 48 + (1 - k) * 10;
+    // Above the tab at the room's lower edge, where the room runs on under the tray.
+    const y = this.board.layout.trayY - (this.board.maxCamY > 0 ? 84 : 48) + (1 - k) * 10;
     ctx.globalAlpha = k;
     ctx.fillStyle = 'rgba(42, 29, 44, 0.88)';
     ctx.beginPath();
@@ -897,7 +1012,7 @@ export class GameScreen implements Screen {
       Text.draw(ctx, `The tray spilled ${MAX_OVERFLOWS} times.`, VIEW_W / 2, 272, { size: 14, weight: 600 });
       Text.draw(ctx, left === 1 ? 'Just 1 basket was left!' : `${left} baskets were left.`, VIEW_W / 2, 296, { size: 14, weight: 600, color: '#76462e' });
       let y = 330;
-      for (const l of this.rescueOffered ? ['You have a Second chance.'] : lines) y = Text.para(ctx, l, VIEW_W / 2, y, VIEW_W - 110, { size: 13 }) + 4;
+      for (const l of this.rescueOffered ? [this.mode.canCarryOn ? 'Second wind can keep the room going.' : 'You have a Second chance.'] : lines) y = Text.para(ctx, l, VIEW_W / 2, y, VIEW_W - 110, { size: 13 }) + 4;
       this.overlay!.draw(ctx);
       return;
     }

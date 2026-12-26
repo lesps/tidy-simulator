@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 /**
  * Draws every screen into a canvas that only records where text lands, then checks that no
@@ -116,6 +116,10 @@ beforeAll(() => {
     document: { createElement: el, addEventListener() {}, visibilityState: 'visible', body: { append() {} } },
     matchMedia: () => ({ matches: false }),
   });
+});
+
+afterEach(() => {
+  delete (globalThis as Record<string, unknown>).location;
 });
 
 type AnyScreen = Record<string, any>;
@@ -307,6 +311,8 @@ describe('text fits on an iPhone screen', () => {
   });
 
   it('a run stop: the HUD, a win, the shop, a loss and the run end', async () => {
+    // Runs of short stops, with their map and shops between stops: `?flat` in the address.
+    (globalThis as Record<string, unknown>).location = { search: '?flat' };
     const app = await boot();
     const report: Record<string, string[]> = {};
     const look = (name: string, frames = 3) => {
@@ -345,7 +351,27 @@ describe('text fits on an iPhone screen', () => {
     expect(report).toEqual({});
   });
 
+  it('the big Kitchen run: the room from Play, the corner menu and the ended card', async () => {
+    const app = await boot();
+    const report: Record<string, string[]> = {};
+    const look = (name: string, frames = 3) => {
+      const p = problems(app, frames);
+      if (p.length) report[name] = p;
+    };
+    app.startRun();
+    await settle();
+    look('the room');
+    app.screen.openMenu();
+    look('menu');
+    app.screen.menu = null;
+    app.screen.endRun();
+    look('ended');
+    expect(report).toEqual({});
+  });
+
   it('the run map, with every badge on its stops', async () => {
+    // Runs of short stops, with their map and shops between stops: `?flat` in the address.
+    (globalThis as Record<string, unknown>).location = { search: '?flat' };
     const { STOP_TAGS } = await import('../src/data/route');
     const app = await boot();
     const report: Record<string, string[]> = {};

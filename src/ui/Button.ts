@@ -77,3 +77,22 @@ export class ButtonGroup {
     for (const b of this.buttons) b.draw(ctx);
   }
 }
+
+/** A button drawn as three bars (a menu), whatever its label: the bars need no font that has the glyph. */
+export class MenuButton extends Button {
+  override draw(ctx: CanvasRenderingContext2D): void {
+    const label = this.label;
+    this.label = '';
+    super.draw(ctx);
+    this.label = label;
+    const dy = this.pressed ? 2 : 0;
+    ctx.fillStyle = this.enabled ? this.style.text : '#8f8275';
+    const cx = this.x + this.w / 2;
+    const cy = this.y + dy + this.h / 2;
+    for (const off of [-6, 0, 6]) {
+      ctx.beginPath();
+      ctx.roundRect(cx - 9, cy + off - 1.25, 18, 2.5, 1.25);
+      ctx.fill();
+    }
+  }
+}

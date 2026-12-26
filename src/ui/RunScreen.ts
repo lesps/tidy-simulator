@@ -149,7 +149,7 @@ export class RunScreen extends MenuScreen {
     Text.draw(ctx, `×${r.multiplier.toFixed(2).replace(/0$/, '')} coins`, W + X - 12, 33, { size: 12, weight: 700, color: '#76462e', align: 'right' });
     this.drawRoute(ctx);
     if (s.status === 'shop') {
-      const sale = s.midway ? 'Partway through the room. ' : s.freebie ? 'Heirloom: one tool is yours free. ' : r.tagAt().id === 'yard_sale' ? 'Yard sale: more offers, a coin cheaper. ' : '';
+      const sale = s.freebie ? (r.onlyBig ? 'No spills: one tool is yours free. ' : 'Heirloom: one tool is yours free. ') : s.midway ? 'Partway through the room. ' : r.tagAt().id === 'yard_sale' ? 'Yard sale: more offers, a coin cheaper. ' : '';
       Text.draw(ctx, `${sale}Tools last the whole run.`, VIEW_W / 2, ROUTE_Y + ROUTE_H + 24, { size: 12, weight: 700, color: '#76462e', maxW: W });
       s.offers.forEach((o, i) => {
         const t = toolById(o.toolId)!;
@@ -160,7 +160,7 @@ export class RunScreen extends MenuScreen {
         const tag = t.kind === 'charge' ? 'one use' : 'all run';
         Text.draw(ctx, tag, X + 62 + Text.width(ctx, t.name, 15), y + 21, { size: 10, weight: 700, color: t.rarity === 'rare' ? '#8b4fb8' : '#76462e', align: 'left' });
         let ty = y + 40;
-        for (const line of Text.wrap(ctx, t.blurb, W - 150, 12).slice(0, 2)) {
+        for (const line of Text.wrap(ctx, (r.onlyBig && t.bigBlurb) || t.blurb, W - 150, 12).slice(0, 2)) {
           Text.draw(ctx, line, X + 56, ty, { size: 12, weight: 600, align: 'left', color: '#4a3a46' });
           ty += 16;
         }

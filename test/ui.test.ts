@@ -546,32 +546,51 @@ describe('screens', () => {
 
 
 describe('the big Kitchen on screen', () => {
-  it('breaks for the shop a third of the way in, and goes back into the room where it was left', async () => {
+  const angled = async <T>(body: () => Promise<T>) => {
     (globalThis as Record<string, unknown>).location = { search: '' };
     try {
+      return await body();
+    } finally {
+      (globalThis as Record<string, unknown>).location = { search: '?flat' };
+    }
+  };
+
+  it('opens straight into the big Kitchen from Play, with no map before it, and takes the next plan each run', () =>
+    angled(async () => {
       const { app } = await boot();
+      app.home();
+      const home = screenOf(app);
+      expect(pressLabel(home.buttons, /first run|Play/)).toBe(true);
+      await settle();
+      frame(app, 2);
+      const g = screenOf(app);
+      expect(g.constructor.name).toBe('GameScreen');
+      expect(g.level.search).toBe(true);
+      expect(app.run!.onlyBig).toBe(true);
+      expect(app.run!.stopCount).toBe(1);
+      const first = app.run!.planFor();
+      app.endRun();
       app.startRun();
-      expect(app.run!.state.big).toBe('kitchen:counter');
-      // A fixed run, a roomy tray and a careful player, so the first break always comes before a loss.
+      expect(app.run!.planFor()).not.toBe(first);
+    }), 180000);
+
+  it('breaks for the shop a third of the way in, and goes back into the room where it was left', () =>
+    angled(async () => {
+      const { app } = await boot();
       const { Run } = await import('../src/run/Run');
       const { KITCHEN } = await import('../src/data/rooms');
-      const run = Run.start({ seed: 'ui-big', trinkets: [], perk: null, areas: KITCHEN.areas, pool: [], big: 'kitchen:counter' });
-      run.state.tools.bigger_tray = 3;
+      // A fixed run, so the stop's own perfect run can be rebuilt from its seed.
+      const run = Run.start({ seed: 'ui-big', trinkets: [], perk: null, areas: KITCHEN.areas, pool: [], big: 'kitchen:counter', only: true, plans: ['a', 'b', 'c'] });
       (app as unknown as { run: unknown }).run = run;
-      expect(run.stopCount).toBe(3);
-      // Straight to the big room, the middle stop.
-      run.state.stop = 1;
-      run.state.path = [0, 0];
-      run.state.areas[1] = 'kitchen:counter';
       app.playStop();
       await settle();
       frame(app, 2);
       let g = screenOf(app);
       expect(g.level.search).toBe(true);
       expect(g.level.parts.length).toBe(2);
-      // The stop's own perfect run, rebuilt from the same seed: it never spills, so the first break always comes.
+      // It never spills, so the first break always comes.
       const { buildBigStop } = await import('../src/gen/BigStop');
-      const witness = buildBigStop(run.seedFor(), run.profileFor(), (k) => app.assets.info(k) ?? {}).witness;
+      const witness = buildBigStop(run.seedFor(), run.profileFor(), (k) => app.assets.info(k) ?? {}, { plan: 'a' }).witness;
       for (let m = 0; m < witness.length && !g.overlay; m++) {
         const id = witness[m]!;
         const dests: number[] = g.level.destinations(id);
@@ -594,9 +613,49 @@ describe('the big Kitchen on screen', () => {
       expect(g.constructor.name).toBe('GameScreen');
       expect(g.level.partsDone).toBe(1);
       expect(g.overlay).toBeFalsy();
-      expect(run.state.stop).toBe(1);
-    } finally {
-      (globalThis as Record<string, unknown>).location = { search: '?flat' };
-    }
-  }, 180000);
+    }), 180000);
+
+  it('ends the run from the corner menu in two taps, with Undo in place of a question, and offers a new run at once', () =>
+    angled(async () => {
+      const { app } = await boot();
+      app.startRun();
+      await settle();
+      frame(app, 2);
+      const g = screenOf(app);
+      // Taps go through the screen's own pointer handling (sound has no audio here).
+      (globalThis as Record<string, unknown>).window ??= {};
+      const tap = (group: { buttons: { label: string; x: number; y: number; w: number; h: number }[] }, label: RegExp) => {
+        const b = group.buttons.find((x) => label.test(x.label))!;
+        const at = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+        g.pointerDown(at);
+        g.pointerUp(at);
+      };
+      const runs = app.meta.data.records.runs;
+      tap(g.hud, /☰/);
+      expect(g.menu).toBeTruthy();
+      tap(g.menu, /End run/);
+      expect(g.ended).toBeTruthy();
+      // Undo puts it all back: nothing was settled.
+      frame(app, 2);
+      tap(g.ended.buttons, /Undo/);
+      expect(g.ended).toBeNull();
+      expect(app.run).toBeTruthy();
+      expect(app.meta.data.records.runs).toBe(runs);
+      // End it again and start afresh straight away.
+      tap(g.hud, /☰/);
+      tap(g.menu, /End run/);
+      const old = app.run;
+      tap(g.ended.buttons, /new run/);
+      expect(app.meta.data.records.runs).toBe(runs + 1);
+      expect(app.run).toBeTruthy();
+      expect(app.run).not.toBe(old);
+      await settle();
+      frame(app, 2);
+      expect(screenOf(app).constructor.name).toBe('GameScreen');
+      // Left alone, the Undo runs out and the run is settled anyway.
+      const g2 = screenOf(app);
+      g2.endRun();
+      g2.update(g2.now + 6);
+      expect(app.run).toBeNull();
+    }), 180000);
 });
