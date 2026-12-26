@@ -11,7 +11,7 @@ import { buildBigStop } from '../src/gen/BigStop';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { KITCHEN } from '../src/data/rooms';
 import { TOOLS } from '../src/data/tools';
-import { Run } from '../src/run/Run';
+import { LONG_EASIER, Run, SMALL_HARDER, SORT_LONG_EASIER, SORT_SMALL_HARDER } from '../src/run/Run';
 import { TURNED_SET } from '../src/data/kitchenAngled';
 
 const man = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
@@ -115,5 +115,15 @@ describe('tools and house rules with sorting baskets', () => {
     expect(isMatchingSet(b(['egg', 'egg']), CATALOG)).toBe(true);
     expect(isMatchingSet(b(['egg', 'cheese']), CATALOG)).toBe(false);
     expect(isMatchingSet(b(['blueberry_muffin', 'glazed_donut']), CATALOG)).toBe(false);
+  });
+});
+
+describe('difficulty with sorting baskets', () => {
+  it('makes Quick tidy harder and Long lease less eased than with baskets of kinds', () => {
+    const base = { seed: 'k', perk: null, areas: KITCHEN.areas, pool: [], big: 'kitchen:counter', only: true, plans: ['a'], turned: true, turnedSet: TURNED_SET };
+    const t = (trinkets: string[], sorting: boolean) => Run.start({ ...base, trinkets, ...(sorting ? { sorting: true } : {}) }).profileFor().t;
+    expect(t(['quick_tidy'], true) - t(['quick_tidy'], false)).toBeCloseTo(SORT_SMALL_HARDER - SMALL_HARDER);
+    expect(t(['long_lease'], true) - t(['long_lease'], false)).toBeCloseTo(LONG_EASIER - SORT_LONG_EASIER);
+    expect(t([], true)).toBeCloseTo(t([], false));
   });
 });

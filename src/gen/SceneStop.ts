@@ -690,10 +690,7 @@ export function categoryBasketsFor(
       const lifting = parkable.filter((it) => onWanted.has(it.id));
       if (lifting.length) parkable = lifting;
     }
-    if (!dig && !wanted.length) {
-      if (process.env.CATDBG) console.error('stuck', order.length, pile.size, tray, open().map((b) => `${b.cat}:${b.got}/${b.size}`), free.map((it) => `${it.kind}:${n(it)}:${it.fragile ? 'F' : ''}:${unclaimed.get(catOf(it))}`), k.window);
-      return null;
-    }
+    if (!dig && !wanted.length) return null;
     const it = pick(dig ? parkable : wanted);
     order.push(it);
     pile.remove(it.id);
@@ -703,10 +700,7 @@ export function categoryBasketsFor(
       tray++;
     } else roomIn(it)!.got += n(it);
   }
-  if (tray !== 0 || baskets.some((b) => b.got !== b.size) || [...unclaimed.values()].some((v) => v !== 0)) {
-    if (process.env.CATDBG) console.error('end', tray, baskets.filter((b) => b.got !== b.size), [...unclaimed].filter(([, v]) => v));
-    return null;
-  }
+  if (tray !== 0 || baskets.some((b) => b.got !== b.size) || [...unclaimed.values()].some((v) => v !== 0)) return null;
   const categories: Record<string, string> = {};
   for (const it of items) categories[it.kind] = catOf(it);
   const spec = {
@@ -718,7 +712,5 @@ export function categoryBasketsFor(
     categories,
   };
   const witness = order.map((it) => it.id);
-  const ok = replay(spec as unknown as LevelSpec, witness);
-  if (!ok && process.env.CATDBG) console.error('replay failed');
-  return ok ? { baskets: spec.baskets, witness, categories } : null;
+  return replay(spec as unknown as LevelSpec, witness) ? { baskets: spec.baskets, witness, categories } : null;
 }
