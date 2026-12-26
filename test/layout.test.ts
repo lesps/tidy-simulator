@@ -274,28 +274,37 @@ describe('text fits on an iPhone screen', () => {
       const p = problems(app);
       if (p.length) report[name] = p;
     };
-    // The drawer covers the title, so its words are checked on their own.
+    // What covers another screen has its words checked on its own.
+    const over = (name: string, o: { update(t: number): void; draw(c: unknown): void }) => {
+      const p = problems({ screen: { tall: true, update: (t: number) => o.update(t), draw: (c: unknown) => o.draw(c) } }, 6);
+      if (p.length) report[name] = p;
+    };
     const drawer = (name: string, about?: unknown) => {
       app.openSetup();
       const d = app.screen.doors.drawer;
       if (about) d.about = about;
-      const p = problems({ screen: { tall: true, update: (t: number) => d.update(t), draw: (c: unknown) => d.draw(c) } }, 6);
-      if (p.length) report[name] = p;
+      over(name, d);
+    };
+    const sheet = (name: string, open: 'openBox' | 'openSettings', change?: (s: Record<string, unknown>) => void) => {
+      app.home();
+      app[open]();
+      change?.(app.screen.sheet);
+      over(name, app.screen.sheet);
+    };
+    const house = (name: string) => {
+      app.home();
+      app.openPlan();
+      look(name);
     };
     app.home();
     look('home, first time');
     drawer('the charm drawer');
-    app.openPlan();
-    look('house plan');
-    app.openBox();
-    look('recipe box');
-    app.openSettings();
-    look('settings');
-    app.openHouse();
-    look('house');
-    const { KITCHEN } = await import('../src/data/rooms');
-    app.openFurnish(KITCHEN);
-    look('furnish');
+    house('house');
+    sheet('recipe box', 'openBox');
+    sheet('settings', 'openSettings');
+    sheet('settings, a backup that won\'t load', 'openSettings', (s) => (s.message = "That file isn't a Tidy Simulator backup."));
+    const { makeBackup } = await import('../src/meta/Backup');
+    sheet('settings, a backup to load', 'openSettings', (s) => (s.loaded = makeBackup(app.store, new Date())));
     // Plenty of keepsakes, a room and a slot bought, trinkets worn: every row state shows.
     app.meta.data.bonusKeepsakes = 40;
     app.meta.buy('slot_2');
@@ -309,15 +318,42 @@ describe('text fits on an iPhone screen', () => {
     const { TRINKETS } = await import('../src/data/trinkets');
     const { PERKS } = await import('../src/data/perks');
     for (const [type, id] of [...TRINKETS.map((t) => ['charm', t.id]), ...PERKS.map((p) => ['perk', p.id]), ['slot'], ['more']]) drawer(`the charm drawer on ${id ?? type}`, { type, id });
-    app.openPlan();
-    look('house plan, some bought');
-    app.meta.data.bought.push('style_kitchen_b', 'style_kitchen_c');
-    app.openFurnish(KITCHEN);
-    look('furnish, styles bought');
+    house('house, some bought');
+    const yard = app.screen.yard;
+    const { PLAN } = await import('../src/data/plan');
+    const { RUN_ROOMS } = await import('../src/data/rooms');
+    app.meta.data.bought.push('style_living_room_b');
+    // The bubble covers the house and the stall, so only what's in it is measured.
+    for (const pick of [...PLAN.filter((n) => n.unlock.type === 'tool').map((node) => ({ type: 'tool', node })), ...RUN_ROOMS.map((room) => ({ type: 'room', room }))])
+      over(`the bubble for ${'node' in pick ? pick.node.name : pick.room.name}`, { update: () => {}, draw: (c) => yard.drawBubble(c, pick) });
     app.openRun();
     look('run map');
-    app.openSettings();
-    look('settings, run going');
+    expect(report).toEqual({});
+  });
+
+  it('the house pages that runs of short stops still use', async () => {
+    (globalThis as Record<string, unknown>).location = { search: '?flat' };
+    const app = await boot();
+    const report: Record<string, string[]> = {};
+    const look = (name: string) => {
+      const p = problems(app);
+      if (p.length) report[name] = p;
+    };
+    const { KITCHEN } = await import('../src/data/rooms');
+    const pages = (when: string) => {
+      app.openPlan();
+      look(`house plan, ${when}`);
+      app.openHouse();
+      look(`house, ${when}`);
+      app.openFurnish(KITCHEN);
+      look(`furnish, ${when}`);
+    };
+    pages('fresh');
+    app.meta.data.bonusKeepsakes = 40;
+    app.meta.buy('slot_2');
+    app.meta.buy('room_living_room');
+    app.meta.data.bought.push('style_kitchen_b', 'style_kitchen_c');
+    pages('some bought');
     expect(report).toEqual({});
   });
 

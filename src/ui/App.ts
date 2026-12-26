@@ -30,7 +30,6 @@ import { Motion } from '../render/Motion';
 import { shade } from '../render/Paint';
 import { Sfx } from '../render/Sfx';
 import { Run } from '../run/Run';
-import { CollectionScreen } from './CollectionScreen';
 import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
 import { HousePlanScreen } from './HousePlanScreen';
@@ -40,7 +39,6 @@ import { DemoMode, RunMode } from './PlayMode';
 import { RunScreen } from './RunScreen';
 import { StallScreen } from './StallScreen';
 import { Screen } from './Screen';
-import { SettingsScreen } from './SettingsScreen';
 import { Text } from './Text';
 
 const RUN_KEY = 'run';
@@ -571,12 +569,28 @@ export class App {
 
   // ---- other screens ----
 
+  /** The title on screen, or a new one, looking at the title or in on the house. */
+  private title(view: 'title' | 'house'): HomeScreen {
+    if (this.screen instanceof HomeScreen) {
+      this.screen.look(view);
+      return this.screen;
+    }
+    const home = new HomeScreen(this, view);
+    home.look(view);
+    this.show(home);
+    this.makeSpare();
+    return home;
+  }
+
+  /** Where keepsakes are spent: the house up close, or the whole plan as a list for the runs of short stops. */
   openPlan(): void {
+    if (this.angled) return void this.title('house');
     this.resume.save({ screen: 'plan' });
     this.show(new HousePlanScreen(this));
   }
 
   openHouse(): void {
+    if (this.angled) return void this.title('house');
     this.resume.save({ screen: 'house' });
     this.show(new HouseScreen(this));
   }
@@ -587,13 +601,11 @@ export class App {
   }
 
   openBox(): void {
-    this.resume.save({ screen: 'box' });
-    this.show(new CollectionScreen(this));
+    this.title(this.angled ? 'house' : 'title').openBox();
   }
 
   openSettings(): void {
-    this.resume.save({ screen: 'settings' });
-    this.show(new SettingsScreen(this));
+    this.title('title').openSettings();
   }
 
   private resize(): void {
