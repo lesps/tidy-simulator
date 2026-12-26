@@ -127,7 +127,7 @@ export function syncAngledSet(src: string, dest = resolve('public/art')): number
   );
   writeFileSync(join(dest, 'manifest.json'), JSON.stringify(manifest));
   // The plans' slots, with only what the builder reads.
-  const keep = ['piece', 'surface', 'id', 'pose', 'lean', 'px', 'accepts', 'world', 'screen', 'n', 'required', 'filler', 'host', 'scene'];
+  const keep = ['piece', 'surface', 'id', 'pose', 'lean', 'px', 'accepts', 'world', 'screen', 'n', 'required', 'filler', 'host', 'scene', 'rank'];
   const slotFile = JSON.parse(readFileSync(join(src, 'angled-kitchen-plans.json'), 'utf8'));
   const slots = Object.fromEntries(
     (slotFile.plans as { key: string; slots: Record<string, unknown>[] }[]).map((p) => [

@@ -9,7 +9,7 @@ import type { FurnitureData } from '../core/Level';
 import type { ItemCatalog } from '../core/ItemCatalog';
 import type { DifficultyProfile } from './DifficultyCurve';
 import { Rng } from './Rng';
-import { CAMERA, drawKey, floorSurface, Piece, project, ROOM_DEPTH, standInLayers, Surface, surfacesOf, thingKey } from './Angled';
+import { CAMERA, drawKey, floorSurface, lensDepth, lensFrom, lensProject, type Lens, Piece, project, ROOM_DEPTH, SQUARE_ON, standInLayers, Surface, surfacesOf, thingKey } from './Angled';
 import { buildSceneStop, ComposedSlot, SceneStop, SpriteArt } from './SceneStop';
 
 /** One slot of a scene file, relative to the front-left of the scene's footprint, in room px. */
@@ -233,6 +233,8 @@ export interface AngledTarget {
     scene: string;
     /** The slot it rests on, where the artist set it. */
     host?: number;
+    /** Its place in the art's own draw order, where the art gives one (a turned camera's footprint order). */
+    rank?: number;
   }[];
 }
 
@@ -252,6 +254,8 @@ export interface AngledArt {
   search?: boolean;
   /** Stacks drawn as one sprite, by the slot's drawn id. */
   bundles?: Bundles;
+  /** The camera it was drawn with, when it isn't today's square-on one. */
+  lens?: Lens;
   pieces: {
     name: string;
     X: number;
@@ -264,6 +268,8 @@ export interface AngledArt {
     hpx: number;
     layers: { layer: 'body' | 'front'; id: string }[];
     surfaces: Record<string, [number, number, number, number, number]>;
+    /** Each layer's place in the art's draw order, where the art gives one. */
+    ranks?: Partial<Record<'body' | 'front', number>>;
   }[];
 }
 
@@ -283,6 +289,13 @@ const LOW = new Set(['inside', 'shelf', 'lower', 'under']);
  */
 export function targetComposition(target: AngledTarget, art: AngledArt): { slots: ComposedSlot[]; furniture: FurnitureData[] } {
   const pieces = new Map(art.pieces.map((p) => [p.name, p]));
+  const lens = art.lens ?? SQUARE_ON;
+  // Where the art gives its own draw order for every thing and piece, it is used as is: a turned camera
+  // sorts by footprints, which depth alone can't. Ranks become keys far below today's depth keys' scale.
+  const ranked = target.slots.length > 0 && target.slots.every((s) => s.rank !== undefined) && art.pieces.every((p) => p.layers.every((l) => p.ranks?.[l.layer] !== undefined));
+  const rankKey = (r: number | undefined) => (r ?? 0) * 10;
+  // Without the art's order, a piece sorts by the depth of its front corner along the view (square-on, its front).
+  const front = (p: AngledArt['pieces'][number]) => lensDepth(lens, p.X, p.Y);
   const frontH = (p: AngledArt['pieces'][number]) => {
     const low = Object.entries(p.surfaces).filter(([k]) => LOW.has(k)).map(([, s]) => s[4]);
     const top = Object.entries(p.surfaces).filter(([k]) => !LOW.has(k)).map(([, s]) => s[4]);
@@ -296,7 +309,7 @@ export function targetComposition(target: AngledTarget, art: AngledArt): { slots
       y: p.y,
       w: p.w,
       h: p.hpx,
-      layers: p.layers.map((l) => ({ sprite: l.id, under, z: l.layer === 'body' ? drawKey(p.Y, 0, 0) : drawKey(p.Y, frontH(p), 0) })),
+      layers: p.layers.map((l) => ({ sprite: l.id, under, z: ranked ? rankKey(p.ranks?.[l.layer]) : l.layer === 'body' ? drawKey(front(p), 0, 0) : drawKey(front(p), frontH(p), 0) })),
     };
   });
   const bundles = art.bundles ?? {};
@@ -327,17 +340,21 @@ export function targetComposition(target: AngledTarget, art: AngledArt): { slots
             .sort((a, b) => Math.hypot(a.world[0] - x, a.world[1] - y) - Math.hypot(b.world[0] - x, b.world[1] - y))[0]
         : undefined);
     const bundle = bundles[s.id];
-    const base = p ? drawKey(p.Y, sz, 500 - (y - p.Y)) : drawKey(y, 0, 500);
-    const key = host && keyOf.has(host.n) ? keyOf.get(host.n)! + 0.01 + (z - host.world[2]) * 0.001 : base;
+    const at = lensDepth(lens, x, y);
+    const base = p ? drawKey(front(p), sz, 500 - (at - front(p))) : drawKey(at, 0, 500);
+    const key = ranked ? rankKey(s.rank) : host && keyOf.has(host.n) ? keyOf.get(host.n)! + 0.01 + (z - host.world[2]) * 0.001 : base;
     keyOf.set(s.n, key);
     const flat = s.pose === 'flat' || s.pose === 'disc' || (s.pose === 'long' && SQUASHED.has(s.id));
+    const squashed = (s.pose === 'flat' || s.pose === 'long') && SQUASHED.has(s.id);
+    // Art lying flat turns with the camera: squashed things by its turn, things drawn from above by its tilt.
+    const lean = s.lean - (squashed ? lens.turn : s.pose === 'flat' ? lens.tilt : 0);
     slots.push({
       fill: s.id,
       x: s.screen[0],
       y: s.screen[1],
       layer: stacked ? 2 : 1,
       pose: s.pose,
-      lean: s.lean,
+      lean,
       kinds: bundle ? [bundle.base] : s.accepts,
       size: s.px,
       anchor: flat ? 'centre' : 'base',
@@ -348,8 +365,8 @@ export function targetComposition(target: AngledTarget, art: AngledArt): { slots
       required: !!p && p.split && s.surface === 'inside' ? true : undefined,
       slot: `n${s.n}`,
       piece: s.piece,
-      depth: y * (art.zoom ?? 1),
-      squash: (s.pose === 'flat' || s.pose === 'long') && SQUASHED.has(s.id) ? CAMERA.dy : undefined,
+      depth: lensDepth(lens, x, y) * (art.zoom ?? 1),
+      squash: squashed ? lens.squash : undefined,
       on: host ? `n${host.n}` : undefined,
     });
   }
@@ -382,8 +399,10 @@ export function buildTargetStop(
 
 /** The art side's furniture set, room plans and their slots, as synced. */
 export interface AngledSet {
+  /** The art side's camera notes for these plans: square-on (dx, dy, F) or turned (theta, elevation, ...). */
+  camera?: Parameters<typeof lensFrom>[0];
   set: Record<string, { size: { w: number; d: number; h: number }; pad: number; base: number; container: boolean; surfaces: Record<string, [number, number, number, number, number]>; layers: { layer: 'body' | 'front'; id: string; w: number; h: number }[] }>;
-  plans: Record<string, { name: string; backWall: number; room: { id: string; topLeft: [number, number] }; pieces: Record<string, { x: number; y: number }> }>;
+  plans: Record<string, { name: string; backWall: number; room: { id: string; topLeft: [number, number] }; pieces: Record<string, { x: number; y: number; ranks?: Partial<Record<'body' | 'front', number>> }> }>;
   slots: Record<string, AngledTarget['slots']>;
   bundles?: Bundles;
 }
@@ -402,6 +421,7 @@ export function planArea(
   frame: { zoom?: number; bottom?: number; below?: number; search?: boolean } = {},
 ): { target: AngledTarget; art: AngledArt } {
   const plan = data.plans[key]!;
+  const lens = data.camera ? lensFrom(data.camera) : SQUARE_ON;
   const k = frame.zoom ?? 1;
   const bottom = frame.bottom ?? 580;
   const below = frame.below ?? STRIP;
@@ -410,18 +430,20 @@ export function planArea(
   const pieces = Object.entries(plan.pieces).map(([name, at]) => {
     const p = data.set[name]!;
     const body = p.layers[0]!;
+    const at0 = lensProject(lens, at.x, at.y, 0);
     return {
       name,
       X: at.x,
       Y: at.y,
       d: p.size.d,
       split: p.container,
-      x: tx(at.x + CAMERA.dx * at.y - p.pad),
-      y: ty(CAMERA.floorY - CAMERA.dy * at.y - p.base),
+      x: tx(at0.x - p.pad),
+      y: ty(at0.y - p.base),
       w: body.w * k,
       hpx: body.h * k,
       layers: p.layers.map((l) => ({ layer: l.layer, id: l.id })),
       surfaces: p.surfaces,
+      ...(at.ranks ? { ranks: at.ranks } : {}),
     };
   });
   const slots = data.slots[key]!
@@ -430,7 +452,7 @@ export function planArea(
   const [bx, by] = plan.room.topLeft;
   return {
     target: { slots },
-    art: { pieces, width: Math.round(width * k), zoom: k, ...(below !== STRIP ? { below } : {}), ...(frame.search ? { search: true } : {}), ...(data.bundles ? { bundles: data.bundles } : {}), background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}) } },
+    art: { pieces, width: Math.round(width * k), zoom: k, ...(below !== STRIP ? { below } : {}), ...(frame.search ? { search: true } : {}), ...(data.bundles ? { bundles: data.bundles } : {}), ...(data.camera?.theta !== undefined ? { lens } : {}), background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}) } },
   };
 }
 

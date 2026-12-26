@@ -9,6 +9,58 @@ import type { FurnitureLayer } from '../core/Level';
 /** The art side's camera (art/angled-camera.md): 0.72 matches the rim ellipses the items are drawn with. */
 export const CAMERA = { dx: 0.2, dy: 0.72, floorY: 690 } as const;
 
+/**
+ * A camera as a lens: any parallel projection of the room, so the same engine builds rooms at today's
+ * square-on angle and at the higher, turned camera of the art side's study. Screen x = x0 + ax·x + ay·d,
+ * y = f − (bx·x + by·d) − kz·h. `squash` is how tall a thing lying flat on the floor is drawn after it
+ * turns; `turn` is how far (degrees) a squashed thing's art turns with the camera, `tilt` how far a flat
+ * thing drawn from above does.
+ */
+export interface Lens {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  kz: number;
+  x0: number;
+  f: number;
+  squash: number;
+  turn: number;
+  tilt: number;
+}
+
+/** Today's angled camera, as a lens. */
+export const SQUARE_ON: Lens = { ax: 1, ay: CAMERA.dx, bx: 0, by: CAMERA.dy, kz: 1, x0: 0, f: CAMERA.floorY, squash: CAMERA.dy, turn: 0, tilt: 0 };
+
+/**
+ * A lens from the art side's camera notes: square-on (dx, dy, F), or turned about the vertical by
+ * `theta` degrees, seen from `elevation` (the floor's squash), at `scale`, with heights at `height`.
+ */
+export function lensFrom(c: { dx?: number; dy?: number; F?: number; theta?: number; elevation?: number; height?: number; scale?: number; x0?: number }): Lens {
+  if (c.theta === undefined) {
+    const dy = c.dy ?? CAMERA.dy;
+    return { ...SQUARE_ON, ay: c.dx ?? CAMERA.dx, by: dy, squash: dy, f: c.F ?? CAMERA.floorY };
+  }
+  const t = (c.theta * Math.PI) / 180;
+  const k = c.scale ?? 1;
+  const e = c.elevation ?? CAMERA.dy;
+  const lens = { ax: k * Math.cos(t), ay: k * Math.sin(t), bx: -k * e * Math.sin(t), by: k * e * Math.cos(t), kz: k * (c.height ?? 1), x0: c.x0 ?? 0, f: c.F ?? CAMERA.floorY, squash: e, turn: c.theta, tilt: 0 };
+  lens.tilt = (Math.atan2(-lens.bx, lens.ax) * 180) / Math.PI;
+  return lens;
+}
+
+/** Where a world point is drawn through a lens, in view px of the room (before scrolling). */
+export function lensProject(l: Lens, x: number, d: number, h: number): { x: number; y: number } {
+  return { x: l.x0 + l.ax * x + l.ay * d, y: l.f - (l.bx * x + l.by * d) - l.kz * h };
+}
+
+/** How far from the viewer a floor point is, along the view, in world units: bigger is further away. */
+export function lensDepth(l: Lens, x: number, d: number): number {
+  // Square-on, depth is exactly how far into the room (no rounding from dividing back out).
+  if (l.bx === 0) return d;
+  return (l.bx * x + l.by * d) / Math.hypot(l.bx, l.by);
+}
+
 /** How deep a room is: the back wall's d. */
 export const ROOM_DEPTH = 440;
 
