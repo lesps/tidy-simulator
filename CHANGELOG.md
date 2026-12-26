@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.2 (2026-12-26)
+
+- Playing offline now has the big Kitchen's pictures: the room backdrops and furniture layers at both angled cameras were left out of the offline download, which held only the sharp copies of sprites (named `@2x`, `@4x`). The download grows from about 18.4 MB to 22.2 MB. What it holds is listed once in `scripts/offline.ts`, and `test/offline.test.ts` checks that every picture the game draws is in it.
+- A check for the Kitchen's item art, ahead of the art side's sharper items: `scripts/artCheck.ts` lists every drawing the turned Kitchen shows that has fewer pixels than it covers on a phone (3.29 real pixels to a game pixel), at its biggest in the room. Today 103 of the 106 fall short (the rolling pin most, by 2.6 times). The tests only print the list until `ART_SHARP` is set, once the new art is in; then any shortfall fails. At phone resolution the Kitchen's item pictures would grow from about 1.3 MB to about 2.8 MB.
+
+
 ## 0.28.1 (2026-12-26)
 
 - A stack's count (×3) is drawn over everything in the room, so a table's edge no longer cuts it in half.

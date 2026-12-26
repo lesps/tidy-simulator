@@ -1,7 +1,7 @@
 {
   "name": "tidy-simulator",
   "private": true,
-  "version": "0.28.1",
+  "version": "0.28.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
   "devDependencies": {
     "@types/node": "^22.20.8",
     "fast-check": "^5.0.1",
+    "minimatch": "^10.2.6",
     "typescript": "5.9",
     "vite": "^8.4.4",
     "vite-node": "^6.0.0",
