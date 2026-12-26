@@ -111,6 +111,8 @@ export interface RunState {
   fitted?: { tray: number; window: number };
   /** The run's one free tool for a spotless third has been given. */
   heirloomGiven?: boolean;
+  /** Its big room is at the higher, turned camera (runs from 0.24 on); older runs keep the square-on room. */
+  turned?: boolean;
 }
 
 export interface RunSetup {
@@ -128,6 +130,8 @@ export interface RunSetup {
   only?: boolean;
   /** Which of the big room's plans each stop uses, in turn. */
   plans?: string[];
+  /** The big room is at the turned camera. */
+  turned?: boolean;
 }
 
 /** A big room is as long as this many short stops; a run with one has that many fewer rows less one. */
@@ -198,6 +202,7 @@ export class Run {
       ...(big ? { big } : {}),
       ...(only && s.plans?.length ? { plans: areas.map((_, i) => s.plans![i % s.plans!.length]!) } : {}),
       ...(only && config.stops < BASE_STOPS ? { small: true } : {}),
+      ...(only && s.turned ? { turned: true } : {}),
     });
   }
 
@@ -242,6 +247,7 @@ export class Run {
       ...(s.small === true ? { small: true } : {}),
       ...(s.fresh === true ? { fresh: true } : {}),
       ...(s.heirloomGiven === true ? { heirloomGiven: true } : {}),
+      ...(s.turned === true ? { turned: true } : {}),
     };
     if (state.level) {
       // Before 0.23.1, what was bought at a break never reached the room in progress. In a run's first big

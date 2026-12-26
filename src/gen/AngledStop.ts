@@ -235,6 +235,9 @@ export interface AngledTarget {
     host?: number;
     /** Its place in the art's own draw order, where the art gives one (a turned camera's footprint order). */
     rank?: number;
+    /** A drawing of its own at this camera (a turned item), shown at `lookPx` as drawn: not leaned, flipped or squashed. */
+    look?: string;
+    lookPx?: number;
   }[];
 }
 
@@ -252,6 +255,8 @@ export interface AngledArt {
   below?: number;
   /** A room bigger than the screen, where finding things is the game: baskets' things are spread around it. */
   search?: boolean;
+  /** How high up the frame things may be drawn, when the room is drawn for the shelf (else `ROOM_BOX.top`). */
+  top?: number;
   /** Stacks drawn as one sprite, by the slot's drawn id. */
   bundles?: Bundles;
   /** The camera it was drawn with, when it isn't today's square-on one. */
@@ -340,14 +345,17 @@ export function targetComposition(target: AngledTarget, art: AngledArt): { slots
             .sort((a, b) => Math.hypot(a.world[0] - x, a.world[1] - y) - Math.hypot(b.world[0] - x, b.world[1] - y))[0]
         : undefined);
     const bundle = bundles[s.id];
+    const own = s.look !== undefined;
     const at = lensDepth(lens, x, y);
     const base = p ? drawKey(front(p), sz, 500 - (at - front(p))) : drawKey(at, 0, 500);
     const key = ranked ? rankKey(s.rank) : host && keyOf.has(host.n) ? keyOf.get(host.n)! + 0.01 + (z - host.world[2]) * 0.001 : base;
     keyOf.set(s.n, key);
     const flat = s.pose === 'flat' || s.pose === 'disc' || (s.pose === 'long' && SQUASHED.has(s.id));
-    const squashed = (s.pose === 'flat' || s.pose === 'long') && SQUASHED.has(s.id);
+    const squashed = !own && (s.pose === 'flat' || s.pose === 'long') && SQUASHED.has(s.id);
     // Art lying flat turns with the camera: squashed things by its turn, things drawn from above by its tilt.
-    const lean = s.lean - (squashed ? lens.turn : s.pose === 'flat' ? lens.tilt : 0);
+    // The turned plans' angles turn counter-clockwise, as the art side's tools turn them; the canvas turns clockwise.
+    const spin = art.lens ? -1 : 1;
+    const lean = own ? 0 : spin * (s.lean - (squashed ? lens.turn : s.pose === 'flat' ? lens.tilt : 0));
     slots.push({
       fill: s.id,
       x: s.screen[0],
@@ -356,10 +364,11 @@ export function targetComposition(target: AngledTarget, art: AngledArt): { slots
       pose: s.pose,
       lean,
       kinds: bundle ? [bundle.base] : s.accepts,
-      size: s.px,
+      size: own ? s.lookPx ?? s.px : s.px,
       anchor: flat ? 'centre' : 'base',
       z: key,
       ...(bundle ? { count: bundle.count, look: s.id } : {}),
+      ...(own ? { look: s.look, still: true } : {}),
       inside: !!p && p.split && LOW.has(s.surface),
       // A bag or crate is never left empty: what's packed in it stays.
       required: !!p && p.split && s.surface === 'inside' ? true : undefined,
@@ -387,7 +396,7 @@ export function buildTargetStop(
   // At a zoom, every kind's one size grows with the room.
   const k = art.zoom ?? 1;
   if (k !== 1 && opts.sizes) opts = { ...opts, sizes: Object.fromEntries(Object.entries(opts.sizes).map(([kind, px]) => [kind, px * k])) };
-  const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: art.width ?? 640, below: art.below ?? STRIP, search: art.search });
+  const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: art.width ?? 640, below: art.below ?? STRIP, search: art.search, ...(art.top !== undefined ? { top: art.top } : {}) });
   // A bag, crate or basket with nothing in it is left out of the room, so none shows empty.
   const used = new Set(stop.slotOf.map((s) => s.piece));
   const holds = (p: AngledArt['pieces'][number]) => p.split || 'inside' in p.surfaces;
@@ -418,7 +427,7 @@ export function planArea(
   width = 640,
   lowest = CAMERA.floorY + 20,
   /** Shown this much larger, with the art's y 580 (the tray's top) drawn at `bottom`: things then reach down behind the tray. */
-  frame: { zoom?: number; bottom?: number; below?: number; search?: boolean } = {},
+  frame: { zoom?: number; bottom?: number; below?: number; search?: boolean; top?: number } = {},
 ): { target: AngledTarget; art: AngledArt } {
   const plan = data.plans[key]!;
   const lens = data.camera ? lensFrom(data.camera) : SQUARE_ON;
@@ -448,11 +457,11 @@ export function planArea(
   });
   const slots = data.slots[key]!
     .filter((s) => s.screen[0] >= x0 + 6 && s.screen[0] <= x0 + width - 6 && s.screen[1] <= lowest && ty(s.screen[1]) <= 580 + below - 10)
-    .map((s) => ({ ...s, px: s.px * k, screen: [tx(s.screen[0]), ty(s.screen[1])] as [number, number] }));
+    .map((s) => ({ ...s, px: s.px * k, ...(s.lookPx ? { lookPx: s.lookPx * k } : {}), screen: [tx(s.screen[0]), ty(s.screen[1])] as [number, number] }));
   const [bx, by] = plan.room.topLeft;
   return {
     target: { slots },
-    art: { pieces, width: Math.round(width * k), zoom: k, ...(below !== STRIP ? { below } : {}), ...(frame.search ? { search: true } : {}), ...(data.bundles ? { bundles: data.bundles } : {}), ...(data.camera?.theta !== undefined ? { lens } : {}), background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}) } },
+    art: { pieces, width: Math.round(width * k), zoom: k, ...(below !== STRIP ? { below } : {}), ...(frame.search ? { search: true } : {}), ...(frame.top !== undefined ? { top: frame.top } : {}), ...(data.bundles ? { bundles: data.bundles } : {}), ...(data.camera?.theta !== undefined ? { lens } : {}), background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}) } },
   };
 }
 
@@ -478,3 +487,14 @@ export const BIG_ROOM = [0, 640, 900, { zoom: 1.25, bottom: 680, below: 420, sea
 
 /** The smaller big room (Quick tidy): the middle 480 of a plan, as tall and as much for searching. */
 export const QUICK_ROOM = [80, 480, 900, { zoom: 1.25, bottom: 680, below: 420, search: true }] as const;
+
+/**
+ * The big room at the turned camera: a whole plan as drawn, with no zoom (its things are already drawn
+ * bigger). The art is drawn 40 px higher than its own frame, so its first things sit just under the shelf
+ * (which ends at 102) and the room's painted floor still reaches the screen's bottom edge when it is
+ * dragged up as far as its lowest things need, to bring them clear of the tray (at 590).
+ */
+export const TURNED_ROOM = [0, 640, 900, { zoom: 1, bottom: 540, below: 160, search: true, top: 106 }] as const;
+
+/** The smaller turned room (Quick tidy): the middle 480 of a plan. */
+export const TURNED_QUICK = [80, 480, 900, { zoom: 1, bottom: 540, below: 160, search: true, top: 106 }] as const;

@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { Level } from '../src/core/Level';
+import { KITCHEN } from '../src/data/rooms';
+import { TOOLS } from '../src/data/tools';
+import { Run } from '../src/run/Run';
+import { KITCHEN_TURNED } from '../src/data/kitchenAngled';
+import { buildBigStop } from '../src/gen/BigStop';
+import { DifficultyCurve } from '../src/gen/DifficultyCurve';
+import { drawnBox, ROOM_BOX } from '../src/gen/SceneStop';
+import { replay } from '../src/gen/RoomRules';
+import { ROOM_WINDOW } from '../src/render/Layout';
+
+const man = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
+const art = (k: string) => man.items[k] ?? {};
+const curve = new DifficultyCurve();
+
+describe("the art side's turned Kitchen, as synced", () => {
+  it('has three plans with a turned camera, and the art’s own draw order for every thing and piece', () => {
+    expect(Object.keys(KITCHEN_TURNED.plans).sort()).toEqual(['a', 'b', 'c']);
+    expect(KITCHEN_TURNED.camera?.theta).toBe(32);
+    for (const [key, plan] of Object.entries(KITCHEN_TURNED.plans)) {
+      const slots = KITCHEN_TURNED.slots[key]!;
+      expect(slots.length).toBeGreaterThan(270);
+      expect(slots.every((s) => s.rank !== undefined)).toBe(true);
+      expect(Object.values(plan.pieces).every((p) => p.ranks?.body !== undefined)).toBe(true);
+    }
+  });
+
+  it('draws its turned items with their own sprites, scaled as the plain sprite would be', () => {
+    const turned = Object.values(KITCHEN_TURNED.slots).flat().filter((s) => s.look);
+    expect(new Set(turned.map((s) => s.id)).size).toBeGreaterThanOrEqual(12);
+    for (const s of turned) {
+      expect(s.look).toBe(`turned_${s.id}`);
+      expect(man.items[s.look!]).toBeDefined();
+      expect(s.lookPx! / s.px).toBeGreaterThan(0.7);
+      expect(s.lookPx! / s.px).toBeLessThan(1.6);
+    }
+  });
+});
+
+describe('a run keeps the camera it started with', () => {
+  const setup = { seed: 'cam', trinkets: [], perk: null, areas: KITCHEN.areas, pool: TOOLS.map((t) => t.id), big: 'kitchen:counter', only: true, plans: ['a'] };
+  it('a new run is turned, through a save; a run from before stays square-on', () => {
+    const r = Run.start({ ...setup, turned: true });
+    expect(r.state.turned).toBe(true);
+    const back = Run.fromState(JSON.parse(JSON.stringify(r.toState())), new Set(KITCHEN.areas.map((a) => a.id)))!;
+    expect(back.state.turned).toBe(true);
+    const old = Run.fromState(JSON.parse(JSON.stringify(Run.start(setup).toState())), new Set(KITCHEN.areas.map((a) => a.id)))!;
+    expect(old.state.turned).toBeUndefined();
+  });
+});
+
+describe('the big Kitchen at the turned camera', () => {
+  const stops = (['a', 'b', 'c'] as const).map((plan) => {
+    const t0 = Date.now();
+    const stop = buildBigStop(`turned:${plan}`, curve.profileAt(0.5), art, { plan, turned: true });
+    return { plan, stop, ms: Date.now() - t0 };
+  });
+
+  it('is its own room, clears, and every thing can be brought between the shelf and the tray', () => {
+    for (const { plan, stop } of stops) {
+      expect(stop.spec.backdrop?.sprite).toBe(`trn_kitchen_plan_${plan}_room`);
+      expect(stop.spec.items.length).toBeGreaterThan(200);
+      expect(replay(stop.spec, stop.witness)).not.toBeNull();
+      const lv = Level.fromSpec(stop.spec);
+      // Across: the whole plan, 640 wide, dragged 280 on a 360 screen.
+      expect(stop.spec.width).toBe(640);
+      for (const it of stop.spec.items) {
+        const box = drawnBox(lv.pile.get(it.id)!, art(it.look ?? it.kind));
+        // Under the shelf at the top of the room, and up out from behind the tray at full drag.
+        expect(box.top + (box.bottom - box.top) / 2).toBeGreaterThan(ROOM_WINDOW.top);
+        expect(box.bottom - lv.below).toBeLessThan(ROOM_WINDOW.bottom + (box.bottom - box.top) / 2);
+        expect(box.bottom).toBeLessThanOrEqual(ROOM_BOX.bottom + lv.below);
+      }
+    }
+  }, 240000);
+
+  it('shows turned things as drawn: not leaned, flipped or squashed', () => {
+    const turned = stops.flatMap(({ stop }) => stop.spec.items.filter((it) => it.look?.startsWith('turned_')));
+    expect(turned.length).toBeGreaterThan(10);
+    for (const it of turned) {
+      expect(it.tilt ?? 0).toBe(0);
+      expect(it.flip).toBeFalsy();
+      expect(it.squash).toBeUndefined();
+    }
+  });
+
+  it('lands near its band, quickly', () => {
+    const [lo, hi] = curve.profileAt(0.5).targetBand;
+    for (const { stop, ms } of stops) {
+      expect(stop.grade.threeStarRate).toBeGreaterThanOrEqual(lo - 0.1);
+      expect(stop.grade.threeStarRate).toBeLessThanOrEqual(hi + 0.1);
+      expect(ms).toBeLessThan(30000);
+    }
+  });
+});

@@ -75,7 +75,8 @@ describe('a plan at the turned camera', () => {
     // A spoon lying on the floor turns with the camera and squashes to its elevation.
     const spoon = c.slots.find((s) => s.fill === 'spoon')!;
     expect(spoon.squash).toBeCloseTo(0.62);
-    expect(spoon.lean).toBeCloseTo(20 - 32);
+    // The art turns it counter-clockwise by its lean less the camera's turn; the canvas turns clockwise.
+    expect(spoon.lean).toBeCloseTo(32 - 20);
   });
 
   it('without the art’s order, keys still come out, so an older plan export keeps working', () => {

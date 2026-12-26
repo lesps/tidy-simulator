@@ -17,8 +17,11 @@ const out: Record<string, ShapeData> = {};
 for (const [kind, info] of Object.entries(manifest.items)) {
   const { w, h, px } = decodePng(readFileSync(`public/art/${info.file}`));
   const foot = info.footprintRadius ?? Math.hypot(info.w, info.h) / 2;
-  const cw = w / GRID;
-  const ch = h / GRID;
+  // A drawing kept only at HD is sampled in its own pixels and measured in native ones.
+  const cw = info.w / GRID;
+  const ch = info.h / GRID;
+  const sx0 = w / info.w;
+  const sy0 = h / info.h;
   const rows: string[] = [];
   for (let j = 0; j < GRID; j++) {
     let bits = 0;
@@ -27,8 +30,8 @@ for (const [kind, info] of Object.entries(manifest.items)) {
       let solid = 0;
       for (let sy = 0; sy < 3; sy++)
         for (let sx = 0; sx < 3; sx++) {
-          const x = Math.min(w - 1, Math.floor((i + (sx + 0.5) / 3) * cw));
-          const y = Math.min(h - 1, Math.floor((j + (sy + 0.5) / 3) * ch));
+          const x = Math.min(w - 1, Math.floor((i + (sx + 0.5) / 3) * cw * sx0));
+          const y = Math.min(h - 1, Math.floor((j + (sy + 0.5) / 3) * ch * sy0));
           if (px[(y * w + x) * 4 + 3]! > SOLID) solid++;
         }
       if (solid >= 5) bits |= 1 << i;

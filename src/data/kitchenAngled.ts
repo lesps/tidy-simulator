@@ -10,6 +10,7 @@ import target from './scenes/kitchen-angled-target.json';
 import art from './scenes/kitchen-angled-art.json';
 import oldSizes from './scenes/kitchen-sizes.json';
 import setData from './scenes/kitchen-angled-set.json';
+import turnedData from './scenes/kitchen-turned-set.json';
 
 const WHITE: [string, string, string] = ['#fffbf4', '#ece6dc', '#cfc7bd'];
 const HONEY: [string, string, string] = ['#f0c993', '#d29a62', '#a66d3f'];
@@ -64,5 +65,19 @@ for (const p of Object.values(KITCHEN_SET.set)) for (const l of p.layers as { id
 export const PLAN_SIZES: Record<string, number> = (() => {
   const out: Record<string, number> = { ...ANGLED_SIZES };
   for (const slots of Object.values(KITCHEN_SET.slots)) for (const s of slots) out[s.id] = s.px;
+  return out;
+})();
+
+/** The art side's Kitchen at the turned camera: its own set, plans and items drawn again for it. */
+export const KITCHEN_TURNED = turnedData as unknown as AngledSet;
+for (const p of Object.values(KITCHEN_TURNED.set)) for (const l of p.layers as { id: string; w: number; h: number; mask?: string }[]) if (l.mask) registerMask(l.id, l.w, l.h, l.mask);
+
+/** Things at the turned camera are drawn 15% bigger than in the square-on plans. */
+export const TURNED_GROW = 1.15;
+
+/** One size per kind in the turned plans: the size the art drew it, or the square-on plans' size grown to match. */
+export const TURNED_SIZES: Record<string, number> = (() => {
+  const out: Record<string, number> = Object.fromEntries(Object.entries(PLAN_SIZES).map(([k, v]) => [k, Math.round(v * TURNED_GROW)]));
+  for (const slots of Object.values(KITCHEN_TURNED.slots)) for (const s of slots) out[s.id] = s.px;
   return out;
 })();

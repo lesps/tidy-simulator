@@ -53,8 +53,10 @@ export interface ComposedSlot {
   depth?: number;
   /** A bundle: picked up as one thing that fills this many slots. */
   count?: number;
-  /** The sprite drawn for a bundle. */
+  /** The sprite drawn for a bundle, or for a thing drawn again for its camera. */
   look?: string;
+  /** Drawn as it is: no lean of its own or flip (a drawing made for the camera, like a turned item). */
+  still?: boolean;
 }
 
 export interface ComposedScene {
@@ -156,6 +158,8 @@ export function buildSceneStop(
     below?: number;
     /** A room bigger than the screen: each basket's things are spread around it, to be looked for. */
     search?: boolean;
+    /** How high up the frame things may be drawn, when not `ROOM_BOX.top`: just under the shelf, for a room drawn for it. */
+    top?: number;
   } = {},
 ): SceneStop {
   const rng = Rng.fromString(`v${GENERATOR_VERSION}:${seed}`);
@@ -307,7 +311,7 @@ function fill(
   slots: readonly ComposedSlot[],
   catalog: ItemCatalog,
   artOf: (kind: string) => SpriteArt,
-  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; angled?: FurnitureData[]; below?: number; width?: number; search?: unknown },
+  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; angled?: FurnitureData[]; below?: number; width?: number; search?: unknown; top?: number },
   rng: Rng,
 ): { items: Item[]; kept: ComposedSlot[] } {
   // One size per kind, whatever slot it fills; the kind drawn in a slot keeps the size it was drawn at.
@@ -342,9 +346,9 @@ function fill(
     const y = s.anchor === 'base' ? base - hh : base;
     const it = new Item(0, kind, (s.x - PILE_X) / PILE_W, y, 0, r);
     // Things in a bag or crate barely turn; anything else a little either way.
-    const lean = s.lean + (rng.next() - 0.5) * (s.inside ? 4 : 6);
+    const lean = s.still ? s.lean : s.lean + (rng.next() - 0.5) * (s.inside ? 4 : 6);
     if (Math.abs(lean) > 0.5) it.tilt = (lean * Math.PI) / 180;
-    if (s.flip) it.flip = true;
+    if (s.flip && !s.still) it.flip = true;
     if (s.squash) it.squash = s.squash;
     if (s.depth !== undefined) it.rest = [Math.round(s.depth), Math.round(REST_DEPTH * sizeOf(kind, s))];
     if (s.count && s.count > 1) it.count = s.count;
@@ -356,7 +360,7 @@ function fill(
   const boxes = new Map(placed.map((p) => [p, drawnBox(p.it, artOf(p.it.look ?? p.it.kind))]));
   const inRoom = (p: (typeof placed)[number]) => {
     const d = boxes.get(p)!;
-    return d.left >= ROOM_BOX.left && d.right <= (opts.width ?? ROOM_BOX.right) && d.top >= ROOM_BOX.top && d.bottom <= ROOM_BOX.bottom + (opts.below ?? 0);
+    return d.left >= ROOM_BOX.left && d.right <= (opts.width ?? ROOM_BOX.right) && d.top >= (opts.top ?? ROOM_BOX.top) && d.bottom <= ROOM_BOX.bottom + (opts.below ?? 0);
   };
   // What a thing on an upper layer rests on: lower things its base lands on.
   const restCache = new Map<(typeof placed)[number], (typeof placed)[number][]>();
