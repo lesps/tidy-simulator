@@ -67,7 +67,8 @@ Everything saves as you go: after every move (mid-level included), after every s
 ```
 npm install
 npm run dev        # local server
-npm test           # rules, generator and level tests
+npm test           # rules, generator and level tests, always on the same rooms
+ROOMS=2 npm test   # the same tests on another set of rooms
 npm run build      # type-check and build to dist/
 ```
 

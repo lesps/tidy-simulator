@@ -1,3 +1,4 @@
+import { outside } from '../core/outside';
 import { Destination, Level, MAX_OVERFLOWS, TapEvent } from '../core/Level';
 import { PlaySession } from '../meta/PlaySession';
 import { BoardTarget, BoardView } from '../render/BoardView';
@@ -30,8 +31,6 @@ const FOUND_TIME = 1.5;
 const LEARNING_RUNS = 2;
 const CLOSE_DELAY = 0.75;
 const DRAG_START = 12;
-/** Seconds, from the pointer events' own clock: frames can lag behind a quick flick. */
-const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
 /** How far down a big room opens: past the bare wall above its top shelf. */
 const OPEN_AT = 46;
 
@@ -323,7 +322,7 @@ export class GameScreen implements Screen {
       this.board.pressedId = null;
       this.toast = null;
       press.shown = true;
-      press.pan = { from: this.board.camX, lastX: p.x, lastT: clock(), v: 0, fromY: this.board.camY, vertical: (search || !carry) && this.board.maxCamY > 0, lastY: p.y, vy: 0 };
+      press.pan = { from: this.board.camX, lastX: p.x, lastT: outside.clock(), v: 0, fromY: this.board.camY, vertical: (search || !carry) && this.board.maxCamY > 0, lastY: p.y, vy: 0 };
       this.panned = true;
       return this.panTo(press, p);
     }
@@ -366,7 +365,8 @@ export class GameScreen implements Screen {
     const pan = press.pan!;
     this.board.camX = pan.from - (p.x - press.at.x);
     if (pan.vertical) this.board.camY = pan.fromY - (p.y - press.at.y);
-    const t = clock();
+    // Not the frames' time: frames can lag behind a quick flick.
+    const t = outside.clock();
     const dt = t - pan.lastT;
     if (dt > 0.004) {
       pan.v = 0.5 * pan.v + 0.5 * ((p.x - pan.lastX) / dt);

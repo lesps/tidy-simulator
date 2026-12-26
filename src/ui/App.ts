@@ -1,3 +1,4 @@
+import { outside } from '../core/outside';
 import { ItemCatalog } from '../core/ItemCatalog';
 import { Level, ROOM_W } from '../core/Level';
 import { ROOM_INTENT } from '../data/intent';
@@ -152,7 +153,7 @@ export class App {
     if (!q.has('demo')) return false;
     const room = RUN_ROOMS.find((r) => r.id === q.get('demo')) ?? RUN_ROOMS[0]!;
     this.after('Making a mess…', () => {
-      const seed = `demo:${Date.now()}`;
+      const seed = `demo:${outside.seed()}`;
       const area = room.areas[0]!.id;
       const view = this.viewOf(area);
       const width = this.widthOf(area);
@@ -385,7 +386,7 @@ export class App {
   }
 
   private makeRun(): Run {
-    const seed = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+    const seed = outside.seed();
     return Run.start({ seed, ...this.nextSetup() });
   }
 
