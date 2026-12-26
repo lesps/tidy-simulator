@@ -34,7 +34,9 @@ describe("the art side's turned Kitchen, as synced", () => {
     for (const s of turned) {
       expect(s.look).toBe(`turned_${s.id}`);
       expect(man.items[s.look!]).toBeDefined();
-      expect(s.lookPx! / s.px).toBeGreaterThan(0.7);
+      // Things lying flat (boards, trays, cloths) are foreshortened at the turned camera, so the kawaii set's
+      // turned drawings of them run down to a little over half the plain picture's longest side.
+      expect(s.lookPx! / s.px).toBeGreaterThan(0.5);
       expect(s.lookPx! / s.px).toBeLessThan(1.6);
     }
   });
@@ -122,7 +124,8 @@ describe('the big Kitchen at the turned camera', () => {
       const px = lv.pile.items().map((it) => { const b = drawnBox(it, art(it.look ?? it.kind)); return Math.max(b.right - b.left, b.bottom - b.top); }).sort((a, b) => a - b);
       return px[Math.floor(px.length / 2)]!;
     };
-    for (const { stop } of stops) expect(median(stop)).toBeGreaterThanOrEqual(median(square) - 1);
+    // Within 2 px: the kawaii set draws flat things foreshortened at the turned camera.
+    for (const { stop } of stops) expect(median(stop)).toBeGreaterThanOrEqual(median(square) - 2);
   });
 
   it('leaves no crate, box, bag or basket bare: each has things in it, and none is left out of the room', () => {

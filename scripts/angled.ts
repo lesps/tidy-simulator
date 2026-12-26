@@ -245,7 +245,7 @@ export function syncTurnedSet(src: string, dest = resolve('public/art'), version
   // Turned items: their drawing's box, and how much bigger it is than the plain sprite's, so a slot's size
   // (the plain sprite's longest side) scales the turned one by the same factor.
   const grow: Record<string, number> = {};
-  for (const [kind, e] of Object.entries(room.items as Record<string, { fileHD: string; hdScale: number; w: number; h: number }>)) {
+  for (const [kind, e] of Object.entries(room.items as Record<string, { fileHD: string; hdScale: number; w: number; h: number; face?: unknown }>)) {
     copy(e.fileHD);
     const b = drawnBox(join(src, e.fileHD), e.hdScale);
     const plain = art.items[kind] as { bbox?: number[]; w: number; h: number } | undefined;
@@ -255,6 +255,7 @@ export function syncTurnedSet(src: string, dest = resolve('public/art'), version
     manifest.items[turnedLook(kind)] = {
       file: to(e.fileHD), fileHD: to(e.fileHD), hdScale: e.hdScale, name: `${kind} (turned)`, w: e.w, h: e.h,
       anchor: [(b[0] + b[2] + 1) / 2, (b[1] + b[3] + 1) / 2], bbox: b, footprintRadius: longest / 2, view: 'turned', room: 'kitchen',
+      ...(e.face ? { face: e.face } : {}),
     };
   }
   writeFileSync(join(dest, 'manifest.json'), JSON.stringify(manifest));

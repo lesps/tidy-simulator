@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (branch feature/kawaii-kitchen)
+
+- The kawaii Kitchen: all 112 things, the room in its three plans and the keepsakes, from the art side.
+- Faces on things in the room for everyone, not just with `?faces` (`?nofaces` hides them). A face sits where the art's anchor puts it, and the art says how many eggs (about a third) and sugar cookies (half) wear one. Faces cost no time worth measuring in the fullest view.
+- The art sync no longer loses the first turned plans' pictures when their folder is gone from the art side, and won't start while pictures the art manifest lists are missing.
+
 ## 0.32.0 (2026-12-26)
 
 - A new home: one plump cottage on a hill in place of the dollhouse, with a path from its door down to Play. Every room has a window of its own shape; only the open ones have a light on. A wide window shows more meadow, trees and fence, not a bigger picture.

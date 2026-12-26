@@ -100,3 +100,21 @@ describe('the Movement setting', () => {
     expect(Meta.merge(fresh, m.data).movement).toBe('some');
   });
 });
+
+describe('the art’s face anchors', () => {
+  it('reads the anchor object (picture px) as shares of the visible picture, with the art’s odds where given', async () => {
+    const { faceCastOf, FACE_CAST } = await import('../src/render/Faces');
+    const info = (id: string) => (id === 'egg' ? { face: { x: 16, y: 20, size: 10, tilt: -5, calm: [10, 15, 22, 25], odds: 0.3 }, bbox: [6, 4, 25, 31] } : undefined);
+    const cast = faceCastOf('egg', info)!;
+    expect(cast[0]).toBeCloseTo(0.5);
+    expect(cast[1]).toBeCloseTo(16 / 28);
+    expect(cast[2]).toBeCloseTo(0.5);
+    expect(cast[3]).toBe(0.3);
+    expect(cast[4]).toBe(-5);
+    // No odds from the art: the table's; no anchor at all: the table.
+    expect(faceCastOf('egg', () => ({ face: { x: 16, y: 20, size: 10 }, bbox: [6, 4, 25, 31] }))![3]).toBe(FACE_CAST.egg![3]);
+    expect(faceCastOf('kettle', () => undefined)).toEqual(FACE_CAST.kettle);
+    // A turned drawing without its own anchor carries the kind's, as shares.
+    expect(faceCastOf('egg', (id) => (id === 'turned_egg' ? { bbox: [0, 0, 39, 55] } : info(id)), 'turned_egg')).toEqual(cast);
+  });
+});

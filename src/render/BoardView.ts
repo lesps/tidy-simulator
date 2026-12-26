@@ -12,7 +12,7 @@ import { easeBack, Motion } from './Motion';
 import { disc, FONT, INK, LEAF, line, paper, shade, WHITE, shelfPlank, shelfWall, trayBoard, wallOf } from './Paint';
 import { furnitureOver } from '../core/Occlusion';
 import { kitchenCategorySign } from '../data/categories';
-import { BASKET_FACE, FACE_CAST, Faces } from './Faces';
+import { BASKET_FACE, faceCastOf, Faces } from './Faces';
 import { shownShare } from '../core/Occlusion';
 import { categoryName } from '../data/catalog';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
@@ -371,10 +371,9 @@ export class BoardView {
     }
   }
 
-  /** Where a kind's face goes: the art's own anchor once it gives one, otherwise the UX side's table. */
-  private castOf(kind: string): readonly number[] | undefined {
-    const face = (this.assets.info(kind) as { face?: number[] } | undefined)?.face;
-    return face ?? FACE_CAST[kind];
+  /** Where a thing's face goes: the art's anchor for the picture drawn (or the kind's), otherwise the UX side's table. */
+  private castOf(kind: string, look = kind): readonly number[] | undefined {
+    return faceCastOf(kind, (id) => this.assets.info(id), look);
   }
 
   /** A face is drawn only on a thing that shows at least 40% of itself; worked out again as the pile changes. */
@@ -811,7 +810,7 @@ export class BoardView {
         ctx.globalAlpha = 1;
       } else if (free) sprite.draw(ctx, 0, 0, scale);
       else sprite.drawShaded(ctx, 0, 0, scale);
-      const cast = this.faces ? this.castOf(it.look ?? it.kind) : undefined;
+      const cast = this.faces ? this.castOf(it.kind, it.look ?? it.kind) : undefined;
       if (cast && this.faces!.has(it.id, it.kind, cast) && this.showsFace(it)) {
         const f = this.faces!.get(it.id, it.kind);
         this.faces!.sleep(f, !free);
