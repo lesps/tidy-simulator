@@ -6,7 +6,7 @@ export const BACKUP_FORMAT = 'tidy-save';
 export const BACKUP_VERSION = 1;
 
 /** Every key the game saves. A backup holds them all; `progress` is the old fixed levels' stars, kept so they always count. */
-export const SAVE_KEYS = ['progress', 'meta', 'run', 'resume'] as const;
+export const SAVE_KEYS = ['progress', 'meta', 'run', 'lastrun', 'resume'] as const;
 type SaveKey = (typeof SAVE_KEYS)[number];
 
 export interface BackupFile {
@@ -16,6 +16,8 @@ export interface BackupFile {
   progress: unknown;
   meta: unknown;
   run: unknown;
+  /** The run set aside for a new one, while going back to it is still offered. */
+  lastrun: unknown;
   resume: unknown;
 }
 
@@ -42,7 +44,7 @@ export function parseBackup(text: string): Parsed {
   const f = raw as Partial<BackupFile>;
   if (!f || typeof f !== 'object' || f.format !== BACKUP_FORMAT) return { ok: false, error: "That file isn't a Tidy backup." };
   if (f.version !== BACKUP_VERSION) return { ok: false, error: 'That backup is from a newer version. Update the game first.' };
-  return { ok: true, file: { format: BACKUP_FORMAT, version: BACKUP_VERSION, exported: String(f.exported ?? ''), progress: f.progress ?? null, meta: f.meta ?? null, run: f.run ?? null, resume: f.resume ?? null } };
+  return { ok: true, file: { format: BACKUP_FORMAT, version: BACKUP_VERSION, exported: String(f.exported ?? ''), progress: f.progress ?? null, meta: f.meta ?? null, run: f.run ?? null, lastrun: f.lastrun ?? null, resume: f.resume ?? null } };
 }
 
 export interface Summary {
@@ -77,5 +79,6 @@ export function applyBackup(store: Store, file: BackupFile, mode: 'merge' | 'rep
   if (oldStars(file.progress) > oldStars(localProgress)) write('progress', file.progress);
   const local = readJson(store, 'meta');
   write('meta', Meta.merge(Meta.clean(local), Meta.clean(file.meta) as MetaData));
+  if (readJson(store, 'run') == null && file.run != null) write('lastrun', file.lastrun);
   for (const key of ['run', 'resume'] as const) if (readJson(store, key) == null && file[key] != null) write(key, file[key]);
 }

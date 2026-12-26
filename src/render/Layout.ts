@@ -44,29 +44,70 @@ export function fitView(w: number, h: number, inset: Insets = { top: 0, right: 0
   return { scale, x: inset.left + (aw - VIEW_W * scale) / 2, y: inset.top + (ah - height * scale) / 2 };
 }
 
+/** The shelf the baskets stand on: the top of its plank, and how thick it is. Everything above it is wall. */
+export const SHELF_Y = 90;
+export const SHELF_H = 12;
+/** The tray: one board, this far down the frame and this tall. */
+export const TRAY_TOP = 590;
+export const TRAY_H = 52;
+export const TRAY_X = 10;
+/** The middle of the row under the tray: pause on the left, tools on the right. */
+export const BAR_Y = 668;
+
+/**
+ * The part of a play screen where the room shows and takes touches: under the shelf, above the tray.
+ * This is all the controls and the room's camera need to know of each other. The room is still drawn
+ * past it, behind the shelf and on under the tray.
+ */
+export interface RoomWindow {
+  readonly top: number;
+  readonly bottom: number;
+}
+export const ROOM_WINDOW: RoomWindow = { top: SHELF_Y + SHELF_H, bottom: TRAY_TOP };
+
+/** A wanted thing's icon over its basket, from the middle of the basket's base. */
+export interface WantSpot {
+  x: number;
+  y: number;
+  size: number;
+}
+
 /** Where everything sits on the board, in logical pixels. */
 export class BoardLayout {
   readonly pileX = 30;
   readonly pileY = 150;
   readonly pileW = 300;
-  readonly basketBaseY = 140;
-  basketGap = 104;
-  basketScale = 1.5;
-  slotIconSize = 30;
-  slotSpread = 31;
-  readonly trayY = 562 + ROOM_EXTRA;
-  readonly trayGap = 60;
-  readonly traySlotScale = 1.4;
-  readonly trayItemSize = 42;
+  readonly basketBaseY = SHELF_Y - 1;
+  basketGap = 87;
+  /** How big baskets and their icons are drawn: 1 with four on the shelf. */
+  basketK = 1;
+  readonly trayY = TRAY_TOP + TRAY_H / 2;
+  readonly trayItemSize = 38;
 
-  /** Shrinks the baskets a little when four are on screen (Wider counter), so they fit. */
+  /** Spaces the baskets along the shelf: up to a hand apart, a little bigger when there are fewer. */
   fit(window: number): this {
-    const k = window >= 4 ? 0.8 : 1;
-    this.basketGap = 104 * k;
-    this.basketScale = 1.5 * k;
-    this.slotIconSize = 30 * k;
-    this.slotSpread = 31 * k;
+    this.basketGap = Math.min(112, (VIEW_W - 12) / Math.max(1, window));
+    this.basketK = Math.min(1.1, this.basketGap / 87);
     return this;
+  }
+
+  get basketScale(): number {
+    return 1.02 * this.basketK;
+  }
+
+  /** Where the i-th of n things still wanted floats over its basket. The fewer left, the bigger. */
+  wantSpot(i: number, n: number, inside = 0): WantSpot {
+    const k = this.basketK;
+    const size = (n >= 3 ? 27 : n === 2 ? 33 : 38) * k;
+    const gap = (n >= 3 ? 23.5 : 35) * k;
+    const lift = n >= 3 ? (i === 1 ? -12 : 1) : 0;
+    return { x: (i - (n - 1) / 2) * gap, y: (-53 - (inside > 0 ? 6 : 0) + lift) * k, size };
+  }
+
+  /** Where the i-th of n things already in a basket peeks out of it. */
+  insideSpot(i: number, n: number): WantSpot {
+    const k = this.basketK;
+    return { x: (i - (n - 1) / 2) * 20 * k, y: -31 * k, size: 26 * k };
   }
 
   get pileH(): number {
@@ -86,12 +127,12 @@ export class BoardLayout {
     return VIEW_W / 2 + (index - (count - 1) / 2) * this.basketGap;
   }
 
-  /** Centre of a wanted-item icon above a basket. */
-  slotOffset(slot: number): Point {
-    return { x: (slot - 1) * this.slotSpread, y: -64 * (this.basketScale / 1.5) };
+  /** How wide one slot of the tray's board is. */
+  trayPitch(capacity: number): number {
+    return (VIEW_W - TRAY_X * 2 - 10) / capacity;
   }
 
   trayX(index: number, capacity: number): number {
-    return VIEW_W / 2 + (index - (capacity - 1) / 2) * this.trayGap;
+    return TRAY_X + 5 + this.trayPitch(capacity) * (index + 0.5);
   }
 }

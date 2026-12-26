@@ -8,7 +8,10 @@ import { updates } from './ui/Updates';
 
 async function main(): Promise<void> {
   const assets = new AssetLoader(`${import.meta.env.BASE_URL}art/`, CATALOG);
+  // Canvas text only uses a font once it's loaded; a slow or missing one never holds the game up.
+  const fonts = Promise.all([700, 800, 900].map((w) => document.fonts?.load(`${w} 16px Nunito`))).catch(() => []);
   await assets.load();
+  await Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))]);
   const store = new LocalStore();
   // Ask the browser not to clear saves when space runs low.
   void navigator.storage?.persist?.().catch(() => false);

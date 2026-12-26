@@ -250,12 +250,14 @@ describe('the room fills the screen', () => {
   });
 
   it('a play screen draws its room out to the screen edges, and its tray and buttons move down with the room', async () => {
-    const { bleedOf, BoardLayout, FRAME_H, ROOM_EXTRA, VIEW_W } = await import('../src/render/Layout');
+    const { BAR_Y, bleedOf, BoardLayout, FRAME_H, ROOM_WINDOW, SHELF_H, SHELF_Y, TRAY_H, TRAY_TOP, VIEW_W } = await import('../src/render/Layout');
     const L = new BoardLayout();
-    expect(L.trayY).toBe(562 + ROOM_EXTRA);
-    // The tray's slots end above the tool buttons, and the buttons inside the frame.
-    expect(L.trayY + 32).toBeLessThan(600 + ROOM_EXTRA);
-    expect(600 + ROOM_EXTRA + 32).toBeLessThanOrEqual(FRAME_H);
+    // The room shows from under the shelf to the top of the tray.
+    expect(ROOM_WINDOW).toEqual({ top: SHELF_Y + SHELF_H, bottom: TRAY_TOP });
+    expect(L.trayY).toBe(TRAY_TOP + TRAY_H / 2);
+    // The tray ends above the row of buttons, and the buttons inside the frame.
+    expect(TRAY_TOP + TRAY_H + 4).toBeLessThan(BAR_Y - 20);
+    expect(BAR_Y + 20).toBeLessThanOrEqual(FRAME_H + 1);
     const b = bleedOf({ scale: 1.0917, x: 0, y: 92 }, 393, 852);
     expect(b.top).toBeCloseTo(92 / 1.0917);
     expect(b.bottom).toBeCloseTo((852 - 92 - FRAME_H * 1.0917) / 1.0917);
@@ -351,7 +353,7 @@ describe('text fits on an iPhone screen', () => {
     expect(report).toEqual({});
   });
 
-  it('the big Kitchen run: the room from Play, the corner menu and the ended card', async () => {
+  it('the big Kitchen run: the room from Play, its tools, and paused', async () => {
     const app = await boot();
     const report: Record<string, string[]> = {};
     const look = (name: string, frames = 3) => {
@@ -361,11 +363,14 @@ describe('text fits on an iPhone screen', () => {
     app.startRun();
     await settle();
     look('the room');
-    app.screen.openMenu();
-    look('menu');
-    app.screen.menu = null;
-    app.screen.endRun();
-    look('ended');
+    app.screen.controls.paused = true;
+    // Everything a run can carry at once: four rules, a head start and every lasting tool.
+    const { TOOLS } = await import('../src/data/tools');
+    Object.assign(app.run.state, { trinkets: ['long_lease', 'small_tray', 'look_alikes', 'bargain_hunter'], perk: 'toolbelt' });
+    for (const t of TOOLS) app.run.state.tools[t.id] = 1;
+    look('paused, with everything');
+    app.screen.controls.paused = false;
+    look('every tool held');
     expect(report).toEqual({});
   });
 

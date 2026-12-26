@@ -5,6 +5,7 @@ export const PERKS: readonly Modifier[] = [
   {
     id: 'pocket_change',
     name: 'Pocket change',
+    short: 'Start with 4 coins',
     blurb: 'Start the run with 4 coins.',
     heat: 0,
     config: (c) => ({ ...c, startCoins: c.startCoins + 4 }),
@@ -12,6 +13,7 @@ export const PERKS: readonly Modifier[] = [
   {
     id: 'toolbelt',
     name: 'Toolbelt',
+    short: 'Start with an Undo and a Magnifier',
     blurb: 'Start with an Undo and a Magnifier.',
     heat: 0,
     config: (c) => ({ ...c, startTools: { ...c.startTools, undo: (c.startTools.undo ?? 0) + 1, magnifier: (c.startTools.magnifier ?? 0) + 1 } }),
@@ -19,6 +21,7 @@ export const PERKS: readonly Modifier[] = [
   {
     id: 'haggler',
     name: 'Haggler',
+    short: 'New offers free, once a shop',
     blurb: 'One free reroll at every shop.',
     heat: 0,
     config: (c) => ({ ...c, freeRerolls: c.freeRerolls + 1 }),

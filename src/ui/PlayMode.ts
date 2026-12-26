@@ -1,5 +1,10 @@
+import { perkById } from '../data/perks';
+import { toolById } from '../data/tools';
+import { trinketById } from '../data/trinkets';
 import { PlaySession } from '../meta/PlaySession';
 import { Room } from '../meta/Room';
+import { iconFor, perkIcon, workloadIcon } from '../render/Icons';
+import type { Point } from '../render/Layout';
 import { Run } from '../run/Run';
 import { StopTally } from '../run/Scorer';
 import type { App } from './App';
@@ -18,13 +23,21 @@ export interface Ending {
   actions: EndAction[];
 }
 
+/** A house rule, head start or lasting tool, as the pause screen lists it. */
+export interface Gear {
+  icon: string;
+  name: string;
+  effect: string;
+}
+
 /**
  * How a level is played and what it's for: a stop on a run, or a demo.
  * The play screen asks its mode about tools, saving and what happens at the end.
  */
 export interface PlayMode {
-  readonly title: string;
   readonly background: string;
+  /** The room it's in, for the wall behind the baskets. */
+  readonly roomId?: string;
   /** Tool buttons along the bottom, left to right. */
   readonly bar: readonly ToolId[];
   /** Whether a hint shows by itself after a while with no move. */
@@ -55,10 +68,15 @@ export interface PlayMode {
   readonly breaksTaken?: number;
   /** A part of a long stop is done: what the break card says and where it leads. */
   partDone?(tally: StopTally, spills?: number): Ending;
-  /** Ends the run where it stands, as giving up does (finds and keepsakes kept). Absent when there's no run to end. */
-  endRun?(): void;
-  /** Starts a fresh run at once. */
-  newRun?(): void;
+  /** Leaves this run for a fresh one at once, from a point on screen. Absent when there's no run. */
+  newRun?(from: Point): void;
+  /** Whether the run before this one can still be gone back to: until something is put away. */
+  readonly canGoBack?: boolean;
+  goBack?(from: Point): void;
+  /** Something was put away or parked. */
+  moved?(): void;
+  /** What's shaping this run: its house rules, head start and lasting tools. */
+  gear?(): Gear[];
 }
 
 /** `?demo` or `?demo=<room>` in the address: a throwaway level that plays itself, for checking a build by eye. Nothing is saved. */
@@ -72,8 +90,8 @@ export class DemoMode implements PlayMode {
     private readonly room: Room,
   ) {}
 
-  get title(): string {
-    return `Demo · ${this.room.name}`;
+  get roomId(): string {
+    return this.room.id;
   }
 
   get background(): string {
@@ -124,11 +142,8 @@ export class RunMode implements PlayMode {
     private readonly run: Run,
   ) {}
 
-  get title(): string {
-    const r = this.run;
-    const area = this.app.area(r.area);
-    if (r.onlyBig) return r.stopCount > 1 ? `Kitchen · ${r.state.stop + 1} of ${r.stopCount}` : 'Kitchen';
-    return r.isFinal ? `Final stop · ${area?.name ?? ''}` : `Stop ${r.state.stop + 1} · ${area?.name ?? ''}`;
+  get roomId(): string | undefined {
+    return this.app.roomOf(this.run.area)?.id;
   }
 
   get background(): string {
@@ -243,11 +258,33 @@ export class RunMode implements PlayMode {
     this.app.home();
   }
 
-  endRun(): void {
-    this.app.endRun();
+  newRun(from: Point): void {
+    this.app.newRun(from);
   }
 
-  newRun(): void {
-    this.app.startRun();
+  get canGoBack(): boolean {
+    return this.app.canGoBack;
+  }
+
+  goBack(from: Point): void {
+    this.app.goBack(from);
+  }
+
+  moved(): void {
+    this.app.firstMove();
+  }
+
+  gear(): Gear[] {
+    const s = this.run.state;
+    const out: Gear[] = [];
+    const add = (icon: string, d: { name: string; blurb: string; short?: string } | undefined) => d && out.push({ icon, name: d.name, effect: d.short ?? d.blurb });
+    for (const id of s.trinkets) add(iconFor('trinket', id), trinketById(id));
+    if (s.spring) out.push({ icon: workloadIcon(s.spring), name: 'Spring cleaning', effect: `${s.spring} more workload` });
+    if (s.perk) add(perkIcon(s.perk), perkById(s.perk));
+    for (const id of Object.keys(s.tools)) {
+      const t = toolById(id);
+      if (t && !(this.bar as readonly string[]).includes(id)) add(t.icon, t);
+    }
+    return out;
   }
 }

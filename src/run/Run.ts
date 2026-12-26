@@ -105,6 +105,8 @@ export interface RunState {
   plans?: string[];
   /** The big room is a smaller cut of its plan (Quick tidy). */
   small?: boolean;
+  /** Nothing has been put away in it yet: it can be swapped for another, or for the run before it, as if it never was. */
+  fresh?: boolean;
   /** The run's one free tool for a spotless third has been given. */
   heirloomGiven?: boolean;
 }
@@ -189,6 +191,7 @@ export class Run {
       bestStreak: 0,
       level: null,
       scorer: null,
+      fresh: true,
       ...(s.gentle ? { gentle: true } : {}),
       ...(big ? { big } : {}),
       ...(only && s.plans?.length ? { plans: areas.map((_, i) => s.plans![i % s.plans!.length]!) } : {}),
@@ -235,6 +238,7 @@ export class Run {
       ...(typeof s.progress === 'number' && s.progress > 0 ? { progress: s.progress } : {}),
       ...(Array.isArray(s.plans) && s.plans.every((p) => typeof p === 'string') && s.plans.length ? { plans: s.plans } : {}),
       ...(s.small === true ? { small: true } : {}),
+      ...(s.fresh === true ? { fresh: true } : {}),
       ...(s.heirloomGiven === true ? { heirloomGiven: true } : {}),
     };
     if (state.status === 'playing' && !state.level) state.status = 'map';
@@ -314,6 +318,16 @@ export class Run {
   /** Keepsakes 3 stars at this stop earns per workload tier: a big room stands for BIG_UNITS stops, its smaller cut for half. */
   get keepsakeWorth(): number {
     return this.isBig ? (this.state.small ? BIG_UNITS / 2 : BIG_UNITS) : 1;
+  }
+
+  /** Whether nothing has been put away in this run yet. */
+  get fresh(): boolean {
+    return this.state.fresh === true;
+  }
+
+  /** The first thing was put away: the run counts from here. */
+  begin(): void {
+    delete this.state.fresh;
   }
 
   /** Whether the run is only the big room, with no short stops. */
