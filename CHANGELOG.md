@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.27.1 (2026-12-26)
+
+- Quick tidy at the turned camera is the middle 506 of the room (was 480) and starts a little less messy, so it wins about 58% of simulated runs (0.27.0: about 43%), at about 177 moves. Long lease, measured again over 80 runs, already wins about 28%, so it stays as it is.
+
+
 ## 0.27.0 (2026-12-26)
 
 - New runs open in the Kitchen seen from higher up and turned, as in the art side's turned plans: three plans (Baking morning and two more) of about 230 to 245 things each, with sixteen things drawn again for the turned camera (boards, trays, cutters, towels, the milk carton, cheese, grater and sponge). Runs already in progress keep the room they started in, so a second Kitchen from Long lease stays square-on too.

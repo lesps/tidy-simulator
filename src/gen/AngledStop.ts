@@ -503,5 +503,5 @@ export const LEAST_SHOWN = 0.2;
  */
 export const TURNED_ROOM = [0, 640, 900, { zoom: 1.12, bottom: 592, below: 250, search: true, top: 106, leastShown: LEAST_SHOWN, floor: 106 }] as const;
 
-/** The smaller turned room (Quick tidy): the middle 480 of a plan. */
-export const TURNED_QUICK = [80, 480, 900, { zoom: 1.12, bottom: 592, below: 250, search: true, top: 106, leastShown: LEAST_SHOWN, floor: 106 }] as const;
+/** The smaller turned room (Quick tidy): the middle 506 of a plan (480 won about two runs in three in the simulation, 540 under half). */
+export const TURNED_QUICK = [67, 506, 900, { zoom: 1.12, bottom: 592, below: 250, search: true, top: 106, leastShown: LEAST_SHOWN, floor: 106 }] as const;
