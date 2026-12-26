@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.31.1 (2026-12-26)
+
+- Fixed: outside the Kitchen (`?flat`), a basket that asked for one group three times ("Something to play with") was drawn as a sorting basket, with a sign its words didn't fit. It shows what it wants as pictures again. A test caught it, in a room it only sometimes makes.
+
 ## 0.31.0 (2026-12-26)
 
 - The kawaii look for everything around the room: a honey-cream shelf, a cream tray with pink spill studs, round baskets, a pink and cream awning on the shop, plum ink in place of near black, and new soft icons for every tool, charm, head start and small sign (coin, star, keepsake, house, recipe box, gear, workload). The house and the title come next.
