@@ -53,6 +53,22 @@ describe('living faces', () => {
     expect(b.v.beam).toBeGreaterThan(0.8);
   });
 
+  it('watches a tapped thing fly: the baskets and the faces near where it was, not those far off', () => {
+    const f = new Faces('lots');
+    const b = f.get(0, 'basket');
+    b.at = { x: 300, y: 80 };
+    const near = f.get(1, 'kettle');
+    near.at = { x: 100, y: 400 };
+    const far = f.get(2, 'cabbage');
+    far.at = { x: 100, y: 100 };
+    for (let t = 0; t < 0.5; t += 0.02) f.tick(t, true);
+    f.follow({ x: 160, y: 400 }, { x: 300, y: 80 }, 0.42);
+    for (let t = 0.5; t < 0.8; t += 0.02) f.tick(t, true);
+    expect(near.v.gx).toBeGreaterThan(0.3);
+    expect(b.v.gy).toBeGreaterThan(0.3);
+    expect(Math.abs(far.v.gx) + Math.abs(far.v.gy)).toBeLessThan(0.3);
+  });
+
   it('starts on None when the phone asks for less motion and nothing was picked', () => {
     expect(movementFor(undefined, true)).toBe('none');
     expect(movementFor(undefined, false)).toBe('lots');

@@ -42,6 +42,8 @@ export const BASKET_FACE = 31;
 const EYE = '#4a2a34';
 const BLUSH = '255,138,160';
 const LEVEL: Record<Movement, number> = { none: 0, some: 1, lots: 2 };
+/** How near where a tapped thing was a face must be to watch it fly. */
+const FLIGHT_WATCH = 120;
 
 function rnd(seed: number): () => number {
   let a = (seed * 2654435761) >>> 0;
@@ -117,6 +119,8 @@ export class Faces {
   private now = 0;
   private focus: { x: number; y: number; since: number } | null = null;
   private blinks: number[] = [];
+  /** Tapped things in flight, and who watches each: the baskets and the faces near where it was. */
+  private flights: { from: Point; to: Point; start: number; dur: number; who: Set<Face> }[] = [];
   private moves: number[] = [];
 
   constructor(public level: Movement = 'lots') {}
@@ -159,6 +163,24 @@ export class Faces {
     for (const f of this.all.values()) if (this.moving(f) && pred(f) && !(f.asleep && f.kind !== 'basket')) f.react(kind, this.now, dur, o?.(f) ?? {});
   }
 
+  /** A tapped thing flies from `from` to `to` over `dur` seconds: the baskets and the faces within reach of where it was watch it go. */
+  follow(from: Point, to: Point, dur: number): void {
+    const who = new Set<Face>();
+    for (const f of this.all.values()) if (f.kind === 'basket' || Math.hypot(f.at.x - from.x, f.at.y - from.y) < FLIGHT_WATCH) who.add(f);
+    this.flights.push({ from, to, start: this.now, dur, who });
+  }
+
+  /** Where a flight this face watches is now, if any. */
+  private flightFor(f: Face): Point | null {
+    for (let i = this.flights.length - 1; i >= 0; i--) {
+      const fl = this.flights[i]!;
+      if (!fl.who.has(f)) continue;
+      const k = Math.min(1, (this.now - fl.start) / fl.dur);
+      return { x: fl.from.x + (fl.to.x - fl.from.x) * k, y: fl.from.y + (fl.to.y - fl.from.y) * k };
+    }
+    return null;
+  }
+
   /** A thing landed in this basket: it hops, wide-eyed. */
   landed(basketId: number): void {
     this.reactAll((f) => f.kind === 'basket' && f.id === basketId, 'perk', 0.32, () => ({ delay: 0 }));
@@ -191,6 +213,7 @@ export class Faces {
     this.now = now;
     this.blinks = this.blinks.filter((t) => now - t < 0.2);
     this.moves = this.moves.filter((t) => now - t < 1.1);
+    this.flights = this.flights.filter((fl) => now - fl.start < fl.dur + 0.15);
     for (const f of this.all.values()) {
       if (!everyone && now - f.drawn > 0.4) continue;
       const v = f.v;
@@ -212,7 +235,8 @@ export class Faces {
         if (a.kind === 'beam') Object.assign(T, { beam: 1, hop: a.hops ? Math.max(0, Math.sin(k * Math.PI * 2 * a.hops)) : Math.sin(Math.min(1, k * 2.4) * Math.PI) });
         if (a.kind === 'oh') Object.assign(T, { oh: k < 0.62 ? 1 : 0, open: k < 0.62 ? 1.3 : 1, smile: k < 0.62 ? 0 : 0.8 }, a.look ? this.toward(f, a.look) : {});
         if (a.kind === 'shy') Object.assign(T, { shy: 1, smile: 0.35 }, k < 0.45 && a.look ? this.toward(f, a.look) : { gx: -0.7, gy: 0.5 });
-      } else if (this.focus && now >= this.focus.since + Math.min(0.25, Math.hypot(f.at.x - this.focus.x, f.at.y - this.focus.y) / 2200) + f.lag) Object.assign(T, this.toward(f, this.focus));
+      } else if (this.flightFor(f)) Object.assign(T, this.toward(f, this.flightFor(f)!));
+      else if (this.focus && now >= this.focus.since + Math.min(0.25, Math.hypot(f.at.x - this.focus.x, f.at.y - this.focus.y) / 2200) + f.lag) Object.assign(T, this.toward(f, this.focus));
       else {
         if (now > f.nextGlance && this.moves.length < 2) {
           this.moves.push(now);

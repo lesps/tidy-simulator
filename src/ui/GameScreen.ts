@@ -312,6 +312,11 @@ export class GameScreen implements Screen {
     // from one carries it to a basket or the tray.
     // In a room for searching every drag in the room moves the view, any way, and a tap picks things up:
     // looking around never lifts something by accident.
+    // Held until its name showed, a free thing is picked up and carried, even where a drag looks around.
+    if (press.shown && carry && t?.type === 'item') {
+      this.label = null;
+      return this.startDrag(press, t, p);
+    }
     const search = this.level.search && inRoom;
     if (search || ((this.board.maxCam > 0 || (this.board.maxCamY > 0 && !carry)) && inRoom && (Math.abs(dx) > Math.abs(dy) * 1.1 || !carry))) {
       this.board.clearChoice();
@@ -579,10 +584,12 @@ export class GameScreen implements Screen {
           break;
         case 'toBasket':
           b.fly(kind, from, size, () => b.slotPoint(ev.basketId, ev.slot), b.slotSize(ev.basketId, ev.slot), 0, `b${ev.basketId}:${ev.slot}`, land());
+          b.faces?.follow(from, b.slotPoint(ev.basketId, ev.slot), FLIGHT_LAND);
           this.later(FLIGHT_LAND, () => b.faces?.landed(ev.basketId));
           break;
         case 'toTray': {
           b.fly(kind, from, size, () => b.trayPoint(ev.itemId), L.trayItemSize, 0, `t${ev.itemId}`, () => sfx.park());
+          b.faces?.follow(from, b.trayPoint(ev.itemId), FLIGHT_LAND);
           const tip = this.mode.tips?.[1];
           if (tip && this.tipsShown === 1) {
             this.tipsShown = 2;

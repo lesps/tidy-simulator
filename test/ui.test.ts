@@ -622,4 +622,84 @@ describe('the big Kitchen on screen', () => {
       expect(g.level.partsDone).toBe(1);
       expect(g.end).toBeFalsy();
     }), 180000);
+
+  it('lifts a thing held until its name shows, carries it to a basket or the tray, and puts it back if let go over the room', () =>
+    angled(async () => {
+      const { app } = await boot();
+      const { Run } = await import('../src/run/Run');
+      const { KITCHEN } = await import('../src/data/rooms');
+      const { TURNED_SET } = await import('../src/data/kitchenAngled');
+      const { ROOM_WINDOW, TRAY_TOP } = await import('../src/render/Layout');
+      (globalThis as Record<string, unknown>).window ??= {};
+      const run = Run.start({ seed: 'ui-carry', trinkets: [], perk: null, areas: KITCHEN.areas, pool: [], big: 'kitchen:counter', only: true, plans: ['a'], turned: true, turnedSet: TURNED_SET, sorting: true });
+      (app as unknown as { run: unknown }).run = run;
+      app.playStop();
+      await settle();
+      for (let k = 0; k < 600 && !screenOf(app)?.level; k++) await settle();
+      frame(app, 30);
+      const g = screenOf(app);
+      const onScreen = () =>
+        g.level.pile.freeItems().filter((it: { id: number }) => {
+          const p = g.board.itemPoint(it);
+          return p.x > 40 && p.x < 320 && p.y > ROOM_WINDOW.top + 40 && p.y < TRAY_TOP - 40 && g.board.targetAt(p)?.id === it.id;
+        });
+      const it = onScreen()[0];
+      const at = g.board.itemPoint(it);
+      const before = g.level.pile.size;
+      // A quick drag only looks around.
+      const cam = [g.board.camX, g.board.camY];
+      g.pointerDown(at);
+      g.pointerMove({ x: at.x - 40, y: at.y });
+      g.pointerUp({ x: at.x - 40, y: at.y });
+      frame(app, 2);
+      expect(g.board.drag).toBeNull();
+      expect([g.board.camX, g.board.camY]).not.toEqual(cam);
+      expect(g.level.pile.size).toBe(before);
+      // Held until its name shows, then moved: it's carried. Let go over the room, it goes back.
+      const it2 = onScreen()[0];
+      const at2 = g.board.itemPoint(it2);
+      g.pointerDown(at2);
+      frame(app, 6);
+      g.pointerMove({ x: at2.x + 30, y: at2.y + 10 });
+      expect(g.board.drag).not.toBeNull();
+      g.pointerUp({ x: at2.x + 30, y: at2.y + 10 });
+      frame(app, 8);
+      expect(g.level.pile.has(it2.id)).toBe(true);
+      expect(g.level.tray.size).toBe(0);
+      // Held and carried onto the tray, it goes in the tray.
+      g.pointerDown(at2);
+      frame(app, 6);
+      g.pointerMove({ x: 180, y: TRAY_TOP + 20 });
+      g.pointerUp({ x: 180, y: TRAY_TOP + 20 });
+      frame(app, 2);
+      expect(g.level.pile.has(it2.id)).toBe(false);
+      expect(g.level.tray.size).toBe(1);
+      // Carried onto the basket for its category, it goes in; onto another basket, in the tray.
+      frame(app, 8);
+      const shown = g.level.queue.visible();
+      const wanted = onScreen().find((x: { kind: string }) => shown.some((b: { fits(k: string): boolean }) => b.fits(x.kind)));
+      const other = onScreen().find((x: { kind: string; id: number }) => x.id !== wanted?.id && !shown.some((b: { fits(k: string): boolean }) => b.fits(x.kind)));
+      const carry = (x: { id: number; kind: string }, basket: number) => {
+        const p = g.board.itemPoint(x);
+        g.pointerDown(p);
+        frame(app, 6);
+        const to = { x: g.board.basketX(basket), y: g.board.layout.basketBaseY - 10 };
+        g.pointerMove(to);
+        g.pointerUp(to);
+        frame(app, 8);
+      };
+      if (wanted) {
+        const b = shown.find((k: { fits(k: string): boolean }) => k.fits(wanted.kind));
+        const open = b.wants.filter((_: string, i: number) => !b.filled[i]).length;
+        carry(wanted, b.id);
+        expect(g.level.pile.has(wanted.id)).toBe(false);
+        expect(b.wants.filter((_: string, i: number) => !b.filled[i]).length).toBe(open - 1);
+      }
+      if (other) {
+        const trayed = g.level.tray.size;
+        carry(other, shown[0].id);
+        expect(g.level.tray.size).toBe(trayed + 1);
+      }
+      expect(wanted || other).toBeTruthy();
+    }), 180000);
 });
