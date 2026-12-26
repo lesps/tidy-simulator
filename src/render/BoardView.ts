@@ -12,6 +12,8 @@ import { easeBack, Motion } from './Motion';
 import { disc, FONT, INK, line, paper, WHITE, shelfPlank, shelfWall, trayBoard, wallOf } from './Paint';
 import { furnitureOver } from '../core/Occlusion';
 import { kitchenCategorySign } from '../data/categories';
+import { BASKET_FACE, FACE_CAST, Faces } from './Faces';
+import { shownShare } from '../core/Occlusion';
 import { categoryName } from '../data/catalog';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
 
@@ -24,6 +26,8 @@ const SIGN_MIN = 58;
 const SIGN_MAX = 84;
 /** How long a filled sorting basket's sign takes to drop in, and its number's hop as a thing lands. */
 const SIGN_DROP = 0.22;
+/** The least of itself a thing shows past what's drawn over it for its face to be drawn. */
+const FACE_SHOWN = 0.4;
 const COUNT_HOP = 0.22;
 /** Drawers and the chest are drawn a little larger than their art. */
 const CONTAINER_SCALE = 1.15;
@@ -107,6 +111,11 @@ export class BoardView {
   liftedAt = 0;
   /** Baskets that would take the lifted or dragged item. */
   choices = new Set<number>();
+  /** Living faces, while they're switched on: drawn only, never seen by the rules. */
+  faces: Faces | null = null;
+  /** Whether a thing shows enough past what's drawn over it to draw its face, until the pile changes. */
+  private faceShown = new Map<number, boolean>();
+  private faceShownFor = -1;
   drag: Drag | null = null;
   /** Until this time the top layer is see-through (the Peek tool). */
   peekUntil = 0;
@@ -352,6 +361,31 @@ export class BoardView {
     this.moveCam(this.dt);
     this.puffs = this.puffs.filter((p) => now - p.born < PUFF_LIFE);
     for (const [id, t] of this.departing) if (now - t > CLOSE_HOLD + CLOSE_LEAVE) this.departing.delete(id);
+    if (this.faces) {
+      this.faces.watch(this.drag ? this.drag.at : null);
+      this.faces.tick(now);
+    }
+  }
+
+  /** Where a kind's face goes: the art's own anchor once it gives one, otherwise the UX side's table. */
+  private castOf(kind: string): readonly number[] | undefined {
+    const face = (this.assets.info(kind) as { face?: number[] } | undefined)?.face;
+    return face ?? FACE_CAST[kind];
+  }
+
+  /** A face is drawn only on a thing that shows at least 40% of itself; worked out again as the pile changes. */
+  private showsFace(it: Item): boolean {
+    const pile = this.level.pile;
+    if (this.faceShownFor !== pile.size) {
+      this.faceShown.clear();
+      this.faceShownFor = pile.size;
+    }
+    let on = this.faceShown.get(it.id);
+    if (on === undefined) {
+      on = shownShare(it, pile.items(), this.level.furniture) >= FACE_SHOWN;
+      this.faceShown.set(it.id, on);
+    }
+    return on;
   }
 
   // ---- positions ----
@@ -762,6 +796,13 @@ export class BoardView {
         ctx.globalAlpha = 1;
       } else if (free) sprite.draw(ctx, 0, 0, scale);
       else sprite.drawShaded(ctx, 0, 0, scale);
+      const cast = this.faces ? this.castOf(it.look ?? it.kind) : undefined;
+      if (cast && this.faces!.has(it.id, it.kind, cast) && this.showsFace(it)) {
+        const f = this.faces!.get(it.id, it.kind);
+        this.faces!.sleep(f, !free);
+        f.at = { x, y: c.y };
+        this.faces!.on(ctx, f, sprite, scale, cast);
+      }
       ctx.restore();
       if (it.dusty) {
         const dust = this.assets.get(sprite.w >= 48 ? 'ui_dust_l' : sprite.w >= 32 ? 'ui_dust_m' : 'ui_dust_s');
@@ -929,6 +970,14 @@ export class BoardView {
       for (const p of inside) this.drawWant(ctx, b, p);
     }
     this.assets.get(closedFor !== null && drop >= 1 ? 'ui_basket_closed' : 'ui_basket').draw(ctx, x, y, L.basketScale);
+    if (this.faces) {
+      const f = this.faces.get(b.id, 'basket');
+      f.at = { x: x - 4 * k, y: y - 12 * k };
+      ctx.save();
+      ctx.translate(f.at.x, f.at.y - this.faces.hopOf(f));
+      this.faces.draw(ctx, f, BASKET_FACE * k);
+      ctx.restore();
+    }
     if (drop < 1) this.drawSign(ctx, this.signOf(cat), x, signY, b.id, 1 - drop);
     // How many are still needed, with a hop as one lands; a tick once it's full.
     const left = spots.filter((p) => !p.in).length;
