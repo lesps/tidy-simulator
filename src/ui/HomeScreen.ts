@@ -1,85 +1,175 @@
 import { FRAME_H, Insets, Point, VIEW_W } from '../render/Layout';
+import { Motion } from '../render/Motion';
 import type { App } from './App';
+import { BoxSheet } from './BoxSheet';
 import { Doors } from './Doors';
 import { drawHouse, houseArt, roomBox } from './HouseView';
 import { Screen } from './Screen';
+import { SettingsSheet } from './SettingsSheet';
+import type { Sheet } from './Sheet';
 import { Text } from './Text';
+import { Yard, YARD_HOUSE } from './Yard';
 
 const HOUSE = { y: 130, s: 0.92 };
 const LOGO = { y: 6, s: 0.86 };
 const GEAR = { x: VIEW_W - 30, y: 20 };
-const BOX = { x: 30, y: 20 };
+const BOX = { x: VIEW_W - 72, y: 20 };
+/** How long the camera takes between the title and the house. */
+const MOVE_TIME = 0.4;
 
-/** Where every session starts: the house on its lawn, one button into a run, and a door to each side of it. */
+export type HomeView = 'title' | 'house';
+
+/**
+ * Where every session starts: the house on its lawn, one button into a run, and a door to each side of
+ * it. The house up close is the same picture with the camera moved in, and settings and the recipe box
+ * are sheets over it, so nothing here is another page.
+ */
 export class HomeScreen implements Screen {
   readonly tall = true;
   bleed?: Insets;
   readonly doors: Doors;
-  /** Where the house picture sits; a tap on it opens the full view. */
-  private readonly house = { x: 0, y: HOUSE.y, s: HOUSE.s, w: 0, h: 0 };
-  private pressed: 'gear' | 'box' | 'house' | null = null;
+  readonly yard: Yard;
+  sheet: Sheet | null = null;
+  private view: HomeView;
+  private movedAt = -9;
+  private now = 0;
+  private pressed: 'gear' | 'box' | 'house' | 'doors' | 'yard' | 'sheet' | null = null;
 
-  constructor(private readonly app: App) {
+  constructor(
+    private readonly app: App,
+    view: HomeView = 'title',
+  ) {
+    this.view = view;
     const run = app.run;
     // A run nothing was put away in is no run to carry on: it opens as if it were new.
     const waiting = !!run && !run.fresh;
-    const art = houseArt(app);
-    if (art) Object.assign(this.house, { w: art.w * HOUSE.s, h: art.h * HOUSE.s, x: (VIEW_W - art.w * HOUSE.s) / 2 });
+    const go = waiting ? 'Carry on' : 'Play';
     this.doors = new Doors(app, {
-      go: waiting ? 'Carry on' : 'Play',
+      go,
       onGo: () => app.enter(this.window),
       ...(waiting ? { extras: [{ label: 'New run', run: () => app.enter(this.window, true) }] } : {}),
     });
+    this.yard = new Yard({ app, go, onGo: () => app.enter(this.window), back: () => this.look('title') });
+  }
+
+  /** Moves the camera to the title or in on the house. */
+  look(view: HomeView): void {
+    this.app.resume.save({ screen: view === 'house' ? 'house' : 'home' });
+    if (view === this.view) return;
+    this.view = view;
+    this.movedAt = this.now;
+  }
+
+  openSettings(): void {
+    this.app.resume.save({ screen: 'settings' });
+    this.sheet = new SettingsSheet(this.app, () => this.look(this.view));
+  }
+
+  openBox(): void {
+    this.app.resume.save({ screen: 'box' });
+    this.sheet = new BoxSheet(this.app, () => this.look(this.view));
+  }
+
+  /** How far in the camera is: 0 on the title, 1 on the house. */
+  private get near(): number {
+    const t = Motion.reduced ? 1 : Math.min(1, (this.now - this.movedAt) / MOVE_TIME);
+    const e = t * t * (3 - 2 * t);
+    return this.view === 'house' ? e : 1 - e;
+  }
+
+  /** Where the house picture is now. */
+  private get house(): { x: number; y: number; s: number; w: number; h: number } {
+    const art = houseArt(this.app);
+    const k = this.near;
+    const s = HOUSE.s + (YARD_HOUSE.s - HOUSE.s) * k;
+    const w = (art?.w ?? 0) * s;
+    return { x: (VIEW_W - w) / 2, y: HOUSE.y + (YARD_HOUSE.y - HOUSE.y) * k, s, w, h: (art?.h ?? 0) * s };
   }
 
   /** The middle of the Kitchen's window: the way into a run. */
   private get window(): Point {
-    const b = roomBox(this.app, 'kitchen', this.house.x, this.house.y, this.house.s);
+    const h = this.house;
+    const b = roomBox(this.app, 'kitchen', h.x, h.y, h.s);
     return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : { x: VIEW_W / 2, y: FRAME_H / 2 };
   }
 
   update(now: number): void {
+    this.now = now;
     this.doors.update(now);
+    this.yard.update(now);
+    this.sheet?.update(now);
+    if (this.sheet?.gone) this.sheet = null;
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
     const a = this.app.assets;
+    const k = this.near;
+    const h = this.house;
     drawSky(ctx, this.app, this.bleed);
-    if (this.house.w > 0) drawHouse(ctx, this.app, this.house.x, this.house.y, this.house.s);
-    if (a.has('ui_logo')) {
-      const logo = a.get('ui_logo');
-      logo.draw(ctx, (VIEW_W - logo.w * LOGO.s) / 2 + logo.anchor[0] * LOGO.s, LOGO.y + logo.anchor[1] * LOGO.s, LOGO.s);
-    } else Text.draw(ctx, 'Tidy Simulator', VIEW_W / 2, 60, { size: 30, weight: 900 });
+    if (h.w > 0) drawHouse(ctx, this.app, h.x, h.y, h.s);
+    if (k < 1) {
+      ctx.save();
+      ctx.globalAlpha = 1 - k;
+      ctx.translate(0, -k * 70);
+      if (a.has('ui_logo')) {
+        const logo = a.get('ui_logo');
+        logo.draw(ctx, (VIEW_W - logo.w * LOGO.s) / 2 + logo.anchor[0] * LOGO.s, LOGO.y + logo.anchor[1] * LOGO.s, LOGO.s);
+      } else Text.draw(ctx, 'Tidy Simulator', VIEW_W / 2, 60, { size: 30, weight: 900 });
+      ctx.restore();
+      ctx.save();
+      ctx.translate(0, k * 200);
+      this.doors.draw(ctx);
+      ctx.restore();
+    }
+    if (k > 0) this.yard.draw(ctx, k);
     a.get('ui_settings').drawIcon(ctx, GEAR.x, GEAR.y + (this.pressed === 'gear' ? 1.5 : 0), 25);
-    a.get('ui_recipe_box').drawIcon(ctx, BOX.x, BOX.y + (this.pressed === 'box' ? 1.5 : 0), 28);
-    this.doors.draw(ctx);
+    const box = this.app.angled ? k : 1;
+    if (box > 0) a.get('ui_recipe_box').drawIcon(ctx, BOX.x, BOX.y + (this.pressed === 'box' ? 1.5 : 0), 29, box);
     this.doors.drawOver(ctx, this.bleed);
+    this.sheet?.draw(ctx, this.bleed);
   }
 
   private hit(p: Point): 'gear' | 'box' | 'house' | null {
-    if (Math.hypot(p.x - GEAR.x, p.y - GEAR.y) < 26) return 'gear';
-    if (Math.hypot(p.x - BOX.x, p.y - BOX.y) < 26) return 'box';
+    if (Math.hypot(p.x - GEAR.x, p.y - GEAR.y) < 22) return 'gear';
+    // Runs of short stops keep the old house pages, so the recipe box stays on the title there.
+    if ((this.view === 'house' || !this.app.angled) && Math.hypot(p.x - BOX.x, p.y - BOX.y) < 22) return 'box';
+    if (this.view === 'house') return null;
     const h = this.house;
     return h.w > 0 && p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h ? 'house' : null;
   }
 
   pointerDown(p: Point): void {
     this.app.sfx.unlock();
-    this.pressed = this.doors.down(p) ? null : this.hit(p);
+    if (this.sheet) {
+      this.pressed = 'sheet';
+      return this.sheet.pointerDown(p);
+    }
+    if (this.doors.drawer || this.view === 'title') {
+      if (this.doors.down(p)) return void (this.pressed = 'doors');
+      this.pressed = this.hit(p);
+      return;
+    }
+    this.pressed = this.hit(p) ?? 'yard';
+    if (this.pressed === 'yard') this.yard.down(p);
   }
 
   pointerMove(p: Point): void {
-    this.doors.move(p);
+    if (this.pressed === 'sheet') return this.sheet?.pointerMove(p);
+    if (this.pressed === 'doors') return this.doors.move(p);
+    if (this.pressed === 'yard') return this.yard.move(p);
     if (this.pressed && this.hit(p) !== this.pressed) this.pressed = null;
   }
 
   pointerUp(p: Point): void {
     const was = this.pressed;
     this.pressed = null;
-    if (this.doors.up(p) || !was || this.hit(p) !== was) return;
-    if (was === 'gear') this.app.openSettings();
-    else if (was === 'box') this.app.openBox();
-    else this.app.openHouse();
+    if (was === 'sheet') return this.sheet?.pointerUp(p);
+    if (was === 'doors') return void this.doors.up(p);
+    if (was === 'yard') return this.yard.up(p);
+    if (!was || this.hit(p) !== was) return;
+    if (was === 'gear') this.openSettings();
+    else if (was === 'box') this.openBox();
+    else this.app.openPlan();
   }
 }
 

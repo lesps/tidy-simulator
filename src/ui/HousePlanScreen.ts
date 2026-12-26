@@ -15,12 +15,9 @@ const ROW = 64;
 const LINE = 15;
 const GET_W = 66;
 const INTRO = 'Earn them with 3 stars at a run stop. A heavier workload earns more, and finishing a run gives one.';
-/** While runs are the big Kitchen alone, rooms and furniture styles wait until their rooms are redrawn at the angle. */
-const INTRO_KITCHEN = 'Earn them with 3 stars in the Kitchen, in each of its three layouts. A heavier workload earns more, and finishing a run gives one. More rooms and furniture come as each room is redrawn.';
-const WAITING: PlanNode['branch'][] = ['Rooms', 'Furniture'];
 const BRANCHES: PlanNode['branch'][] = ['Rooms', 'Furniture', 'House rules', 'Tools', 'Perks', 'Spring cleaning'];
 
-/** Spends keepsakes on new rooms, trinkets, slots, shop tools and perks. */
+/** Everything keepsakes can buy, as a list: for runs of short stops (`?flat`), where rooms and furniture are for sale too. */
 export class HousePlanScreen extends MenuScreen {
   private items: ({ y: number; h: number; node: PlanNode; check: BuyCheck; lines: string[]; noteBelow: boolean } | { y: number; label: string })[] = [];
 
@@ -78,13 +75,12 @@ export class HousePlanScreen extends MenuScreen {
     const mc = Text.measurer();
     const buttons: Button[] = [];
     const items: typeof this.items = [];
-    this.intro = Text.wrap(mc, this.app.angled ? INTRO_KITCHEN : INTRO, W - 28, 11, 700);
+    this.intro = Text.wrap(mc, INTRO, W - 28, 11, 700);
     const introBottom = 52 + this.intro.length * 15;
     const buttons0 = [new Button(X + 14, introBottom + 6, W - 28, 36, 'See your house', () => this.app.openHouse(), QUIET)];
     let y = introBottom + 66;
     this.introH = y - 16;
-    // Nodes that do nothing yet aren't offered; any already bought stay bought.
-    for (const branch of BRANCHES.filter((b) => !(this.app.angled && WAITING.includes(b)))) {
+    for (const branch of BRANCHES) {
       items.push({ y, label: branch });
       y += 24;
       for (const node of m.plan.filter((n) => n.branch === branch)) {

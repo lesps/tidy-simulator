@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.0 (2026-12-26)
+
+- The house and settings, the last of the four steps of the menu redesign. The house is the title with the camera moved in, with a market stall on its lawn: the six shop tools that keepsakes add to a run's stall. A tap on one says what it does and what it costs, and a tap on that buys it. Play is there too, so there's no need to go back first.
+- A tap on a room shows the keepsakes earned in it, and switches its look when more than one is owned. Rooms and furniture styles stay off sale while the Kitchen is the only room to play.
+- The recipe box is a sheet over the house, all of it in one scroll, and a touch names a thing. Rooms waiting to be redrawn show there only once something of theirs was found.
+- Settings is a short sheet over the title: sound, save or load a backup, and playing offline. Loading still asks to merge or replace, and replacing still takes a second tap. A tap above a sheet or a pull down on it puts it away. Giving up a run moved out of Settings, since New run does it from the title, the room or the stall.
+- The old house plan list, the full house page and the furniture page stay for `?flat`, where rooms and furniture are still for sale.
+
 ## 0.25.0 (2026-12-26)
 
 - The title, the third step of the menu redesign: the house fills the screen, with one button and a door to each side of it. Play goes in through the Kitchen's window, straight into the room. With a run waiting it reads Carry on, and a small New run sits above it.

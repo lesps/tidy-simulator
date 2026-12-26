@@ -309,24 +309,6 @@ describe('screens', () => {
     expect(app.meta.points).toBe(points);
   });
 
-  it('gives up a run left mid-stop from Settings', async () => {
-    const { app, store } = await boot();
-    app.openSettings();
-    frame(app);
-    expect(screenOf(app).rows.buttons.some((b: { label: string }) => /give up/i.test(b.label))).toBe(false);
-    app.startRun();
-    app.playStop();
-    await settle();
-    app.openSettings();
-    const s = screenOf(app);
-    frame(app);
-    expect(pressLabel(s.rows, /^Give up this run$/)).toBe(true);
-    expect(pressLabel(s.rows, /Tap again to give up/)).toBe(true);
-    expect(app.run).toBeNull();
-    expect(store.load('run')).toBeNull();
-    expect(app.meta.data.records.runs).toBe(1);
-  });
-
   it('a new version waits while a stop is on screen, and loads once she is between stops', async () => {
     const { Updates } = await import('../src/ui/Updates');
     const { app } = await boot();
