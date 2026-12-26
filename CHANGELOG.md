@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.29.0 (2026-12-26)
+
+- New runs sort by category: each basket in the big Kitchen asks for one category and a number ("Fruit, 4"), and any thing of it counts. 17 categories (`src/data/categories.ts`), each Kitchen kind in exactly one, named so that no thing honestly fits another's name (Cookies & candy, Cooking tools & boards, Baking things, Jars, tins & spices and so on). A stack counts as one thing. The room still ends spotless: each category's baskets add up to all of its things.
+- Three baskets show at once (two with Narrow counter or at the hardest stops), never two with the same category, so a tap always has one place to go: the basket for its category, or the tray. Baskets start at two or three and ask for more later in the room; some categories are kept for its last part, so its baskets can be bigger.
+- The basket design from the UX side: a one-word sign on a stick, the things put in peeking over the rim, and a disc with how many are still needed, which hops as one lands and turns into a tick when the basket fills (the sign drops in, then the lid). Hold a basket for its full name and everything that fits (found before in colour, the rest grey); hold a thing to see it big with its name and its sign word. Each thing in the tray shows the sign word of the basket that will collect it.
+- Matching set also pays for a basket of all one kind, so filling Cakes with only muffins is a choice worth making.
+- In the simulation: plain runs win about 48% at about 280 moves a clear (with baskets of kinds, 47% and 279). About 18% of the free things are wanted at any move (with baskets of kinds, 13%), about 3 on one screen. Quick tidy is a little harder with sorting baskets (`SORT_SMALL_HARDER`, two baskets on show) and wins about 53%; Long lease's two Kitchens are eased less (`SORT_LONG_EASIER`) and win about 27%. Parking still happens about 19 times a run.
+- Runs started before 0.29 keep baskets of three kinds to the end.
+
 ## 0.28.2 (2026-12-26)
 
 - Playing offline now has the big Kitchen's pictures: the room backdrops and furniture layers at both angled cameras were left out of the offline download, which held only the sharp copies of sprites (named `@2x`, `@4x`). The download grows from about 18.4 MB to 22.2 MB. What it holds is listed once in `scripts/offline.ts`, and `test/offline.test.ts` checks that every picture the game draws is in it.

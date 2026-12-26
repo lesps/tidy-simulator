@@ -463,7 +463,7 @@ export class Level {
       item = this.parked.get(itemId);
       this.parked.delete(itemId);
     } else item = this.pile.remove(itemId);
-    const into = split ? this.queue.spread(kind, count, basket, inTray) : { basket, slot: basket.fill(kind, count), closed: basket.isFull };
+    const into = split ? this.queue.spread(kind, count, basket, inTray) : { basket, slot: basket.fill(kind, count), closed: basket.isFull, ...(basket.units(count) !== count ? { count: 1 } : {}) };
     const events: TapEvent[] = [{ type: inTray ? 'trayToBasket' : 'toBasket', itemId, basketId: basket.id, slot: into.slot, ...landing(into, count) }];
     this.landed(item, events);
     const closed = [into, ...(into.spread ?? [])].filter((a) => a.basket.isFull);

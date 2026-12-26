@@ -34,7 +34,14 @@ export class PlayerModel {
     // Room across the baskets on show: a stack that fits none whole splits across them.
     for (const b of shown) for (const k of new Set(b.openKinds())) room.set(k, (room.get(k) ?? 0) + b.room(k));
     const plain = ![...room.keys()].some((k) => k.startsWith(CATEGORY));
-    const wants = plain ? (kind: string, count = 1) => (room.get(kind) ?? 0) >= count : (kind: string, count = 1) => level.queue.wants(kind, count);
+    // Sorting baskets (one category each, never two alike on show): a thing is wanted when its category's basket is up.
+    const sorting = !plain && shown.every((b) => b.category !== undefined);
+    const cats = shown[0]?.categories ?? {};
+    const wants = plain
+      ? (kind: string, count = 1) => (room.get(kind) ?? 0) >= count
+      : sorting
+        ? (kind: string) => (room.get(`${CATEGORY}${cats[kind]}`) ?? 0) > 0
+        : (kind: string, count = 1) => level.queue.wants(kind, count);
     const useful = free.filter((it) => wants(it.kind, it.count ?? 1));
     // She overlooks things in the mess she can see: in a room for searching, only the share of it on screen.
     const miss = Math.min(0.25, this.baseMiss + this.missPerFreeItem * free.length * (level.search ? level.viewShare : 1));

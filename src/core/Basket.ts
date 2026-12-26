@@ -20,6 +20,12 @@ export class Basket {
     this.got = got ? [...got] : wants.map(() => null);
   }
 
+  /** The one category a sorting basket asks for ("Fruit, 4"), or undefined for a basket of kinds. */
+  get category(): string | undefined {
+    const w = this.wants[0];
+    return w?.startsWith(CATEGORY) && this.wants.every((x) => x === w) ? w.slice(CATEGORY.length) : undefined;
+  }
+
   private takes(want: string, kind: string): boolean {
     return want === kind || (want.startsWith(CATEGORY) && this.categories[kind] === want.slice(CATEGORY.length));
   }
@@ -29,6 +35,11 @@ export class Basket {
     return exact >= 0 ? exact : this.wants.findIndex((w, i) => !this.filled[i] && this.takes(w, kind));
   }
 
+  /** How many slots a thing of `count` fills here: a stack counts as one thing in a sorting basket. */
+  units(count: number): number {
+    return this.category !== undefined ? 1 : count;
+  }
+
   /** How many open slots would take this kind. */
   room(kind: string): number {
     return this.wants.filter((w, i) => !this.filled[i] && this.takes(w, kind)).length;
@@ -36,12 +47,14 @@ export class Basket {
 
   /** Whether it has room for `count` of this kind at once (a bundle needs room for all of it). */
   fits(kind: string, count = 1): boolean {
+    count = this.units(count);
     return count <= 1 ? this.slotFor(kind) >= 0 : this.room(kind) >= count;
   }
 
   /** Fills the first open slot for this kind, or `count` of them for a bundle; returns the first slot or -1. */
   fill(kind: string, count = 1): number {
     if (!this.fits(kind, count)) return -1;
+    count = this.units(count);
     const first = this.slotFor(kind);
     for (let n = 0; n < count; n++) {
       const slot = this.slotFor(kind);

@@ -24,10 +24,24 @@ export class BasketQueue {
   /** Every basket before this one is full: baskets never empty again, so the scan for open ones starts here. */
   private firstOpen = 0;
 
+  /**
+   * The first `window` open baskets. A sorting basket waits off screen while one for the same category is
+   * on show, so a thing always has one place to go.
+   */
   visible(): Basket[] {
     while (this.firstOpen < this.baskets.length && this.baskets[this.firstOpen]!.isFull) this.firstOpen++;
     const out: Basket[] = [];
-    for (let i = this.firstOpen; i < this.baskets.length && out.length < this.window; i++) if (!this.baskets[i]!.isFull) out.push(this.baskets[i]!);
+    const cats = new Set<string>();
+    for (let i = this.firstOpen; i < this.baskets.length && out.length < this.window; i++) {
+      const b = this.baskets[i]!;
+      if (b.isFull) continue;
+      const c = b.category;
+      if (c !== undefined) {
+        if (cats.has(c)) continue;
+        cats.add(c);
+      }
+      out.push(b);
+    }
     return out;
   }
 
@@ -73,7 +87,7 @@ export class BasketQueue {
     for (const basket of this.visible()) {
       if (fromTray && basket.box) continue;
       const slot = basket.fill(kind, count);
-      if (slot >= 0) return { basket, slot, closed: basket.isFull };
+      if (slot >= 0) return { basket, slot, closed: basket.isFull, ...(basket.units(count) !== count ? { count: 1 } : {}) };
     }
     if (this.splits(kind, count, fromTray)) {
       const first = this.visible().find((b) => !(fromTray && b.box) && b.room(kind) > 0)!;

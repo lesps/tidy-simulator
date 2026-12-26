@@ -8,6 +8,7 @@
 import type { FurnitureData } from '../core/Level';
 import type { ItemCatalog } from '../core/ItemCatalog';
 import type { DifficultyProfile } from './DifficultyCurve';
+import type { CategoryBaskets } from './SceneStop';
 import { Rng } from './Rng';
 import { CAMERA, drawKey, floorSurface, lensDepth, lensFrom, lensProject, type Lens, Piece, project, ROOM_DEPTH, SQUARE_ON, standInLayers, Surface, surfacesOf, thingKey } from './Angled';
 import { buildSceneStop, ComposedSlot, SceneStop, SpriteArt } from './SceneStop';
@@ -206,7 +207,7 @@ export function buildAngledStop(
   profile: DifficultyProfile,
   artOf: (kind: string) => SpriteArt,
   seed: string,
-  opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined } = {},
+  opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; categories?: CategoryBaskets } = {},
 ): SceneStop & { composition: Composition } {
   const c = compose(area, Rng.fromString(`angled:${seed}`));
   const stop = buildSceneStop({ area: area.area, furniture: [], scenes: [{ scene: c.story, host: 'mixed', story: [c.story], slots: c.slots }] }, catalog, profile, artOf, seed, {
@@ -393,7 +394,7 @@ export function buildTargetStop(
   profile: DifficultyProfile,
   artOf: (kind: string) => SpriteArt,
   seed: string,
-  opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined } = {},
+  opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; categories?: CategoryBaskets } = {},
 ): SceneStop {
   const c = targetComposition(target, art);
   // At a zoom, every kind's one size grows with the room.

@@ -11,10 +11,20 @@ import { BoardLayout, FRAME_H, Insets, Point, ROOM_WINDOW, SHELF_H, SHELF_Y, TRA
 import { easeBack, Motion } from './Motion';
 import { disc, FONT, INK, line, paper, WHITE, shelfPlank, shelfWall, trayBoard, wallOf } from './Paint';
 import { furnitureOver } from '../core/Occlusion';
+import { kitchenCategorySign } from '../data/categories';
+import { categoryName } from '../data/catalog';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
 
 const CLOSE_HOLD = 0.45;
 const CLOSE_LEAVE = 0.3;
+/** A sorting basket's sign: its middle's height, its height, and its narrowest and widest. */
+const SIGN_Y = 23;
+const SIGN_H = 27;
+const SIGN_MIN = 58;
+const SIGN_MAX = 84;
+/** How long a filled sorting basket's sign takes to drop in, and its number's hop as a thing lands. */
+const SIGN_DROP = 0.22;
+const COUNT_HOP = 0.22;
 /** Drawers and the chest are drawn a little larger than their art. */
 const CONTAINER_SCALE = 1.15;
 /** The level's opening: how long one item takes to drop in, and how long the whole pile takes. */
@@ -55,7 +65,9 @@ export type BoardTarget =
   | { type: 'item'; id: number; kind: string }
   | { type: 'tray'; id: number; kind: string; at: Point }
   | { type: 'slot'; kind: string; at: Point }
-  | { type: 'container'; id: string; at: Point };
+  | { type: 'container'; id: string; at: Point }
+  /** A sorting basket (one category), held to see what fits. */
+  | { type: 'basket'; basket: number; at: Point };
 
 /** A way out of the view. */
 export type Side = 'left' | 'right' | 'up' | 'down';
@@ -393,10 +405,33 @@ export class BoardView {
    * bigger the fewer there are; things that have landed peek out of the basket.
    */
   private wantTarget(b: Basket, slot: number): WantSpot {
+    if (b.category !== undefined) return this.sortingSpot(b, slot);
     const inside = b.wants.map((_, i) => i).filter((i) => this.landed(b, i));
     const wanted = b.wants.map((_, i) => i).filter((i) => !this.landed(b, i));
     const at = inside.indexOf(slot);
     return at >= 0 ? this.layout.insideSpot(at, inside.length) : this.layout.wantSpot(Math.max(0, wanted.indexOf(slot)), wanted.length, inside.length);
+  }
+
+  /**
+   * Where a thing put in a sorting basket peeks over its rim: three across, then a second row behind,
+   * the last six only. A thing still to come is aimed at where it will land.
+   */
+  private sortingSpot(b: Basket, slot: number): WantSpot {
+    const inside = b.wants.map((_, i) => i).filter((i) => this.landed(b, i));
+    let at = inside.indexOf(slot);
+    let n = inside.length;
+    if (at < 0) [at, n] = [n, n + 1];
+    const k = this.layout.basketK;
+    const first = Math.max(0, n - 6);
+    if (at < first) return { x: 0, y: -26 * k, size: 0 };
+    const j = at - first;
+    const back = j >= 3;
+    return { x: ((j % 3) - 1) * 19 * k + (back ? 9 * k : 0), y: (back ? -40 : -33) * k, size: 25 * k };
+  }
+
+  /** The word on a sorting basket's sign. */
+  signOf(cat: string): string {
+    return kitchenCategorySign(cat) ?? categoryName(cat);
   }
 
   /** A slot's icon as drawn now, on its way to where it belongs. */
@@ -550,6 +585,11 @@ export class BoardView {
     }
     for (const b of this.rowBaskets()) {
       if (b.isFull) continue;
+      if (b.category !== undefined) {
+        const x = this.basketX(b.id);
+        if (Math.abs(p.x - x) < this.layout.basketGap / 2 && p.y < this.layout.basketBaseY + 12) return { type: 'basket', basket: b.id, at: { x, y: this.layout.basketBaseY } };
+        continue;
+      }
       for (let s = 0; s < b.wants.length; s++) {
         const at = this.slotPoint(b.id, s);
         if (Math.hypot(p.x - at.x, p.y - at.y) < this.slotSize(b.id, s) * 0.65) return { type: 'slot', kind: b.wants[s]!, at };
@@ -821,6 +861,11 @@ export class BoardView {
       ctx.beginPath();
       ctx.ellipse(x, L.basketBaseY - 0.5, 34 * L.basketK, 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
+      if (b.category !== undefined) {
+        this.drawSorting(ctx, b, b.category, x, y, closing ? this.now - closingAt! : null);
+        ctx.globalAlpha = 1;
+        continue;
+      }
       // Icons glide between floating over the basket and peeking out of it.
       const spots = b.wants.map((_, slot) => {
         const t = this.wantTarget(b, slot);
@@ -853,6 +898,93 @@ export class BoardView {
     }
     const all = this.level.queue.baskets.length || 1;
     shelfPlank(ctx, SHELF_Y, SHELF_H, this.bleed, this.progress, this.level.parts.map((n) => n / all));
+  }
+
+  /**
+   * A sorting basket: a word on a small sign on a stick, the things put in peeking over the rim, and how
+   * many are still needed on a disc at its corner. When it fills, the number turns into a tick and the sign
+   * drops in before the lid closes.
+   */
+  private drawSorting(ctx: CanvasRenderingContext2D, b: Basket, cat: string, x: number, y: number, closedFor: number | null): void {
+    const L = this.layout;
+    const k = L.basketK;
+    const drop = closedFor === null ? 0 : Math.min(1, closedFor / SIGN_DROP);
+    const signY = SIGN_Y + (y - L.basketBaseY) + drop * (y - 20 * k - SIGN_Y);
+    const rim = y - 22 * k;
+    const spots = b.wants.map((_, slot) => {
+      const t = this.wantTarget(b, slot);
+      const key = `w${b.id}:${slot}`;
+      return { slot, in: this.landed(b, slot), x: x + this.glide.get(`${key}x`, t.x, this.dt), y: y + this.glide.get(`${key}y`, t.y, this.dt), size: this.glide.get(`${key}s`, t.size, this.dt) };
+    });
+    const was = ctx.globalAlpha;
+    // The stick, behind what's in the basket.
+    if (drop < 1) {
+      ctx.globalAlpha = was * (1 - drop);
+      ctx.fillStyle = '#a8743f';
+      ctx.fillRect(x - 2.5, signY + SIGN_H / 2 - 2, 5, Math.max(0, rim + 6 - (signY + SIGN_H / 2 - 2)));
+      ctx.globalAlpha = was;
+    }
+    if (closedFor === null) {
+      const inside = spots.filter((p) => p.in && p.size > 0).sort((p, q) => p.y - q.y);
+      for (const p of inside) this.drawWant(ctx, b, p);
+    }
+    this.assets.get(closedFor !== null && drop >= 1 ? 'ui_basket_closed' : 'ui_basket').draw(ctx, x, y, L.basketScale);
+    if (drop < 1) this.drawSign(ctx, this.signOf(cat), x, signY, b.id, 1 - drop);
+    // How many are still needed, with a hop as one lands; a tick once it's full.
+    const left = spots.filter((p) => !p.in).length;
+    const hop = Math.max(0, ...b.wants.map((_, s) => this.now - (this.pops.get(`b${b.id}:${s}`) ?? -9)).filter((a) => a < COUNT_HOP).map((a) => Math.sin((a / COUNT_HOP) * Math.PI)));
+    const r = 13.5 * (this.calm ? 1 : 1 + 0.3 * hop);
+    const cx = x + 27 * k;
+    const cy = y - 13;
+    ctx.fillStyle = 'rgba(58, 34, 48, 0.18)';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 1.5, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = WHITE;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    if (left === 0 || closedFor !== null) {
+      ctx.strokeStyle = '#3f9a52';
+      ctx.lineWidth = 3.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 5.5, cy + 0.5);
+      ctx.lineTo(cx - 1.5, cy + 4.5);
+      ctx.lineTo(cx + 6, cy - 4.5);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = INK;
+      ctx.font = `900 ${Math.round(18 * (r / 13.5))}px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(left), cx, cy + 1);
+    }
+  }
+
+  /** A word on a small white sign, tilted a little, a different way for each basket. */
+  drawSign(ctx: CanvasRenderingContext2D, word: string, x: number, y: number, seed: number, alpha = 1): void {
+    const size = word.length >= 8 ? 15.5 : 16.5;
+    ctx.font = `900 ${size}px ${FONT}`;
+    const w = Math.min(SIGN_MAX, Math.min(this.layout.basketGap - 3, Math.max(SIGN_MIN, ctx.measureText(word).width + 20)));
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.translate(x, y);
+    ctx.rotate((((seed * 7) % 5) - 2) * 0.5 * (Math.PI / 180));
+    ctx.fillStyle = 'rgba(58, 34, 48, 0.16)';
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -SIGN_H / 2 + 2, w, SIGN_H, 8);
+    ctx.fill();
+    ctx.fillStyle = WHITE;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -SIGN_H / 2, w, SIGN_H, 8);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(word, 0, 1, w - 12);
+    ctx.restore();
   }
 
   /** One slot's icon: the wanted kind, or what went in. */
@@ -979,6 +1111,23 @@ export class BoardView {
     ctx.stroke();
   }
 
+  /** The level's baskets each ask for one category. */
+  get sorting(): boolean {
+    return this.level.queue.baskets.length > 0 && this.level.queue.baskets.every((b) => b.category !== undefined);
+  }
+
+  drawTag(ctx: CanvasRenderingContext2D, word: string, x: number, y: number): void {
+    const w = tagWidth(ctx, word);
+    ctx.fillStyle = 'rgba(255, 253, 247, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - 8, w, 16, 6);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(word, x, y + 0.5);
+  }
+
   private drawTray(ctx: CanvasRenderingContext2D): void {
     const L = this.layout;
     const cap = this.level.tray.capacity;
@@ -990,6 +1139,9 @@ export class BoardView {
       const s = this.assets.get(e.kind);
       s.draw(ctx, x, L.trayY, s.fit(L.trayItemSize));
       if (this.lifted === e.itemId) this.drawGlow(ctx, x, L.trayY, L.trayItemSize / 2);
+      // Sorting: which basket will collect it, on the edge of its slot.
+      const cat = this.sorting ? this.level.queue.baskets[0]!.categories[e.kind] : undefined;
+      if (cat) this.drawTag(ctx, this.signOf(cat), x, TRAY_TOP + TRAY_H - 9);
     }
     if (this.now < this.trayBlockedUntil) {
       const i = Math.min(this.level.tray.size, cap - 1);
@@ -1005,6 +1157,12 @@ export class BoardView {
       ctx.stroke();
     }
   }
+}
+
+/** The sign word on a small white tag. */
+function tagWidth(ctx: CanvasRenderingContext2D, word: string): number {
+  ctx.font = `800 12.5px ${FONT}`;
+  return ctx.measureText(word).width + 10;
 }
 
 /** A small ink badge with a number in it. */
