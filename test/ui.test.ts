@@ -694,7 +694,8 @@ describe('the big Kitchen on screen', () => {
         const open = b.wants.filter((_: string, i: number) => !b.filled[i]).length;
         carry(wanted, b.id);
         expect(g.level.pile.has(wanted.id)).toBe(false);
-        expect(b.wants.filter((_: string, i: number) => !b.filled[i]).length).toBe(open - 1);
+        // One fewer wanted, or more if the thing in the tray is of the same category and follows it in.
+        expect(b.wants.filter((_: string, i: number) => !b.filled[i]).length).toBeLessThanOrEqual(open - 1);
       }
       if (other) {
         const trayed = g.level.tray.size;

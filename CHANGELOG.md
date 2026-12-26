@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.33.0 (2026-12-26)
+
+- The kawaii Kitchen: all 112 things, the room in its three plans (about 280 things each) and the keepsakes, from the art side, with the room and furniture drawn at 4x. The apron goes with Cloths & sponges.
+- Faces on things in the room for everyone, not just with `?faces` (`?nofaces` hides them). A face sits where the art's anchor puts it, and the art says how many eggs (about a third) and sugar cookies (half) wear one. Faces cost no time worth measuring in the fullest view.
+- Categories fit the new pictures: the layer cake (once the cake stand), the berry pie and the four jellies are Cakes & desserts, the boiled egg (once the egg cup) is with the eggs in Dairy, and the colander is a cooking tool. A stop already under way keeps the categories it began with, and holding its basket shows them.
+- Runs started before this keep their room: the kawaii plans are the third set of turned plans (`turned3/`, `trn3_`), and the second set's pictures and plans stay for runs saved on 0.28 to 0.32.
+- The art sync no longer loses the first turned plans' pictures when their folder is gone from the art side, and won't start while pictures the art manifest lists are missing.
+
 ## 0.32.0 (2026-12-26)
 
 - A new home: one plump cottage on a hill in place of the dollhouse, with a path from its door down to Play. Every room has a window of its own shape; only the open ones have a light on. A wide window shows more meadow, trees and fence, not a bigger picture.

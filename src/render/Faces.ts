@@ -8,8 +8,8 @@ import type { Point } from './Layout';
 
 export type Movement = 'none' | 'some' | 'lots';
 
-/** Things in the room have faces only with `?faces` in the address, until the kawaii art, with a calm place for each face, is in. Baskets always have one. */
-export const thingFacesOn = (): boolean => typeof location !== 'undefined' && /[?&]faces\b/.test(location.search ?? '');
+/** Things in the room have faces now the kawaii art gives each a calm place; `?nofaces` in the address hides them (baskets keep theirs). */
+export const thingFacesOn = (): boolean => !(typeof location !== 'undefined' && /[?&]nofaces\b/.test(location.search ?? ''));
 
 /** The Movement setting as played: the player's pick, or None on a phone that asks for less motion. */
 export const movementFor = (picked: Movement | undefined, reduced: boolean): Movement => picked ?? (reduced ? 'none' : 'lots');
@@ -35,6 +35,35 @@ export const FACE_CAST: Record<string, readonly number[]> = {
   mixing_bowl: [0.5, 0.66, 0.44],
   sugar_cookie: [0.5, 0.5, 0.5, 0.5],
 };
+
+/** The art's face anchor (manifest `face`), in picture px: the face's middle, its size, its lean in degrees, the plain patch under it, and how many of the kind wear it. */
+export interface FaceAnchor {
+  x: number;
+  y: number;
+  size: number;
+  tilt?: number;
+  calm?: readonly number[];
+  odds?: number;
+}
+
+type FaceArt = { face?: FaceAnchor; bbox?: readonly number[]; w?: number; h?: number } | undefined;
+
+/**
+ * A kind's face as [x, y, size, odds, lean]: x, y and size as shares of the visible picture, odds of a thing
+ * of the kind wearing one, lean in degrees. From the drawn picture's own anchor (`look`, such as a turned
+ * drawing), else the kind's (as shares, so it carries to another drawing of it), else the table. The art's
+ * odds where it gives them, else the table's.
+ */
+export function faceCastOf(kind: string, info: (id: string) => FaceArt, look = kind): readonly number[] | undefined {
+  const table = FACE_CAST[kind] ?? FACE_CAST[look];
+  const art = [info(look), info(kind)].find((a) => a?.face);
+  if (!art) return table;
+  const a = art.face!;
+  const [l, t, r, b] = art.bbox ?? [0, 0, (art.w ?? 32) - 1, (art.h ?? 32) - 1];
+  const w = r! - l! + 1;
+  const h = b! - t! + 1;
+  return [(a.x - l!) / w, (a.y - t!) / h, a.size / Math.min(w, h), a.odds ?? table?.[3] ?? 1, a.tilt ?? 0];
+}
 
 /** A basket's face: 31 px across on its front. */
 export const BASKET_FACE = 31;
@@ -141,7 +170,7 @@ export class Faces {
   has(id: number, kind: string, cast: readonly number[] | undefined = FACE_CAST[kind]): boolean {
     if (!cast || !this.things) return false;
     const odds = cast[3];
-    return odds === undefined || rnd(id * 31 + 7)() < odds;
+    return odds === undefined || odds >= 1 || rnd(id * 31 + 7)() < odds;
   }
 
   moving(f: Face): boolean {
@@ -358,6 +387,7 @@ export class Faces {
     const h = (b! - t! + 1) * k;
     c.save();
     c.translate((l! - spr.anchor[0]!) * k + x * w, (t! - spr.anchor[1]!) * k + y * h);
+    if (cast[4]) c.rotate((cast[4] * Math.PI) / 180);
     this.draw(c, f, z * Math.min(w, h), alpha);
     c.restore();
   }

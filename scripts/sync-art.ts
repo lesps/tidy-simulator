@@ -23,6 +23,12 @@ if (existsSync(join(dest, 'manifest.json'))) {
   for (const [id, entry] of Object.entries(was.ui)) if (entry.local) own[id] = { entry, files: [entry.file, entry.fileHD].flatMap((f) => (f ? [[f, readFileSync(join(dest, f))] as [string, Buffer]] : [])) };
 }
 
+// Every picture the manifest lists must be there before anything here is removed (the art may be mid-save).
+const missing = [manifest.items, manifest.ui].flatMap((section) => Object.values(section).flatMap((e) => [e.file, e.fileHD].filter((f): f is string => !!f && !existsSync(join(src, f)))));
+if (missing.length) {
+  console.error(`not syncing: ${missing.length} pictures the art manifest lists are missing, such as ${missing.slice(0, 3).join(', ')}`);
+  process.exit(1);
+}
 rmSync(dest, { recursive: true, force: true });
 let count = 0;
 for (const section of [manifest.items, manifest.ui]) {
@@ -39,7 +45,11 @@ for (const section of [manifest.items, manifest.ui]) {
 for (const [id, { entry, files }] of Object.entries(own)) {
   // What's made here wins, until the art folder's own is meant to take over (drop its `local` mark then).
   manifest.ui[id] = entry;
-  for (const [file, bytes] of files) writeFileSync(join(dest, file), bytes);
+  for (const [file, bytes] of files) {
+    // An earlier set's folder may be gone from the art folder: make it again.
+    mkdirSync(dirname(join(dest, file)), { recursive: true });
+    writeFileSync(join(dest, file), bytes);
+  }
 }
 writeFileSync(join(dest, 'manifest.json'), JSON.stringify(manifest));
 console.log(`copied ${count} sprites from ${src}`);
