@@ -35,6 +35,8 @@ export interface MetaData {
   fromStars: number;
   records: Records;
   sound: boolean;
+  /** How much the faces move: left out until picked, then the pick wins over the phone's reduce-motion. */
+  movement?: 'none' | 'some' | 'lots';
   /** Room id -> the furniture style picked for it; rooms not listed use Classic. */
   furniture: Record<string, string>;
   /** Spring cleaning levels bought, and the level picked for the next run. */
@@ -117,6 +119,7 @@ export class Meta {
         bestCoins: num(rec.bestCoins, 0),
       },
       sound: r.sound !== false,
+      ...(r.movement === 'none' || r.movement === 'some' || r.movement === 'lots' ? { movement: r.movement } : {}),
       lastExport: typeof r.lastExport === 'number' ? r.lastExport : null,
       furniture: cleanStyles(r.furniture),
       spring: Math.max(0, Math.floor(num(r.spring, 0))),
@@ -130,6 +133,7 @@ export class Meta {
     const y = Meta.clean(b);
     return {
       ...x,
+      ...(x.movement ?? y.movement ? { movement: x.movement ?? y.movement } : {}),
       bought: [...new Set([...x.bought, ...y.bought])],
       found: [...new Set([...x.found, ...y.found])],
       keepsakes: [...new Set([...x.keepsakes, ...y.keepsakes])],
@@ -356,6 +360,11 @@ export class Meta {
     }
     this.save();
     return bonus;
+  }
+
+  setMovement(m: 'none' | 'some' | 'lots'): void {
+    this.data.movement = m;
+    this.save();
   }
 
   toggleSound(): boolean {

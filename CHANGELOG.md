@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.0 (2026-12-26)
+
+- Living faces, built and switched off until the kawaii art is in: add `?faces` to the address to see them. Following the UX side's "Living faces", they are drawn by the game as shapes over pictures that have no face (`src/render/Faces.ts`), on the sorting baskets and on a few kinds (kettle, teapot, saucepan, casserole, stand mixer, cookie jar, honey pot, cabbage, round loaf, milk carton, mixing bowl, and half the eggs and sugar cookies, fixed by each thing's id). A thing with something lying on it naps; a face blinks and glances at rest, follows a carried thing, and a basket hops as a thing lands, beams when it fills, and all look toward a spill. A face is drawn only where its thing shows at least 40% of itself, and in draw order, so what lies over it covers it. The art's `face` anchor in the manifest takes over from the table once it gives one. Faces are drawing only: the rules and saves never see one.
+- A Movement setting for the faces, under Sound while they're on: None (still), Some (only the baskets move) or Lots (everything, the default). A phone that asks for less motion starts on None until one is picked. It's saved with the other settings and kept in backups and their merges.
+
 ## 0.29.1 (2026-12-26)
 
 - Deep clean now does something in the big Kitchen, where its deeper piles never reached: the room is a little messier, as if one step harder (`DEEP_CLEAN_HARDER`, 0.06 on the difficulty curve), for its point of workload. Look-alikes still adds nothing in the Kitchen, so until it does it adds no workload either (it added 1, and with it coins). Charms already bought stay bought.

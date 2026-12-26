@@ -18,6 +18,7 @@ import { Stall, STALL_BAR } from './Stall';
 import { Screen } from './Screen';
 import { Text } from './Text';
 import { isMatchingSet } from '../run/Scorer';
+import { Faces, facesOn, movementFor } from '../render/Faces';
 
 const LONG_PRESS = 0.45;
 const IDLE_HINT = 20;
@@ -51,6 +52,8 @@ const FLOOR_BAND = 80;
 const FRAME_TOTAL = VIEW_H + ROOM_EXTRA;
 
 const PEEK_TIME = 3;
+/** About when a thing flying to a basket lands, for its face's hop. */
+const FLIGHT_LAND = 0.38;
 
 /** Plays one level: turns taps into rule calls and rule events into animation. What the level is for comes from its mode. */
 export class GameScreen implements Screen {
@@ -91,6 +94,8 @@ export class GameScreen implements Screen {
     private session: PlaySession,
   ) {
     this.board = new BoardView(app.assets, this.session.level);
+    // Living faces, only with `?faces` until the kawaii art is in.
+    if (facesOn()) this.board.faces = new Faces(movementFor(app.meta.data.movement, Motion.reduced));
     // A wide room opens where it was left, or in the middle, with mess out of sight on both sides.
     this.board.camX = this.session.camX ?? this.board.maxCam / 2;
     this.board.camY = this.session.camY ?? (this.session.level.search ? Math.min(OPEN_AT, this.board.maxCamY) : 0);
@@ -574,6 +579,7 @@ export class GameScreen implements Screen {
           break;
         case 'toBasket':
           b.fly(kind, from, size, () => b.slotPoint(ev.basketId, ev.slot), b.slotSize(ev.basketId, ev.slot), 0, `b${ev.basketId}:${ev.slot}`, land());
+          this.later(FLIGHT_LAND, () => b.faces?.landed(ev.basketId));
           break;
         case 'toTray': {
           b.fly(kind, from, size, () => b.trayPoint(ev.itemId), L.trayItemSize, 0, `t${ev.itemId}`, () => sfx.park());
@@ -589,6 +595,7 @@ export class GameScreen implements Screen {
           b.closeBasket(ev.basketId, delay + 0.3);
           const d = delay + 0.3;
           this.later(d, () => {
+            b.faces?.filled(ev.basketId);
             sfx.lid();
             fx.puff({ x: at.x, y: L.basketBaseY });
             fx.ring({ x: at.x, y: L.basketBaseY - 30 });
@@ -606,6 +613,7 @@ export class GameScreen implements Screen {
         case 'trayToBasket': {
           const src = preTray.get(ev.itemId)!;
           b.fly(src.kind, src.at, L.trayItemSize, () => b.slotPoint(ev.basketId, ev.slot), b.slotSize(ev.basketId, ev.slot), delay, `b${ev.basketId}:${ev.slot}`, land());
+          this.later(delay + FLIGHT_LAND, () => b.faces?.landed(ev.basketId));
           delay += 0.08;
           break;
         }
@@ -615,6 +623,7 @@ export class GameScreen implements Screen {
           b.fly(src.kind, src.at, L.trayItemSize, () => b.itemPoint(it), b.itemSize(it), 0.15, `p${ev.itemId}`);
           sfx.spill();
           fx.puff({ x: VIEW_W / 2, y: L.trayY }, 10);
+          b.faces?.spilled({ x: VIEW_W / 2, y: L.trayY });
           // The stud this spill knocked out.
           fx.sparkle({ x: studX(this.level.spillsLeft, MAX_OVERFLOWS), y: TRAY_TOP }, 5);
           this.shakeUntil = this.now + 0.3;
@@ -656,6 +665,7 @@ export class GameScreen implements Screen {
           break;
         }
         case 'complete':
+          b.faces?.finished();
           this.finish(ev.stars);
           break;
         case 'partDone':

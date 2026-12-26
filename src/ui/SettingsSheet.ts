@@ -5,6 +5,8 @@ import type { App } from './App';
 import { install, lastBackupText, pickFile, saveFile } from './files';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
+import { facesOn, movementFor, Movement } from '../render/Faces';
+import { Motion } from '../render/Motion';
 
 declare const __APP_VERSION__: string;
 
@@ -39,12 +41,14 @@ export class SettingsSheet extends Sheet {
   }
 
   protected get height(): number {
-    return this.loaded ? 296 : 232;
+    return this.loaded ? 296 : 232 + (facesOn() ? STEP : 0);
   }
 
   private get pills(): Pill[] {
     const { app } = this;
-    const at = (row: number) => FIRST + row * STEP;
+    // Movement sits under Sound while faces are on.
+    const mv = facesOn() ? 1 : 0;
+    const at = (row: number) => FIRST + (row > 0 ? row + mv : row) * STEP;
     if (this.loaded)
       return [
         { x: X - 4, y: 122, w: VIEW_W - 2 * (X - 4), h: 54, label: 'Merge', look: 'coral', run: () => this.apply('merge') },
@@ -56,6 +60,12 @@ export class SettingsSheet extends Sheet {
       { x: RIGHT - 68, y: at(1) - 18, w: 68, h: 36, label: 'Load', look: 'grey', run: () => void this.load() },
     ];
     if (!install.installed && install.available) out.push({ x: RIGHT - 84, y: at(2) - 18, w: 84, h: 36, label: 'Install', look: 'grey', run: () => void install.prompt() });
+    if (mv) {
+      const picked = movementFor(app.meta.data.movement, Motion.reduced);
+      (['none', 'some', 'lots'] as Movement[]).forEach((m, i) =>
+        out.push({ x: RIGHT - 186 + i * 62, y: FIRST + STEP - 19, w: 62, h: 38, label: m[0]!.toUpperCase() + m.slice(1), look: picked === m ? 'coral' : 'grey', run: () => app.meta.setMovement(m) }),
+      );
+    }
     return out;
   }
 
@@ -124,15 +134,17 @@ export class SettingsSheet extends Sheet {
 
   private drawRows(ctx: CanvasRenderingContext2D): void {
     const row = (i: number, s: string) => Text.draw(ctx, s, X, FIRST + i * STEP + 1, { size: 19, weight: 800, align: 'left', color: INK });
+    const mv = facesOn() ? 1 : 0;
     row(0, 'Sound');
-    row(1, 'Backup');
-    const y = FIRST + 2 * STEP;
+    if (mv) row(1, 'Movement');
+    row(1 + mv, 'Backup');
+    const y = FIRST + (2 + mv) * STEP;
     if (install.installed) {
-      row(2, 'Works offline');
+      row(2 + mv, 'Works offline');
       line(ctx, [[RIGHT - 20, y], [RIGHT - 14, y + 6], [RIGHT - 2, y - 7]], 4, LEAF);
-    } else if (install.available) row(2, 'Play offline');
+    } else if (install.available) row(2 + mv, 'Play offline');
     else {
-      row(2, 'Play offline');
+      row(2 + mv, 'Play offline');
       Text.draw(ctx, install.isIos ? 'Share, Add to Home Screen' : 'Install from the browser menu', RIGHT, y + 1, { size: 13, weight: 700, align: 'right', color: SOFT, maxW: 172 });
     }
     const m = this.message;
