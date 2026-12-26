@@ -7,6 +7,8 @@ export interface Offer {
   sold: boolean;
   /** Its usual price, while an Heirloom makes it free. */
   free?: number;
+  /** What was paid for it, so it can be given back for exactly that until the shop is left. */
+  paid?: number;
 }
 
 /** What a tool costs at a given stop: prices creep up as the run goes on. */

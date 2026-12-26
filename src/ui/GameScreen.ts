@@ -97,13 +97,12 @@ export class GameScreen implements Screen {
     const kinds = new Map<number, string>();
     const st = this.session.level.toState();
     for (const it of [...st.pile, ...st.parked]) kinds.set(it.id, it.kind);
-    const level = this.session.level;
     const groupOf = (kind: string | null) => (kind && app.catalog.has(kind) ? app.catalog.get(kind).group : undefined);
     this.scorer = new Scorer((id) => kinds.get(id), mode.scorer ?? undefined, {
       parkKeepsStreak: mode.parkKeepsStreak ?? false,
       // Filled from one family: every slot got a kind from the same variety group.
       isSet: (id) => {
-        const b = level.queue.baskets[id];
+        const b = this.level.queue.baskets[id];
         const g = b ? groupOf(b.got[0] ?? null) : undefined;
         return !!b && g !== undefined && b.got.every((k) => groupOf(k) === g);
       },

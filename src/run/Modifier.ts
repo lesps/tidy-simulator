@@ -34,6 +34,8 @@ export const BASE_CONFIG: RunConfig = {
 
 /** Hard limits a stack of trinkets can't push past, so every level stays playable. */
 export const LIMITS = { trayMin: 3, trayMax: 6, windowMin: 2, windowMax: 4, depthMax: 9, stopsMin: 2, stopsMax: 10 };
+/** In the big Kitchen, bought tools can go past what a level is made with: a sixth and seventh tray slot, a fifth basket. */
+export const BIG_LIMITS = { tray: 7, window: 5 };
 export const HEAT_CAP = 8;
 
 /**

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.1 (2026-12-26)
+
+- Undo, Bigger tray and Wider counter work when bought at a break in the big Kitchen. Since 0.20.0 the room in progress never got them, and a run of one Kitchen has no other room to use them in. A run in progress that paid for them gets them when it opens.
+- Matching set keeps paying after an Undo. An Undo used to stop it for the rest of the room.
+- In the big Kitchen those tools can take the tray to seven slots and the shelf to five baskets. Before, the limit of four baskets left Wider counter with nothing to add. The shop never offers one that couldn't do anything.
+
 ## 0.23.0 (2026-12-26)
 
 - The room's controls, redrawn, as the first of four steps in Spencer's menu redesign. The baskets stand on a wooden shelf whose edge fills as the run goes on, with a stud where each shop is. The tray is one board with the spills left as studs on its edge. The room shows from edge to edge behind them, and the score, coins, stop name and edge tabs are gone from the screen.

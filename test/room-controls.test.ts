@@ -268,4 +268,15 @@ describe('the controls over the room', () => {
     });
     expect(g.board.edges().length).toBe(onScreen ? 0 : 1);
   }, 180000);
+
+  it('Matching set still sees a basket filled from one family after an undo', async () => {
+    const { app } = await room(1);
+    const g = app.screen;
+    g.session.undos = 1;
+    app.run.state.tools.undo = 1;
+    g.undo();
+    const b = g.level.queue.visible()[0];
+    b.got.splice(0, b.got.length, 'bran_muffin', 'lemon_muffin', 'blueberry_muffin');
+    expect(g.scorer.rules.isSet(b.id)).toBe(true);
+  }, 180000);
 });
