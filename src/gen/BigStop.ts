@@ -1,7 +1,7 @@
 import { CATALOG } from '../data/catalog';
 import { ROOM_INTENT } from '../data/intent';
-import { KITCHEN_SET, PLAN_SIZES } from '../data/kitchenAngled';
-import { BIG_ROOM, buildTargetStop, planArea, planFor, QUICK_ROOM } from './AngledStop';
+import { KITCHEN_SET, KITCHEN_TURNED, PLAN_SIZES, TURNED_SIZES } from '../data/kitchenAngled';
+import { BIG_ROOM, buildTargetStop, planArea, planFor, QUICK_ROOM, TURNED_QUICK, TURNED_ROOM } from './AngledStop';
 import type { DifficultyProfile } from './DifficultyCurve';
 import type { SceneStop } from './SceneStop';
 import type { SpriteArt } from './SceneStop';
@@ -10,6 +10,8 @@ import type { SpriteArt } from './SceneStop';
 export interface BigStopShape {
   plan?: string;
   small?: boolean;
+  /** At the higher, turned camera (runs started from 0.27 on); otherwise the square-on room. */
+  turned?: boolean;
 }
 
 /**
@@ -17,9 +19,11 @@ export interface BigStopShape {
  * room to look around, or the smaller cut of it.
  */
 export function buildBigStop(seed: string, profile: DifficultyProfile, artOf: (kind: string) => SpriteArt, shape: BigStopShape = {}): SceneStop {
-  const plan = shape.plan && KITCHEN_SET.plans[shape.plan] ? shape.plan : planFor(KITCHEN_SET, seed);
-  const { target, art } = shape.small ? planArea(KITCHEN_SET, plan, ...QUICK_ROOM) : planArea(KITCHEN_SET, plan, ...BIG_ROOM);
-  return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: 48, sizes: PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k] });
+  const set = shape.turned ? KITCHEN_TURNED : KITCHEN_SET;
+  const plan = shape.plan && set.plans[shape.plan] ? shape.plan : planFor(set, seed);
+  const frame: readonly [number, number, number, { zoom: number; bottom: number; below: number; search: boolean; top?: number; leastShown?: number; floor?: number }] = shape.turned ? (shape.small ? TURNED_QUICK : TURNED_ROOM) : shape.small ? QUICK_ROOM : BIG_ROOM;
+  const { target, art } = planArea(set, plan, ...frame);
+  return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k] });
 }
 
 /** What the page sends the worker that builds a big stop, and what comes back. */

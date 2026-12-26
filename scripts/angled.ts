@@ -127,7 +127,7 @@ export function syncAngledSet(src: string, dest = resolve('public/art')): number
   );
   writeFileSync(join(dest, 'manifest.json'), JSON.stringify(manifest));
   // The plans' slots, with only what the builder reads.
-  const keep = ['piece', 'surface', 'id', 'pose', 'lean', 'px', 'accepts', 'world', 'screen', 'n', 'required', 'filler', 'host', 'scene'];
+  const keep = ['piece', 'surface', 'id', 'pose', 'lean', 'px', 'accepts', 'world', 'screen', 'n', 'required', 'filler', 'host', 'scene', 'rank'];
   const slotFile = JSON.parse(readFileSync(join(src, 'angled-kitchen-plans.json'), 'utf8'));
   const slots = Object.fromEntries(
     (slotFile.plans as { key: string; slots: Record<string, unknown>[] }[]).map((p) => [
@@ -172,4 +172,102 @@ export function capRepeats<T extends Record<string, unknown>>(slots: T[]): T[] {
     }
   }
   return out;
+}
+
+/** Where a sprite's drawing is, in its native px: its alpha's box, from the HD file. */
+function drawnBox(path: string, k: number): [number, number, number, number] {
+  const png = decodePng(readFileSync(path));
+  let x0 = png.w, y0 = png.h, x1 = -1, y1 = -1;
+  for (let y = 0; y < png.h; y++)
+    for (let x = 0; x < png.w; x++)
+      if (png.px[(y * png.w + x) * 4 + 3]! > 0) (x0 = Math.min(x0, x), y0 = Math.min(y0, y), x1 = Math.max(x1, x), y1 = Math.max(y1, y));
+  return [Math.floor(x0 / k), Math.floor(y0 / k), Math.ceil((x1 + 1) / k) - 1, Math.ceil((y1 + 1) / k) - 1];
+}
+
+/** The id a turned item's drawing goes by: `turned_` and its kind. */
+export const turnedLook = (kind: string) => `turned_${kind}`;
+
+/**
+ * The art side's turned Kitchen (the manifest's "turned" section): its furniture set and plans as for
+ * syncAngledSet, the camera in the lens's terms, each piece's draw ranks, and the items drawn again
+ * at the turned camera as their own sprites (`turned_<kind>`), with each slot of one saying which
+ * sprite it shows and at what size, so it is drawn at the plain sprite's scale.
+ */
+export function syncTurnedSet(src: string, dest = resolve('public/art')): number {
+  const art = JSON.parse(readFileSync(join(src, 'manifest.json'), 'utf8'));
+  const room = art.turned?.kitchen;
+  if (!room) return 0;
+  const manifest = JSON.parse(readFileSync(join(dest, 'manifest.json'), 'utf8'));
+  const copy = (file: string) => {
+    mkdirSync(dirname(join(dest, file)), { recursive: true });
+    copyFileSync(join(src, file), join(dest, file));
+  };
+  for (const section of [manifest.ui, manifest.items] as Record<string, { view?: string }>[])
+    for (const [id, info] of Object.entries(section)) if (info.view === 'turned') delete section[id];
+  const set = Object.fromEntries(
+    Object.entries(room.set as Record<string, SetPiece>).map(([name, p]) => [
+      name,
+      {
+        size: p.size,
+        pad: p.pad,
+        base: p.base,
+        container: p.container,
+        surfaces: Object.fromEntries(Object.entries(p.surfaces).map(([k, s]) => [k, [s.u0, s.u1, s.v0, s.v1, s.z]])),
+        layers: Object.entries(p.layers).map(([layer, l]) => {
+          copy(l.file);
+          const id = `trn_kitchen_set_${name}_${layer}`;
+          manifest.ui[id] = { file: l.file, fileHD: l.file, hdScale: l.hdScale, name: `${name} ${layer}`, w: l.w, h: l.h, anchor: [0, 0], view: 'turned', room: 'kitchen' };
+          return { layer, id, w: l.w, h: l.h, mask: mask(join(src, l.file), l.w, l.h, l.hdScale) };
+        }),
+      },
+    ]),
+  );
+  type PlanIn = { name: string; room: { file: string; hdScale: number; w: number; h: number; topLeft: [number, number] }; pieces: Record<string, { set?: string; x: number; y: number; rank?: Record<string, number> }> };
+  const slotFile = JSON.parse(readFileSync(join(src, room.plansFile), 'utf8'));
+  const backWall = new Map((slotFile.plans as { key: string; backWall: number }[]).map((p) => [p.key, p.backWall]));
+  const plans = Object.fromEntries(
+    Object.entries(room.plans as Record<string, PlanIn>).map(([key, p]) => {
+      copy(p.room.file);
+      const id = `trn_kitchen_plan_${key}_room`;
+      manifest.ui[id] = { file: p.room.file, fileHD: p.room.file, hdScale: p.room.hdScale, name: `Kitchen plan ${key} (turned)`, w: p.room.w, h: p.room.h, anchor: [0, 0], view: 'turned', room: 'kitchen' };
+      const pieces = Object.fromEntries(Object.entries(p.pieces).map(([name, at]) => [name, { x: at.x, y: at.y, ...(at.rank ? { ranks: at.rank } : {}) }]));
+      return [key, { name: p.name, backWall: backWall.get(key) ?? 0, room: { id, topLeft: p.room.topLeft }, pieces }];
+    }),
+  );
+  // Turned items: their drawing's box, and how much bigger it is than the plain sprite's, so a slot's size
+  // (the plain sprite's longest side) scales the turned one by the same factor.
+  const grow: Record<string, number> = {};
+  for (const [kind, e] of Object.entries(room.items as Record<string, { fileHD: string; hdScale: number; w: number; h: number }>)) {
+    copy(e.fileHD);
+    const b = drawnBox(join(src, e.fileHD), e.hdScale);
+    const plain = art.items[kind] as { bbox?: number[]; w: number; h: number } | undefined;
+    const pb = plain?.bbox ?? [0, 0, (plain?.w ?? 32) - 1, (plain?.h ?? 32) - 1];
+    const longest = Math.max(b[2] - b[0], b[3] - b[1]);
+    grow[kind] = longest / Math.max(1, Math.max(pb[2]! - pb[0]!, pb[3]! - pb[1]!));
+    manifest.items[turnedLook(kind)] = {
+      file: e.fileHD, fileHD: e.fileHD, hdScale: e.hdScale, name: `${kind} (turned)`, w: e.w, h: e.h,
+      anchor: [(b[0] + b[2] + 1) / 2, (b[1] + b[3] + 1) / 2], bbox: b, footprintRadius: longest / 2, view: 'turned', room: 'kitchen',
+    };
+  }
+  writeFileSync(join(dest, 'manifest.json'), JSON.stringify(manifest));
+  const keep = ['piece', 'surface', 'id', 'pose', 'lean', 'px', 'accepts', 'world', 'screen', 'n', 'required', 'filler', 'host', 'scene', 'rank'];
+  const slots = Object.fromEntries(
+    (slotFile.plans as { key: string; slots: Record<string, unknown>[] }[]).map((p) => [
+      p.key,
+      capRepeats(p.slots.map((s) => Object.fromEntries(keep.filter((k) => s[k] !== undefined).map((k) => [k, s[k]])))).map((s, i) => {
+        const raw = p.slots[i]!;
+        if (!raw.turnedSprite || grow[s.id as string] === undefined) return s;
+        return { ...s, look: turnedLook(s.id as string), lookPx: Math.round((s.px as number) * grow[s.id as string]! * 10) / 10 };
+      }),
+    ]),
+  );
+  const bundles = Object.fromEntries(
+    Object.entries(art.items as Record<string, { bundle?: { base: string; count: number } }>)
+      .filter(([, e]) => e.bundle)
+      .map(([id, e]) => [id, e.bundle]),
+  );
+  const c = room.camera as { turnDeg: number; elevation: number; height: number; scale: number; X0: number; F: number };
+  const camera = { theta: c.turnDeg, elevation: c.elevation, height: c.height, scale: c.scale, x0: c.X0, F: c.F };
+  writeFileSync('src/data/scenes/kitchen-turned-set.json', JSON.stringify({ camera, set, plans, slots, bundles }) + '\n');
+  return Object.keys(plans).length;
 }

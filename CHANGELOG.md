@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.27.0 (2026-12-26)
+
+- New runs open in the Kitchen seen from higher up and turned, as in the art side's turned plans: three plans (Baking morning and two more) of about 230 to 245 things each, with sixteen things drawn again for the turned camera (boards, trays, cutters, towels, the milk carton, cheese, grater and sponge). Runs already in progress keep the room they started in, so a second Kitchen from Long lease stays square-on too.
+- Things are at least as big on screen as in 0.26 (the room is shown 1.12 times larger: about 46 px across in the middle, the smallest about 29). The room is 717 px wide, so it drags about 357 across on a phone, and up to about 250 down to bring its lowest things clear of the tray.
+- It sits just under the basket shelf. Below the art, the floor's diagonal boards carry on, lined up, behind the tray and Pause.
+- Nothing free to take hides more than four fifths behind the things standing in front of it: such things are left out (about 25 per plan, listed for the art side in `tidy-game/build/turned-hidden-slots.json`). With fewer, bigger and better shown things the room is easier, so it starts harder (`TURNED_HARDER`): plain runs win about 46% in the simulation (0.26's square-on room: about 48%), about 238 moves a clear. Quick tidy and Long lease are not retuned yet.
+- Leaned things turn the right way at the turned camera: the art turns them counter-clockwise, the canvas clockwise.
+- The title's Kitchen window, which Play goes in through, shows the turned room, messy or tidy. The end of a run already shows the room itself.
+- On a wide computer window the title's sky no longer fills the screen by growing until the sky and trees are cut off: it grows at most a fifth past what its height needs, and its sky and lawn run on past its sides (`drawSky`). Phones look as before.
+
 ## 0.26.0 (2026-12-26)
 
 - The house and settings, the last of the four steps of the menu redesign. The house is the title with the camera moved in, with a market stall on its lawn: the six shop tools that keepsakes add to a run's stall. A tap on one says what it does and what it costs, and a tap on that buys it. Play is there too, so there's no need to go back first.

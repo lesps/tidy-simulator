@@ -125,6 +125,8 @@ export interface Backdrop {
   y: number;
   /** Drawn this much larger than its art: a room shown zoomed in. */
   scale?: number;
+  /** Its bottom this many art px runs on below it, again and again: a floor whose boards line up with themselves after that far. */
+  floor?: number;
 }
 
 /** A level part-way through, as plain data, so it can be saved and picked up again later. */

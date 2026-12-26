@@ -4,7 +4,7 @@
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { syncAngled, syncAngledSet } from './angled';
+import { syncAngled, syncAngledSet, syncTurnedSet } from './angled';
 
 const src = resolve(process.argv[2] ?? process.env.ART_DIR ?? '../art');
 const dest = resolve('public/art');
@@ -42,4 +42,4 @@ for (const [id, { entry, files }] of Object.entries(own)) {
 }
 writeFileSync(join(dest, 'manifest.json'), JSON.stringify(manifest));
 console.log(`copied ${count} sprites from ${src}`);
-console.log(`${syncAngled(src, dest)} angled pieces, ${syncAngledSet(src, dest)} room plans`);
+console.log(`${syncAngled(src, dest)} angled pieces, ${syncAngledSet(src, dest)} room plans, ${syncTurnedSet(src, dest)} turned plans`);

@@ -908,7 +908,10 @@ export class GameScreen implements Screen {
       const x = Math.round(own.x - cam);
       const top = Math.round(own.y - this.board.camY);
       art.drawSlice(ctx, 0, 0, art.w, art.h, x, top, art.w * k, art.h * k);
-      const below = top + art.h * k;
+      let below = top + art.h * k;
+      // A floor that lines up with itself runs on in whole strips, its boards carrying on as drawn.
+      const run = own.floor && own.floor < art.h ? own.floor : 0;
+      for (; run && below < FRAME_TOTAL + b.bottom; below += run * k - 1) art.drawSlice(ctx, 0, art.h - run, art.w, run, x, below - 1, art.w * k, run * k);
       if (below < FRAME_TOTAL + b.bottom) art.drawSlice(ctx, 0, art.h - 2, art.w, 2, x, below - 1, art.w * k, FRAME_TOTAL + b.bottom - below + 2);
       if (top > -b.top) art.drawSlice(ctx, 0, 0, art.w, 2, x, -b.top - 2, art.w * k, top + b.top + 4);
       return;

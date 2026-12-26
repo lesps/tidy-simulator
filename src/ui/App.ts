@@ -374,7 +374,7 @@ export class App {
       pool: meta.tools,
       gentle,
       spring: gentle ? 0 : meta.data.springOn,
-      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans() } : {}),
+      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true } : {}),
     };
   }
 
@@ -396,7 +396,7 @@ export class App {
     const key = this.nextKey();
     if (this.spare?.key === key) return;
     const run = this.makeRun();
-    this.spare = { key, run, room: this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small }) };
+    this.spare = { key, run, room: this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small, turned: run.state.turned }) };
   }
 
   /** Settles a finished run once: records and a keepsake for finishing (returned), then it's gone. */
@@ -531,7 +531,7 @@ export class App {
       this.loading = '';
       const spare = this.ready?.run === run ? this.ready : null;
       this.ready = null;
-      (spare?.room ?? this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small }))
+      (spare?.room ?? this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small, turned: run.state.turned }))
         .then((made) => {
           if (this.run !== run || run.state.status !== 'map') return;
           this.show(this.startStop(run, made, true));
