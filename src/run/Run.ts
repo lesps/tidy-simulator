@@ -101,6 +101,12 @@ export interface RunState {
   partCoins?: number;
   /** How far through the run, in short stops: a big room counts as BIG_UNITS, a third at a time. */
   progress?: number;
+  /** The big room's plan for each stop, when the run is only the big room. */
+  plans?: string[];
+  /** The big room is a smaller cut of its plan (Quick tidy). */
+  small?: boolean;
+  /** The run's one free tool for a spotless third has been given. */
+  heirloomGiven?: boolean;
 }
 
 export interface RunSetup {
@@ -114,10 +120,22 @@ export interface RunSetup {
   spring?: number;
   /** An area to play as one big room: the run then has fewer, longer stops. */
   big?: string;
+  /** The run is only the big room: one stop, or two with Long lease. */
+  only?: boolean;
+  /** Which of the big room's plans each stop uses, in turn. */
+  plans?: string[];
 }
 
 /** A big room is as long as this many short stops; a run with one has that many fewer rows less one. */
 export const BIG_UNITS = 4;
+
+/** How hard the big room is when it is the whole run, and how much harder a second one (Long lease). */
+export const BIG_T = 0.42;
+export const BIG_STEP = 0.05;
+/** The smaller cut of the room (Quick tidy) is easier for its size, so it's made this much messier on top. */
+export const SMALL_HARDER = 0.15;
+/** The stop count runs start from; house rules that add or take away stops are read against it. */
+const BASE_STOPS = 5;
 
 const curve = new DifficultyCurve();
 /** Coins every finished stop pays before stars and combos. */
@@ -134,9 +152,16 @@ export class Run {
     const config = foldConfig(mods);
     // With a big room the run keeps about its length in moves: the big room takes the place of
     // BIG_UNITS short stops, in the middle row, and short stops come before and after it.
-    const big = s.big && s.areas.some((a) => a.id === s.big) && s.areas.some((a) => a.id !== s.big) ? s.big : undefined;
+    const only = !!s.only && !!s.big && s.areas.some((a) => a.id === s.big);
+    const big = only || (s.big && s.areas.some((a) => a.id === s.big) && s.areas.some((a) => a.id !== s.big)) ? s.big : undefined;
+    // A run that is only the big room: one stop, a second (harder, paying double) with more stops,
+    // a smaller cut of the room with fewer. No route to choose: Play goes straight in.
+    const kitchens = config.stops >= BASE_STOPS + 2 ? 2 : 1;
+    // Otherwise the big room takes the place of BIG_UNITS short stops, in the middle row.
     const rows = big ? Math.max(2, config.stops + 1 - (BIG_UNITS - 1)) : config.stops + 1;
-    const route = makeRoute(s.areas, rows, Rng.fromString(`run:${s.seed}:deck`), s.gentle, big ? { area: big, at: rows === 2 ? 1 : Math.floor((rows - 1) / 2) } : undefined);
+    const route: RouteNode[][] = only
+      ? Array.from({ length: kitchens }, (_, i) => [{ area: big!, tag: 'plain' as const, next: i + 1 < kitchens ? [0] : [] }])
+      : makeRoute(s.areas, rows, Rng.fromString(`run:${s.seed}:deck`), s.gentle, big ? { area: big, at: rows === 2 ? 1 : Math.floor((rows - 1) / 2) } : undefined);
     const areas = route.map((row) => row[0]!.area);
     const tools: Record<string, number> = {};
     for (const [id, n] of Object.entries(config.startTools)) {
@@ -166,6 +191,8 @@ export class Run {
       scorer: null,
       ...(s.gentle ? { gentle: true } : {}),
       ...(big ? { big } : {}),
+      ...(only && s.plans?.length ? { plans: areas.map((_, i) => s.plans![i % s.plans!.length]!) } : {}),
+      ...(only && config.stops < BASE_STOPS ? { small: true } : {}),
     });
   }
 
@@ -206,6 +233,9 @@ export class Run {
       ...(s.paid && typeof s.paid === 'object' ? { paid: s.paid } : {}),
       ...(typeof s.partCoins === 'number' && s.partCoins > 0 ? { partCoins: s.partCoins } : {}),
       ...(typeof s.progress === 'number' && s.progress > 0 ? { progress: s.progress } : {}),
+      ...(Array.isArray(s.plans) && s.plans.every((p) => typeof p === 'string') && s.plans.length ? { plans: s.plans } : {}),
+      ...(s.small === true ? { small: true } : {}),
+      ...(s.heirloomGiven === true ? { heirloomGiven: true } : {}),
     };
     if (state.status === 'playing' && !state.level) state.status = 'map';
     return new Run(state);
@@ -281,12 +311,29 @@ export class Run {
     return this.state.tools[id] ?? 0;
   }
 
+  /** Keepsakes 3 stars at this stop earns per workload tier: a big room stands for BIG_UNITS stops, its smaller cut for half. */
+  get keepsakeWorth(): number {
+    return this.isBig ? (this.state.small ? BIG_UNITS / 2 : BIG_UNITS) : 1;
+  }
+
+  /** Whether the run is only the big room, with no short stops. */
+  get onlyBig(): boolean {
+    return !!this.state.big && this.state.areas.every((a) => a === this.state.big);
+  }
+
+  /** The big room's plan at a stop, when the run chose them. */
+  planFor(stop = this.state.stop): string | undefined {
+    return this.state.plans?.[stop];
+  }
+
   /** The difficulty for a stop: a ramp across the run, the final stop a step harder, then the trinkets. */
   profileFor(stop = this.state.stop): DifficultyProfile {
     const n = this.stopCount - 1;
     const ramp = n > 1 ? Math.min(stop, n - 1) / (n - 1) : 0;
     const final = stop >= n;
-    const raw = Math.min(1, Math.max(0, 0.05 + 0.5 * ramp + this.config.hardness + this.tagAt(stop).hardness + (final ? 0.12 : 0)));
+    const raw = this.onlyBig
+      ? Math.min(1, Math.max(0, BIG_T + BIG_STEP * stop + this.config.hardness + (this.state.small ? SMALL_HARDER : 0)))
+      : Math.min(1, Math.max(0, 0.05 + 0.5 * ramp + this.config.hardness + this.tagAt(stop).hardness + (final ? 0.12 : 0)));
     // A first run stays easy all the way through: the same climb, at half the height.
     const t = this.state.gentle ? Math.max(0, raw * 0.5) : raw;
     const p = curve.profileAt(t);
@@ -345,6 +392,8 @@ export class Run {
     if (this.held('matching_set')) raw += 3 * (t.sets ?? 0);
     const tag = this.tagAt();
     raw = Math.max(1, raw * (tag.id === 'messy' && this.held('elbow_grease') ? 2 : tag.pay));
+    // In the big Kitchen alone there are no messy stops: Elbow grease pays for a heavy workload instead.
+    if (this.onlyBig && this.held('elbow_grease') && this.heat >= 4) raw *= 1.5;
     if (this.isFinal) raw *= this.config.finalPayout;
     // Overtime's coin per point of workload comes after the workload bonus, so it grows evenly with workload.
     return Math.round(raw * this.multiplier) + (this.held('overtime') ? Math.max(0, this.heat) : 0);
@@ -373,9 +422,10 @@ export class Run {
    * A part of a long stop is done: it pays for what was done in it, without stars, and the shop opens.
    * Leaving the shop goes back to the stop.
    */
-  breakStop(t: StopTally): number {
+  breakStop(t: StopTally, spills?: number): number {
     if (this.state.status !== 'playing' || !this.state.level) return 0;
-    const coins = this.coinsFor({ ...this.unpaid(t), stars: 0 });
+    // When the room is the whole run, its breaks are all the shops there are: each pays one more base.
+    const coins = this.coinsFor({ ...this.unpaid(t), stars: 0 }) + (this.onlyBig ? Math.round(BASE_PAY * this.multiplier) : 0);
     const s = this.state;
     s.coins += coins;
     s.partCoins = (s.partCoins ?? 0) + coins;
@@ -386,6 +436,11 @@ export class Run {
     s.status = 'shop';
     s.midway = true;
     s.rerolls = 0;
+    // A third with no spill earns the run's Heirloom: one tool free at this shop, once a run.
+    if (this.onlyBig && spills === 0 && !s.heirloomGiven) {
+      s.freebie = true;
+      s.heirloomGiven = true;
+    }
     s.offers = this.rollOffers();
     return coins;
   }
@@ -420,6 +475,18 @@ export class Run {
     this.state.level = null;
     this.state.scorer = null;
     this.state.status = 'lost';
+  }
+
+  /** Whether a lost big room can go on: a spare life, when the room is the whole run. */
+  get canCarryOn(): boolean {
+    return this.onlyBig && this.state.status === 'playing' && this.state.lives > 0;
+  }
+
+  /** Spends a spare life to keep the big room going where it was lost (the level is rescued by the caller). */
+  carryOn(): boolean {
+    if (!this.canCarryOn) return false;
+    this.state.lives--;
+    return true;
   }
 
   /** A lost level spends a life if there is one; otherwise the run ends. */
@@ -513,6 +580,7 @@ export class Run {
     if (this.state.midway) {
       // Back to the stop in progress, where it was left.
       delete this.state.midway;
+      delete this.state.freebie;
       this.state.offers = [];
       this.state.status = 'playing';
       return;

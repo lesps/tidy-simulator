@@ -1,6 +1,6 @@
 import { PlaySession } from '../meta/PlaySession';
 import { Room } from '../meta/Room';
-import { BIG_UNITS, Run } from '../run/Run';
+import { Run } from '../run/Run';
 import { StopTally } from '../run/Scorer';
 import type { App } from './App';
 
@@ -40,6 +40,9 @@ export interface PlayMode {
   win(tally: StopTally): Ending;
   canRescue(): boolean;
   rescue(): void;
+  /** A spare life that keeps a lost big room going where it was (Second wind), spent when used. */
+  carryOn?(): boolean;
+  readonly canCarryOn?: boolean;
   lose(): Ending;
   back(): void;
   /** Parking an item keeps the streak (Sorting tray). */
@@ -51,7 +54,11 @@ export interface PlayMode {
   /** Breaks of a long stop already taken: a level picked up past one it hasn't taken takes it now. */
   readonly breaksTaken?: number;
   /** A part of a long stop is done: what the break card says and where it leads. */
-  partDone?(tally: StopTally): Ending;
+  partDone?(tally: StopTally, spills?: number): Ending;
+  /** Ends the run where it stands, as giving up does (finds and keepsakes kept). Absent when there's no run to end. */
+  endRun?(): void;
+  /** Starts a fresh run at once. */
+  newRun?(): void;
 }
 
 /** `?demo` or `?demo=<room>` in the address: a throwaway level that plays itself, for checking a build by eye. Nothing is saved. */
@@ -120,6 +127,7 @@ export class RunMode implements PlayMode {
   get title(): string {
     const r = this.run;
     const area = this.app.area(r.area);
+    if (r.onlyBig) return r.stopCount > 1 ? `Kitchen · ${r.state.stop + 1} of ${r.stopCount}` : 'Kitchen';
     return r.isFinal ? `Final stop · ${area?.name ?? ''}` : `Stop ${r.state.stop + 1} · ${area?.name ?? ''}`;
   }
 
@@ -159,10 +167,12 @@ export class RunMode implements PlayMode {
   win(t: StopTally): Ending {
     const r = this.run;
     const area = r.area;
-    const worth = r.isBig ? BIG_UNITS : 1;
+    const worth = r.keepsakeWorth;
+    // The big Kitchen's keepsakes are earned for each of its plans, so all three are worth tidying.
+    const plan = r.isBig ? r.planFor() : undefined;
     const coins = r.finishStop(t);
     const meta = this.app.meta;
-    const keepsakes = meta.awardKeepsakes(area, t.stars, r.heat, worth);
+    const keepsakes = meta.awardKeepsakes(plan ? `${area}/${plan}` : area, t.stars, r.heat, worth);
     meta.noteStreak(t.bestStreak);
     this.app.saveRun();
     const lines = [`+${coins} coins`];
@@ -179,12 +189,14 @@ export class RunMode implements PlayMode {
     return this.run.state.breaks ?? 0;
   }
 
-  partDone(t: StopTally): Ending {
-    const coins = this.run.breakStop(t);
+  partDone(t: StopTally, spills?: number): Ending {
+    const coins = this.run.breakStop(t, spills);
+    const free = this.run.state.freebie === true;
     this.app.meta.noteStreak(t.bestStreak);
     this.app.saveRun();
     const lines = [`+${coins} coins`];
     if (t.combos > 0) lines.push(t.combos === 1 ? 'One combo so far' : `${t.combos} combos so far`);
+    if (free) lines.push('No spills: pick one tool free at the shop!');
     lines.push('Stars come at the end, for the whole room.');
     return { lines, actions: [{ label: 'To the shop', run: () => this.app.openRun() }] };
   }
@@ -198,9 +210,20 @@ export class RunMode implements PlayMode {
     this.app.saveRun();
   }
 
+  get canCarryOn(): boolean {
+    return this.run.canCarryOn;
+  }
+
+  carryOn(): boolean {
+    const ok = this.run.carryOn();
+    if (ok) this.app.saveRun();
+    return ok;
+  }
+
   lose(): Ending {
     const r = this.run;
-    const life = r.state.lives > 0;
+    // In a run that is only the big room, a spare life is offered on the card itself (it keeps the room going).
+    const life = r.state.lives > 0 && !r.onlyBig;
     return {
       lines: [life ? 'Second wind keeps the run going, with no coins for this stop.' : 'That ends the run. Your finds and keepsakes are kept.'],
       actions: [
@@ -218,5 +241,13 @@ export class RunMode implements PlayMode {
 
   back(): void {
     this.app.home();
+  }
+
+  endRun(): void {
+    this.app.endRun();
+  }
+
+  newRun(): void {
+    this.app.startRun();
   }
 }

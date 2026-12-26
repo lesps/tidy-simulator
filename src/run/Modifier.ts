@@ -45,6 +45,8 @@ export interface Modifier {
   readonly id: string;
   readonly name: string;
   readonly blurb: string;
+  /** What it does when a run is the big Kitchen alone, where that differs. */
+  readonly bigBlurb?: string;
   /** How much harder it makes a run. Negative eases it and lowers the coin multiplier. */
   readonly heat: number;
   config?(c: RunConfig): RunConfig;

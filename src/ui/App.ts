@@ -2,9 +2,9 @@ import { ItemCatalog } from '../core/ItemCatalog';
 import { Level, ROOM_W } from '../core/Level';
 import { ROOM_INTENT } from '../data/intent';
 import { CATALOG } from '../data/catalog';
-import { KITCHEN_ANGLED, PLAN_SIZES } from '../data/kitchenAngled';
+import { KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES } from '../data/kitchenAngled';
 import { type AngledArea } from '../gen/AngledStop';
-import { buildBigStop } from '../gen/BigStop';
+import { buildBigStop, type BigStopShape } from '../gen/BigStop';
 import type { DifficultyProfile } from '../gen/DifficultyCurve';
 import type { SceneStop } from '../gen/SceneStop';
 
@@ -225,6 +225,11 @@ export class App {
     return this.meta.data.records.runs === 0 && !this.run;
   }
 
+  /** Whether runs are played at the angled camera (the big Kitchen alone); `?flat` plays the old way. */
+  get angled(): boolean {
+    return angledOn();
+  }
+
   backgroundsFor(room: Room): string[] {
     const ids = room.areas.map((a) => a.background).filter((id) => this.assets.has(id));
     return ids.length ? ids : [`bg_${room.id}`];
@@ -242,15 +247,55 @@ export class App {
     this.show(new RunSetupScreen(this));
   }
 
+  /**
+   * Starts a run with the house rules set aside for it and goes straight in. At the angled camera a run
+   * is the big Kitchen alone (the other rooms wait to be redrawn at the angle), its three plans taken
+   * in turn from run to run.
+   */
   startRun(): void {
     const meta = this.meta;
-    const areas = meta.rooms.flatMap((id) => RUN_ROOMS.find((r) => r.id === id)?.areas ?? []);
     const seed = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
     const gentle = this.firstRun;
-    const big = angledOn() && areas.some((a) => a.id === BIG_AREA) ? BIG_AREA : undefined;
-    this.run = Run.start({ seed, trinkets: meta.data.equipped, perk: meta.data.perk, areas, pool: meta.tools, gentle, spring: gentle ? 0 : meta.data.springOn, big });
+    const angled = angledOn();
+    const areas = angled
+      ? (RUN_ROOMS.find((r) => r.id === 'kitchen')?.areas ?? [])
+      : meta.rooms.flatMap((id) => RUN_ROOMS.find((r) => r.id === id)?.areas ?? []);
+    const keys = Object.keys(KITCHEN_SET.plans).sort();
+    const first = meta.data.records.runs % keys.length;
+    const plans = keys.map((_, i) => keys[(first + i) % keys.length]!);
+    this.run = Run.start({
+      seed,
+      trinkets: meta.data.equipped,
+      perk: meta.data.perk,
+      areas,
+      pool: meta.tools,
+      gentle,
+      spring: gentle ? 0 : meta.data.springOn,
+      ...(angled ? { big: BIG_AREA, only: true, plans } : {}),
+    });
     this.saveRun();
     this.openRun();
+  }
+
+  /**
+   * Ends the run in progress as not won, from inside the room, and settles it (records kept, finds and
+   * keepsakes stay) without showing how it went: the room's own card offers a fresh run at once.
+   */
+  endRun(): void {
+    if (!this.run) return;
+    this.run.giveUp();
+    this.settleRun();
+  }
+
+  /** Settles a finished run once: records and a keepsake for finishing, then it's gone. */
+  private settleRun(): { run: Run; bonus: number } | null {
+    const run = this.run;
+    if (!run || !run.isOver) return null;
+    const bonus = this.meta.recordRun(run.state.status === 'won', run.heat, run.totals.coins);
+    this.run = null;
+    this.saveRun();
+    this.resume.save({ screen: 'home' });
+    return { run, bonus };
   }
 
   /** Ends the run in progress as not won and shows how it went. */
@@ -267,12 +312,8 @@ export class App {
     if (!run) return this.home();
     const s = run.state;
     if (s.status === 'won' || s.status === 'lost') {
-      // Settle the run once: records, a keepsake for finishing, then it's gone.
-      const bonus = this.meta.recordRun(s.status === 'won', run.heat, run.totals.coins);
-      this.run = null;
-      this.saveRun();
-      this.resume.save({ screen: 'home' });
-      this.show(new RunEndScreen(this, run, bonus));
+      const done = this.settleRun()!;
+      this.show(new RunEndScreen(this, done.run, done.bonus));
       return;
     }
     this.resume.save({ screen: 'run' });
@@ -287,6 +328,8 @@ export class App {
       this.show(new GameScreen(this, new RunMode(this, run), PlaySession.fromState(s.level)));
       return;
     }
+    // A run that is only the big room has no route to look at: straight in.
+    if (s.status === 'map' && run.onlyBig) return this.playStop();
     this.show(new RunScreen(this, run));
   }
 
@@ -341,24 +384,24 @@ export class App {
    * The big room's stop, built in a worker where the browser has them so the screen keeps moving
    * while it's made (a few seconds on a phone); here and now otherwise.
    */
-  private bigStop(seed: string, profile: DifficultyProfile): Promise<SceneStop> {
+  private bigStop(seed: string, profile: DifficultyProfile, shape: BigStopShape = {}): Promise<SceneStop> {
     const artOf = (k: string) => this.assets.info(k) ?? {};
-    if (typeof Worker === 'undefined') return Promise.resolve(buildBigStop(seed, profile, artOf));
+    if (typeof Worker === 'undefined') return Promise.resolve(buildBigStop(seed, profile, artOf, shape));
     return new Promise((resolve) => {
       let worker: Worker;
       try {
         worker = new Worker(new URL('../gen/bigStopWorker.ts', import.meta.url), { type: 'module' });
       } catch {
-        return resolve(buildBigStop(seed, profile, artOf));
+        return resolve(buildBigStop(seed, profile, artOf, shape));
       }
       const kinds = [...CATALOG.all().map((k) => k.id), ...Object.keys(PLAN_SIZES)];
       const done = (stop: SceneStop | null) => {
         worker.terminate();
-        resolve(stop ?? buildBigStop(seed, profile, artOf));
+        resolve(stop ?? buildBigStop(seed, profile, artOf, shape));
       };
       worker.onmessage = (e: MessageEvent<{ stop?: SceneStop }>) => done(e.data.stop ?? null);
       worker.onerror = () => done(null);
-      worker.postMessage({ seed, profile, art: this.assets.itemInfos(kinds) });
+      worker.postMessage({ seed, profile, art: this.assets.itemInfos(kinds), shape });
     });
   }
 
@@ -370,7 +413,7 @@ export class App {
       // The big room takes a few seconds: the loading screen keeps moving while a worker builds it.
       const seed = run.seedFor();
       this.loading = 'Getting the room ready…';
-      this.bigStop(seed, run.profileFor())
+      this.bigStop(seed, run.profileFor(), { plan: run.planFor(), small: run.state.small })
         .then((made) => {
           if (this.run !== run || run.state.status !== 'map') return;
           this.show(this.startStop(run, made, true));

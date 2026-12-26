@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22.0 (2026-12-26)
+
+- Straight to the big Kitchen, as Spencer asked: Play goes into the room at once, with no route map or short stop before it. A run is the big Kitchen alone, in three parts with the shop between them, and its three layouts take turns from run to run. The other rooms stay out of runs until they are redrawn at the angle; anything bought for them is kept, and the house plan stops offering rooms and furniture styles meanwhile. `?flat` still plays the old runs of short stops.
+- Ending a run is two taps from inside the room: the menu button in the top corner, then End run. There's no question to answer: a card offers Start a new run or Home, and Undo for five seconds puts it all back. Finds and keepsakes are kept, as when giving up.
+- With no short stops, the run is rebalanced: each break pays 6 plus its combos; a third finished with no spill makes one tool free at that shop, once a run (the Heirloom, now without route badges); Second wind keeps a lost Kitchen going, with the tray back on the pile and that part started over; Elbow grease pays ×1.5 at workload 4 or more; Long lease adds a second, slightly harder Kitchen that pays double; Quick tidy makes the Kitchen a smaller, messier cut that earns half the keepsakes. The big Kitchen's keepsakes are earned for each of its three layouts. Route badges are left out of these runs for now.
+- In simulations of a casual player (16 to 24 runs each): a plain run won 45% and took about 190 moves on average (about 280 when the Kitchen is cleared), with about 2.5 buys and 0.7 free tools. Long lease won 25% over about 265 moves; Quick tidy 58 to 63% over about 150 (about 195 a clear); Second wind about 60%; a first run 63%; workload 4 with the Mess build 25%.
+- A run in progress from an earlier version opens where it was, with its own route.
+- The first-run tip in a room that runs on under the tray sits above the tab at its lower edge.
+
 ## 0.21.0 (2026-12-25)
 
 - The art side's new big Kitchen plans: three rooms ("Baking morning" and two more) with about 300 things each from about 95 kinds, so far fewer repeats, and no scene twice in a plan. Sixteen new Kitchen things come with them (baking tray, apron, muffin tin, colander, casserole, berry pie, watermelon, pineapple, utensil crock, cabbage, grapes, carrots, grater, egg cup, honey dipper and tomato); only the plans place them, and they join the Kitchen's recipe box.

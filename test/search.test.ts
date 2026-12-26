@@ -104,5 +104,18 @@ describe('spills in a long stop', () => {
     expect(lv.isFailed).toBe(false);
     expect(Level.fromState(JSON.parse(JSON.stringify(lv.toState()))).spillsLeft).toBe(3);
     expect(lv.stars).toBe(1);
+    // Each part's spills are kept, so a spotless part can be rewarded even when its break is picked up later.
+    expect(lv.partLog).toEqual([2]);
+    expect(Level.fromState(JSON.parse(JSON.stringify(lv.toState()))).partLog).toEqual([2]);
+  });
+
+  it('a spare life starts the part over: the tray goes back and its spills are forgiven', () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ id: i, kind: i < 6 ? 'apple' : 'pear', x: (i % 6) * 0.15, y: Math.floor(i / 6) * 0.5, z: i, r: 0.04 }));
+    const lv = Level.fromSpec({ trayCapacity: 1, window: 1, items, baskets: [['apple', 'apple', 'apple'], ['pear', 'pear', 'pear'], ['apple', 'apple', 'apple'], ['pear', 'pear', 'pear']], parts: [1] });
+    for (const id of [6, 7, 8, 9]) lv.place(id, 'tray');
+    expect(lv.isFailed).toBe(true);
+    expect(lv.rescue(true).length).toBe(1);
+    expect(lv.isFailed).toBe(false);
+    expect(lv.spillsLeft).toBe(3);
   });
 });

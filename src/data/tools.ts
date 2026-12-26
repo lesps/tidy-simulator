@@ -11,6 +11,8 @@ export interface ToolDef {
   id: string;
   name: string;
   blurb: string;
+  /** What it does when a run is the big Kitchen alone, where that differs. */
+  bigBlurb?: string;
   kind: 'charge' | 'passive';
   rarity: Rarity;
   basePrice: number;
@@ -36,7 +38,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: 'sorting_tray', name: 'Sorting tray', blurb: 'Parking an item no longer breaks your streak.', kind: 'passive', rarity: 'rare', basePrice: 8, max: 1, icon: 'tool_sorting_tray', pairs: ['pack_rat', 'neat_freak', 'clean_streak', 'bigger_tray'] },
   { id: 'pack_rat', name: 'Pack rat', blurb: '+1 coin for every 2 items that go from the tray into a basket.', kind: 'passive', rarity: 'uncommon', basePrice: 5, max: 1, icon: 'tool_pack_rat', pairs: ['bigger_tray', 'sorting_tray', 'cozy_blanket'] },
   { id: 'matching_set', name: 'Matching set', blurb: '+3 coins for every basket filled from one family, like three muffins or three mugs.', kind: 'passive', rarity: 'uncommon', basePrice: 5, max: 1, icon: 'tool_matching_set', pairs: ['sweet_tooth', 'look_alikes'] },
-  { id: 'elbow_grease', name: 'Elbow grease', blurb: 'Extra messy stops pay double instead of ×1.5.', kind: 'passive', rarity: 'uncommon', basePrice: 5, max: 1, icon: 'tool_elbow_grease', pairs: ['messy', 'overtime', 'deep_clean'] },
+  { id: 'elbow_grease', name: 'Elbow grease', blurb: 'Extra messy stops pay double instead of ×1.5.', bigBlurb: 'At workload 4 or more, the Kitchen pays ×1.5.', kind: 'passive', rarity: 'uncommon', basePrice: 5, max: 1, icon: 'tool_elbow_grease', pairs: ['messy', 'overtime', 'deep_clean'] },
   { id: 'overtime', name: 'Overtime', blurb: '+1 coin a stop for every point of workload.', kind: 'passive', rarity: 'rare', basePrice: 7, max: 1, icon: 'tool_overtime', pairs: ['elbow_grease', 'small_tray', 'narrow_counter', 'quick_tidy'] },
 ];
 

@@ -453,3 +453,6 @@ export const SMALL_ROOM = [40, 480, 640, { zoom: 1.25, bottom: 680 }] as const;
  * spread around it.
  */
 export const BIG_ROOM = [0, 640, 900, { zoom: 1.25, bottom: 680, below: 420, search: true }] as const;
+
+/** The smaller big room (Quick tidy): the middle 480 of a plan, as tall and as much for searching. */
+export const QUICK_ROOM = [80, 480, 900, { zoom: 1.25, bottom: 680, below: 420, search: true }] as const;

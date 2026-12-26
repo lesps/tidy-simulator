@@ -84,7 +84,7 @@ export class HomeScreen implements Screen {
 
   constructor(private readonly app: App) {
     const run = app.run;
-    const runLabel = run ? `Continue run · ${run.state.results.length} of ${run.stopCount}` : app.firstRun ? 'Start your first run' : 'Play';
+    const runLabel = run ? (run.onlyBig ? 'Back to the Kitchen' : `Continue run · ${run.state.results.length} of ${run.stopCount}`) : app.firstRun ? 'Start your first run' : 'Play';
     const play = new PlayButton((VIEW_W - PLAY.w) / 2, PLAY.y, PLAY.w, PLAY.h, runLabel, () => (run ? app.openRun() : app.startRun()));
     this.buttons = new ButtonGroup([
       play,

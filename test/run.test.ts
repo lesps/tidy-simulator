@@ -691,3 +691,78 @@ describe('keepsakes from a big room', () => {
     expect(m.hasKeepsake('kitchen:counter')).toBe(true);
   });
 });
+
+describe('a run that is the big Kitchen', () => {
+  const areas = KITCHEN.areas;
+  const start = (extra: Partial<Parameters<typeof Run.start>[0]> = {}) =>
+    Run.start({ seed: 'only', trinkets: [], perk: null, areas, pool: TOOLS.map((t) => t.id), big: 'kitchen:counter', only: true, plans: ['b', 'c', 'a'], ...extra });
+  const tally = (combos: number, stars = 0) => ({ stars, combos, bestStreak: 4, parks: 3, sweets: 0, kinds: [] });
+
+  it('is one stop, the big Kitchen, with no choice to make; Long lease adds a harder second Kitchen and Quick tidy makes it smaller', () => {
+    const r = start();
+    expect(r.state.areas).toEqual(['kitchen:counter']);
+    expect(r.choicesAt()).toEqual([0]);
+    expect(r.isBig).toBe(true);
+    expect(r.isFinal).toBe(true);
+    expect(r.planFor()).toBe('b');
+    expect(r.state.small).toBeUndefined();
+    const t0 = r.profileFor().t;
+    expect(t0).toBeGreaterThan(0.3);
+    const long = start({ trinkets: ['long_lease'] });
+    expect(long.state.areas).toEqual(['kitchen:counter', 'kitchen:counter']);
+    expect(long.planFor(1)).toBe('c');
+    expect(long.profileFor(1).t).toBeGreaterThan(long.profileFor(0).t);
+    const quick = start({ trinkets: ['quick_tidy'] });
+    expect(quick.state.areas.length).toBe(1);
+    expect(quick.state.small).toBe(true);
+    expect(quick.profileFor().t).toBeGreaterThan(t0);
+    // A smaller cut earns half the big room's keepsakes.
+    quick.beginStop({ level: {} } as never);
+    expect(quick.keepsakeWorth).toBe(BIG_UNITS / 2);
+    // A first run is gentler.
+    expect(start({ gentle: true }).profileFor().t).toBeLessThan(t0);
+  });
+
+  it('pays more at its breaks, since the room is the whole run, and a third with no spill earns one free tool, once', () => {
+    const r = start();
+    r.beginStop({ level: {} } as never);
+    const a = r.breakStop(tally(1), 0);
+    expect(a).toBe(2 * BASE_PAY + 1);
+    expect(r.state.freebie).toBe(true);
+    expect(r.state.offers.every((o) => o.price === 0)).toBe(true);
+    r.leaveShop();
+    expect(r.state.status).toBe('playing');
+    r.breakStop(tally(1), 0);
+    expect(r.state.freebie).toBeUndefined();
+    r.leaveShop();
+    r.finishStop(tally(2, 3));
+    expect(r.state.status).toBe('won');
+  });
+
+  it("a spare life keeps the room going instead of skipping it", () => {
+    const r = start({ trinkets: ['second_wind'] });
+    r.beginStop({ level: {} } as never);
+    expect(r.canCarryOn).toBe(true);
+    expect(r.carryOn()).toBe(true);
+    expect(r.state.lives).toBe(0);
+    expect(r.state.status).toBe('playing');
+    expect(r.canCarryOn).toBe(false);
+  });
+
+  it('keeps its plans and smaller room through a save', () => {
+    const r = start({ trinkets: ['quick_tidy'] });
+    const back = Run.fromState(JSON.parse(JSON.stringify(r.toState())), new Set(areas.map((a) => a.id)))!;
+    expect(back.state.plans).toEqual(['b']);
+    expect(back.state.small).toBe(true);
+    expect(back.planFor()).toBe('b');
+  });
+});
+
+describe('keepsakes from the big Kitchen', () => {
+  it('are earned for each of its plans, so all three are worth tidying', () => {
+    const m = new Meta(new MemoryStore());
+    expect(m.awardKeepsakes('kitchen:counter/a', 3, 0, BIG_UNITS)).toBe(BIG_UNITS);
+    expect(m.awardKeepsakes('kitchen:counter/b', 3, 0, BIG_UNITS)).toBe(BIG_UNITS);
+    expect(m.awardKeepsakes('kitchen:counter/a', 3, 0, BIG_UNITS)).toBe(0);
+  });
+});

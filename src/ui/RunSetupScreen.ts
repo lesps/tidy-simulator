@@ -35,7 +35,7 @@ export class RunSetupScreen extends MenuScreen {
     for (const id of m.trinkets) {
       const t = trinketById(id)!;
       const on = m.data.equipped.includes(id);
-      items.push({ y, title: t.name, blurb: t.blurb, heat: t.heat, on, icon: iconFor('trinket', id) });
+      items.push({ y, title: t.name, blurb: (this.app.angled && t.bigBlurb) || t.blurb, heat: t.heat, on, icon: iconFor('trinket', id) });
       const b = new Button(W - 62, y + 15, 70, 32, on ? 'Remove' : 'Add', () => {
         m.toggleTrinket(id);
         this.refresh();
@@ -54,7 +54,7 @@ export class RunSetupScreen extends MenuScreen {
       items.push({ y, label: 'More house rules on the house plan' });
       y += 22;
       for (const t of locked) {
-        items.push({ y, title: t.name, blurb: t.blurb, heat: t.heat, on: false, icon: iconFor('trinket', t.id), locked: true });
+        items.push({ y, title: t.name, blurb: (this.app.angled && t.bigBlurb) || t.blurb, heat: t.heat, on: false, icon: iconFor('trinket', t.id), locked: true });
         const b = new Button(W - 62, y + 15, 70, 32, 'Plan', () => this.app.openPlan(), QUIET);
         buttons.push(b);
         y += ROW + 8;
