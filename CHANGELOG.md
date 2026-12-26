@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.31.2 (2026-12-26)
+
+- The tests play the same rooms and property cases on every machine, with the finger's clock standing still (`src/core/outside.ts`, `test/setup.ts`). Before, each run of the tests made new rooms and timed drags by the real clock, so a change could pass on its pull request and fail on main, which is what kept 0.31.0 and 0.31.1 from going live. `ROOMS=2 npm test` plays another set of rooms.
+
 ## 0.31.1 (2026-12-26)
 
 - Fixed: outside the Kitchen (`?flat`), a basket that asked for one group three times ("Something to play with") was drawn as a sorting basket, with a sign its words didn't fit. It shows what it wants as pictures again. A test caught it, in a room it only sometimes makes.

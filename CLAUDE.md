@@ -4,7 +4,7 @@ Ad-free tidying game (TypeScript, Vite, Canvas 2D, PWA). See README.md for how i
 
 ## Commands
 
-- `npm test` runs all tests (Vitest + fast-check). `npm run test:deep` runs the property tests 10,000 times.
+- `npm test` runs all tests (Vitest + fast-check). `npm run test:deep` runs the property tests 10,000 times. `test/setup.ts` fixes what comes from outside the game (`src/core/outside.ts`: a new run's seed, the finger's clock) and fast-check's seed, so a pass on a pull request holds on main; take any new chance or real time through `outside`. `ROOMS=2 npm test` plays another set of rooms and cases, to look for rare failures.
 - `npm run build` type-checks (`tsc --noEmit`) and builds to `dist/`.
 - Bump `GENERATOR_VERSION` in `src/gen/LevelGenerator.ts` whenever the generator's output changes for the same seed. It no longer feeds the seed: `SEED_VERSION` does, so a bump restarts saved stops without reshuffling rooms the change didn't touch. Change `SEED_VERSION` only to reshuffle every room.
 - The small icons (tools, charms, head starts, coin, star and so on) are drawn by `scripts/icons.cjs`, which writes them into `public/art/ui` with `local: true` in the manifest, so `npm run art` keeps them (the kawaii baskets, logo and hook are marked `local` too). Drop the mark on an entry to let the art folder's take over.
