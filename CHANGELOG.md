@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.1 (2026-12-26)
+
+- In the big Kitchen a thing can be carried: hold a free thing until its name shows, then move the finger, and it's picked up and dragged to a basket or the tray. A quick drag still looks around and a quick tap still puts it away; let go over the room and it goes back where it was at no cost. Covered things can't be lifted. In a sorting run a drop on the wrong basket goes to the tray, as a wrong tap would.
+- Faces (still behind `?faces`) watch a tapped thing fly: the baskets and the faces near where it was follow it to its basket or the tray.
+
 ## 0.30.0 (2026-12-26)
 
 - Living faces, built and switched off until the kawaii art is in: add `?faces` to the address to see them. Following the UX side's "Living faces", they are drawn by the game as shapes over pictures that have no face (`src/render/Faces.ts`), on the sorting baskets and on a few kinds (kettle, teapot, saucepan, casserole, stand mixer, cookie jar, honey pot, cabbage, round loaf, milk carton, mixing bowl, and half the eggs and sugar cookies, fixed by each thing's id). A thing with something lying on it naps; a face blinks and glances at rest, follows a carried thing, and a basket hops as a thing lands, beams when it fills, and all look toward a spill. A face is drawn only where its thing shows at least 40% of itself, and in draw order, so what lies over it covers it. The art's `face` anchor in the manifest takes over from the table once it gives one. Faces are drawing only: the rules and saves never see one.
