@@ -374,6 +374,31 @@ describe('text fits on an iPhone screen', () => {
     expect(report).toEqual({});
   });
 
+  it('the stall, with every tool on it, three to five at a time', async () => {
+    const app = await boot();
+    const { TOOLS } = await import('../src/data/tools');
+    const report: Record<string, string[]> = {};
+    app.startRun();
+    await settle();
+    problems(app, 2);
+    app.screen.takeBreak(1);
+    problems(app, 12);
+    const s = app.run.state;
+    s.trinkets = ['look_alikes', 'small_tray'];
+    for (const n of [3, 4, 5])
+      for (let i = 0; i < TOOLS.length; i++) {
+        s.coins = 128;
+        s.offers = Array.from({ length: n }, (_, k) => ({ toolId: TOOLS[(i + k) % TOOLS.length]!.id, price: k === 0 ? 0 : 9 + k, sold: k === 1 }));
+        const p = problems(app, 3);
+        if (p.length) report[`${n} from ${TOOLS[i]!.id}`] = p;
+      }
+    for (const t of TOOLS) s.tools[t.id] = 2;
+    s.freebie = true;
+    const p = problems(app, 3);
+    if (p.length) report['all held, one free'] = p;
+    expect(report).toEqual({});
+  });
+
   it('the run map, with every badge on its stops', async () => {
     // Runs of short stops, with their map and shops between stops: `?flat` in the address.
     (globalThis as Record<string, unknown>).location = { search: '?flat' };

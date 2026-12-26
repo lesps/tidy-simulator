@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.24.0 (2026-12-26)
+
+- The shop is a market stall that rolls up over the room, the second step of the menu redesign. It takes the place of the break card and the shop page: finish a part and the coins count in with the tools on the shelf, and one tap on Keep tidying goes back to the room, which never left the screen.
+- One tap buys. A tap on the empty place gives the thing back for exactly what it cost, until the stall is left or restocked. A thing too dear is faded, and tapping it shakes the purse.
+- A part with no spill says so, and every tag on the shelf reads Free until one is picked.
+- A small picture on a thing's shoulder shows a tool or house rule you already have that goes well with it.
+- Pause, New run, the house and sound work at the stall too. A run left there comes back to it.
+- Between two rooms (Long lease, or `?flat`), the stall stands on the lawn. The route page keeps only the route.
+- New art: a smoother awning, the logo's whole "o", and pictures for the three head starts.
+
 ## 0.23.1 (2026-12-26)
 
 - Undo, Bigger tray and Wider counter work when bought at a break in the big Kitchen. Since 0.20.0 the room in progress never got them, and a run of one Kitchen has no other room to use them in. A run in progress that paid for them gets them when it opens.

@@ -3,7 +3,7 @@ import { PlaySession } from '../meta/PlaySession';
 import { BoardTarget, BoardView } from '../render/BoardView';
 import { Fx } from '../render/Fx';
 import { Icons } from '../render/Icons';
-import { Insets, Point, ROOM_EXTRA, ROOM_WINDOW, TRAY_TOP, VIEW_H, VIEW_W } from '../render/Layout';
+import { BAR_Y, Insets, Point, ROOM_EXTRA, ROOM_WINDOW, TRAY_TOP, VIEW_H, VIEW_W } from '../render/Layout';
 import { GOLD, INK, paper, studX, wallOf } from '../render/Paint';
 import { COMBO, Scorer } from '../run/Scorer';
 import type { App } from './App';
@@ -13,6 +13,7 @@ import { categoryName } from '../data/catalog';
 import { Button, ButtonGroup, QUIET } from './Button';
 import { Ending, PlayMode, ToolId } from './PlayMode';
 import { dimAll, RoomControls } from './RoomControls';
+import { Stall, STALL_BAR } from './Stall';
 import { Screen } from './Screen';
 import { Text } from './Text';
 
@@ -80,7 +81,7 @@ export class GameScreen implements Screen {
   constructor(
     private readonly app: App,
     readonly mode: PlayMode,
-    private readonly session: PlaySession,
+    private session: PlaySession,
   ) {
     this.board = new BoardView(app.assets, this.session.level);
     // A wide room opens where it was left, or in the middle, with mess out of sight on both sides.
@@ -99,7 +100,9 @@ export class GameScreen implements Screen {
     for (const it of [...st.pile, ...st.parked]) kinds.set(it.id, it.kind);
     const groupOf = (kind: string | null) => (kind && app.catalog.has(kind) ? app.catalog.get(kind).group : undefined);
     this.scorer = new Scorer((id) => kinds.get(id), mode.scorer ?? undefined, {
-      parkKeepsStreak: mode.parkKeepsStreak ?? false,
+      get parkKeepsStreak() {
+        return mode.parkKeepsStreak ?? false;
+      },
       // Filled from one family: every slot got a kind from the same variety group.
       isSet: (id) => {
         const b = this.level.queue.baskets[id];
@@ -111,7 +114,7 @@ export class GameScreen implements Screen {
       tools: () => this.heldTools(),
       useTool: (tool) => this.useTool(tool),
       ...(mode.newRun ? { newRun: (from: Point) => this.newRun(from) } : {}),
-      canGoBack: () => mode.canGoBack === true && this.doneAt === null,
+      canGoBack: () => mode.canGoBack === true && this.doneAt === null && !this.shopping,
       goBack: (from) => mode.goBack?.(from),
       home: () => this.leave(),
       sound: () => app.sfx.enabled,
@@ -120,6 +123,7 @@ export class GameScreen implements Screen {
     });
     // A level picked up already lost or won goes straight to its ending card.
     if (this.level.isFailed) this.lose();
+    else if (this.mode.atStall) this.openStall();
     // One picked up past a break it hasn't taken takes it now.
     else if (this.mode.partDone && this.level.partsDone > (this.mode.breaksTaken ?? 0)) this.takeBreak(this.level.partsDone);
     this.persist();
@@ -133,6 +137,33 @@ export class GameScreen implements Screen {
     this.mode.save(this.session, this.scorer.toState());
   }
 
+  /** The shop, while it's up over the room (or rolling down). */
+  private stall: Stall | null = null;
+
+  private openStall(earned?: number): void {
+    this.stall = this.mode.openStall!(earned, () => this.keepTidying());
+    this.controls.barY = STALL_BAR;
+    this.doneAt = null;
+    this.toast = null;
+    this.found = null;
+    this.fx.clearWords();
+  }
+
+  /** Back into the room, with what was bought in it. */
+  private keepTidying(): void {
+    this.session = this.mode.leaveStall!();
+    this.board.reset(this.session.level);
+    this.stall?.close();
+    this.controls.barY = BAR_Y;
+    this.lastAction = this.now;
+    this.persist();
+  }
+
+  /** The shop is open: the room under it waits. */
+  private get shopping(): boolean {
+    return this.stall !== null && !this.stall.closing;
+  }
+
   private leave(): void {
     this.persist();
     this.mode.back();
@@ -140,6 +171,7 @@ export class GameScreen implements Screen {
 
   /** Only the tools held show, each with how many are left; one that can't help this moment is faded. */
   private heldTools(): { id: ToolId; left: number | null; ready: boolean }[] {
+    if (this.shopping) return [];
     return this.mode.bar.flatMap((id) => {
       const left = id === 'undo' ? this.session.undos : this.mode.left(id);
       if (left !== null && left <= 0) return [];
@@ -167,6 +199,13 @@ export class GameScreen implements Screen {
     }
     if (!this.lastAction) this.lastAction = now;
     this.board.update(now);
+    this.stall?.update(now);
+    if (this.stall?.closed) this.stall = null;
+    if (this.shopping) {
+      this.fx.update(now);
+      this.lastAction = now;
+      return;
+    }
     const tips = this.mode.tips ?? [];
     if (this.tipsShown === 0 && !this.autoplay) {
       const fresh = this.scorer.result().kinds.length === 0;
@@ -185,8 +224,13 @@ export class GameScreen implements Screen {
     if (this.autoplay && !this.doneAt && now > this.nextAuto) this.autoTap();
     if (this.doneAt !== null && !this.overlay && now > this.doneAt && !this.board.busy) {
       // A tidied room shows itself, empty and furnished, before the card.
-      if (!this.lost && !this.autoplay && !this.breakPart && this.revealAt === null) this.reveal();
-      if (this.lost || this.autoplay || this.breakPart || now > this.revealAt! + this.revealFor) this.openOverlay();
+      if (this.earned !== null) {
+        this.openStall(this.earned);
+        this.earned = null;
+        return;
+      }
+      if (!this.lost && !this.autoplay && this.revealAt === null) this.reveal();
+      if (this.lost || this.autoplay || now > this.revealAt! + this.revealFor) this.openOverlay();
     }
     this.board.guide = !this.doneAt && now - this.lastAction > GUIDE_AFTER;
   }
@@ -210,6 +254,9 @@ export class GameScreen implements Screen {
       return;
     }
     if (this.controls.down(p)) return;
+    if (this.shopping) return this.stall!.down(p);
+    // The shop is about to open: the room is already saved as it stands.
+    if (this.earned !== null) return;
     const edge = this.board.pickerAt(p) === null ? this.board.edgeAt(p) : null;
     if (edge) {
       this.board.clearChoice();
@@ -226,6 +273,7 @@ export class GameScreen implements Screen {
 
   pointerMove(p: Point): void {
     this.controls.move(p);
+    if (this.shopping) return this.stall!.move(p);
     const press = this.press;
     if (!press) return;
     if (p.x < -1000) {
@@ -272,6 +320,7 @@ export class GameScreen implements Screen {
       return;
     }
     if (this.controls.up(p)) return;
+    if (this.shopping) return this.stall!.up(p);
     const press = this.press;
     this.press = null;
     if (!press) return;
@@ -647,7 +696,7 @@ export class GameScreen implements Screen {
 
   private drawFound(ctx: CanvasRenderingContext2D): void {
     const f = this.found;
-    if (!f || this.overlay || this.controls.paused) return;
+    if (!f || this.overlay || this.stall || this.controls.paused) return;
     const t = this.now - f.born;
     if (t > FOUND_TIME) return void (this.found = null);
     const k = Motion.reduced ? 1 : Math.min(1, t / 0.18, (FOUND_TIME - t) / 0.18);
@@ -738,17 +787,17 @@ export class GameScreen implements Screen {
     if (id === null && asked) this.toast = { text: drawer ? 'Nothing on top fits a basket. Try opening a drawer.' : 'Nothing on top fits a basket. Park something in the tray.', until: this.now + 2.4 };
   }
 
-  /** A part of a long stop is done: a card, then the shop, then back here. */
+  /** A part of a long stop is done: the stall rolls up a moment later. */
   private takeBreak(part: number): void {
     if (this.autoplay || !this.mode.partDone) return;
     this.persist();
-    this.breakPart = part;
     this.doneAt = this.now + 0.5;
-    this.ending = this.mode.partDone(this.scorer.result(), this.level.partLog[part - 1]);
+    this.app.sfx.combo(4);
+    this.earned = this.mode.partDone(this.scorer.result(), this.level.partLog[part - 1]);
   }
 
-  /** The part of a long stop just done, while its card shows. */
-  private breakPart = 0;
+  /** Coins the part just done paid, until the stall is up. */
+  private earned: number | null = null;
 
   private finish(stars: number): void {
     this.doneAt = this.now + 0.4;
@@ -814,7 +863,7 @@ export class GameScreen implements Screen {
     // Nothing floats behind a card: words still in the air go, and none show while it's open.
     this.fx.clearWords();
     this.toast = null;
-    if (!this.lost && !this.autoplay && !this.breakPart && !Motion.reduced) this.fx.confetti(VIEW_W);
+    if (!this.lost && !this.autoplay && !Motion.reduced) this.fx.confetti(VIEW_W);
     this.overlayBottom = Math.max(...buttons.map((b) => b.y + b.h)) + 22;
   }
 
@@ -832,7 +881,7 @@ export class GameScreen implements Screen {
   draw(ctx: CanvasRenderingContext2D): void {
     this.runTimers();
     if (this.bleed) this.board.bleed = this.bleed;
-    this.board.quiet = this.controls.paused || this.overlay !== null;
+    this.board.quiet = this.controls.paused || this.overlay !== null || this.shopping;
     this.drawRoom(ctx);
     const shake = this.now < this.shakeUntil && !Motion.reduced ? Math.sin(this.now * 70) * 3 * ((this.shakeUntil - this.now) / 0.3) : 0;
     ctx.save();
@@ -849,7 +898,15 @@ export class GameScreen implements Screen {
     });
     this.drawStreak(ctx);
     this.drawFound(ctx);
-    this.controls.draw(ctx, this.doneAt !== null);
+    if (this.stall) this.stall.bare = this.controls.paused;
+    // While the stall is on its way up or down it passes in front of the controls.
+    if (this.stall && !this.stall.settled) {
+      this.controls.draw(ctx, this.doneAt !== null || this.shopping);
+      this.stall.draw(ctx, this.bleed);
+    } else {
+      this.stall?.draw(ctx, this.bleed);
+      this.controls.draw(ctx, this.doneAt !== null || this.shopping);
+    }
     if (this.label && this.now < this.label.until) this.drawLabel(ctx, this.label.text, this.label.at);
     if (this.toast && this.now < this.toast.until) this.drawToast(ctx, this.toast.text);
     this.drawReveal(ctx);
@@ -951,17 +1008,6 @@ export class GameScreen implements Screen {
       Text.draw(ctx, left === 1 ? 'Just 1 basket was left!' : `${left} baskets were left.`, VIEW_W / 2, 296, { size: 14, weight: 600, color: '#76462e' });
       let y = 330;
       for (const l of this.rescueOffered ? [this.mode.canCarryOn ? 'Second wind can keep the room going.' : 'You have a Second chance.'] : lines) y = Text.para(ctx, l, VIEW_W / 2, y, VIEW_W - 110, { size: 13 }) + 4;
-      this.overlay!.draw(ctx);
-      return;
-    }
-    if (this.breakPart) {
-      const parts = this.level.parts.length + 1;
-      Text.draw(ctx, this.breakPart === parts - 1 ? 'Nearly there!' : 'A good start!', VIEW_W / 2, 230, { size: 28 });
-      Text.draw(ctx, `${this.breakPart} of ${parts} parts of the room tidied.`, VIEW_W / 2, 272, { size: 14, weight: 600 });
-      const spills = this.level.overflows;
-      Text.draw(ctx, spills === 0 ? 'Not a single spill yet.' : spills === 1 ? 'The tray has spilled once. The next part starts with three to spare.' : `The tray has spilled ${spills} times. The next part starts with three to spare.`, VIEW_W / 2, 296, { size: 13, weight: 600, color: '#76462e', maxW: VIEW_W - 100 });
-      let y = 330;
-      for (const l of lines) y = Text.para(ctx, l, VIEW_W / 2, y, VIEW_W - 110, { size: 13 }) + 4;
       this.overlay!.draw(ctx);
       return;
     }

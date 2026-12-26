@@ -18,8 +18,8 @@ export const signed = (n: number) => (n > 0 ? `+${n}` : workloadText(n));
 
 export const iconFor = (kind: 'trinket' | 'tool' | 'emblem', id: string) => ICON_IDS[`${kind}_${id}`] ?? `${kind}_${id}`;
 
-/** A head start's picture: its own once it's drawn, a stand-in from the art until then. */
-export const perkIcon = (id: string) => ({ pocket_change: 'ui_coin', toolbelt: 'tool_magnifier', haggler: 'tag_yard_sale' })[id] ?? `perk_${id}`;
+/** A head start's picture. */
+export const perkIcon = (id: string) => `perk_${id}`;
 
 export const Icons = {
   draw(ctx: CanvasRenderingContext2D, assets: AssetLoader, id: string, x: number, y: number, size: number): void {
