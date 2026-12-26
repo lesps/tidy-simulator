@@ -2,6 +2,8 @@ import { pileSurfaces, sceneFurniture } from '../data/furniture';
 import { BIG_AREA, KITCHEN_SET } from '../data/kitchenAngled';
 import { RUN_ROOMS } from '../data/rooms';
 import { Room } from '../meta/Room';
+import { Box, CottageScene, CottageView } from '../render/Cottage';
+import { Faces } from '../render/Faces';
 import { drawFurniture } from '../render/Furniture';
 import { Icons } from '../render/Icons';
 import { BoardLayout } from '../render/Layout';
@@ -11,13 +13,6 @@ import type { App } from './App';
 const SHELL = 'ui_house_shell';
 /** The part of a room's 360x640 scene shown through its opening: the furnished floor. */
 const VIEW = { x: 0, y: 140, w: 360, h: 380 };
-
-export interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
 
 /** The house art in use, and its size at scale 1. */
 export function houseArt(app: App): { id: string; w: number; h: number } | null {
@@ -61,7 +56,7 @@ export function roomParts(app: App, room: Room): { icon: string; done: boolean }
  * One room as it really looks: its backdrop and its furniture in the style picked for it, and,
  * until every part of it has a keepsake, a little clutter left about.
  */
-function drawRoom(ctx: CanvasRenderingContext2D, app: App, room: Room, box: Box): void {
+export function drawRoom(ctx: CanvasRenderingContext2D, app: App, room: Room, box: Box): void {
   const a = app.assets;
   const area = room.areas[0]!;
   const parts = roomParts(app, room);
@@ -111,8 +106,18 @@ function drawRoom(ctx: CanvasRenderingContext2D, app: App, room: Room, box: Box)
   ctx.restore();
 }
 
+/** The cottage as this player has it: which rooms are open, how they look and what's in bloom. */
+export function cottageScene(app: App, view: CottageView, faces: Faces, now: number): CottageScene {
+  const rooms: Record<string, { open: boolean; keepsakes: boolean[]; look?: string }> = {};
+  for (const room of RUN_ROOMS) {
+    const open = app.meta.rooms.includes(room.id);
+    rooms[room.id] = { open, keepsakes: open ? roomParts(app, room).map((p) => p.done) : [], look: app.meta.styleFor(room.id) };
+  }
+  return { view, rooms, faces, now, picture: (ctx, id, box) => drawRoom(ctx, app, RUN_ROOMS.find((r) => r.id === id)!, box) };
+}
+
 /**
- * The house: every room shows its real furniture through its opening, messy until each of its
+ * The old dollhouse, for `?flat`: every room shows its real furniture through its opening, messy until each of its
  * parts has a keepsake, then tidy. Rooms not yet opened are dimmed with a lock.
  */
 export function drawHouse(ctx: CanvasRenderingContext2D, app: App, x0: number, y0: number, s: number): void {

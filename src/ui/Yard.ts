@@ -1,5 +1,4 @@
 import { PLAN, planById, PlanNode } from '../data/plan';
-import { STYLES, styleName } from '../data/furniture';
 import { toolById } from '../data/tools';
 import { Room } from '../meta/Room';
 import { Point, VIEW_W } from '../render/Layout';
@@ -8,18 +7,24 @@ import { awning, disc, EDGE, INK, LEAF, line, paper, pill, plank, SOFT, WHITE } 
 import type { App } from './App';
 import { featText } from './CharmDrawer';
 import { keepsakeTag } from './Doors';
-import { Box, roomAt, roomBox, roomParts } from './HouseView';
+import { Box, openingOf, roomUnder, YARD_VIEW } from '../render/Cottage';
+import { RUN_ROOMS } from '../data/rooms';
+import { drawRoom, roomParts } from './HouseView';
 import { Text } from './Text';
 
 type Ctx = CanvasRenderingContext2D;
 
-/** Where the house stands with the camera moved in on it. */
-export const YARD_HOUSE = { y: 34, s: 0.945 };
-const HOUSE_X = (VIEW_W - 360 * YARD_HOUSE.s) / 2;
 const STALL = { awning: 554, shelf: 609, h: 13 };
 const GO = { x: 86, y: 646, w: VIEW_W - 172, h: 42 };
 const BACK = { x: 43, y: GO.y + GO.h / 2, r: 21 };
 const BUBBLE = { w: 232, h: 104 };
+/** A room's bubble: its picture, its name and its three keepsakes. */
+const CARD = { w: 196, h: 196, pic: 104 };
+/** The bubble of a room that isn't open yet. */
+const SHUT = { w: 150, h: 66 };
+/** The bubble's tail, and the row of signs at the top that a bubble stays under. */
+const TAIL = 10;
+const SIGNS = 44;
 
 /** The tools the house can stock the run's stall with. */
 const STOCK = PLAN.filter((n) => n.unlock.type === 'tool');
@@ -58,17 +63,16 @@ export class Yard {
     return VIEW_W / 2 + (i - (STOCK.length - 1) / 2) * Math.min(66, (VIEW_W - 44) / STOCK.length);
   }
 
-  private anchor(p: Pick): Point {
-    if (p.type === 'tool') return { x: this.stockX(STOCK.indexOf(p.node)), y: STALL.shelf - 48 };
-    const b = roomBox(this.host.app, p.room.id, HOUSE_X, YARD_HOUSE.y, YARD_HOUSE.s);
-    return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 - 8 } : { x: VIEW_W / 2, y: 300 };
-  }
-
+  /** The bubble for a pick and the point its tail is at: over it, or under it where there's no room above. */
   private bubble(p: Pick): Box & { tip: Point } {
-    const tip = this.anchor(p);
-    const h = p.type === 'tool' ? BUBBLE.h : this.styles(p.room).length > 1 ? 106 : 74;
-    const w = p.type === 'tool' ? BUBBLE.w : 176;
-    return { x: Math.max(12, Math.min(VIEW_W - 12 - w, tip.x - w / 2)), y: tip.y - h - 10, w, h, tip };
+    const { w, h } = p.type === 'tool' ? BUBBLE : this.host.app.meta.rooms.includes(p.room.id) ? CARD : SHUT;
+    const at = p.type === 'tool' ? { x: this.stockX(STOCK.indexOf(p.node)), y: STALL.shelf - 48, w: 0, h: 0 } : openingOf(p.room.id, YARD_VIEW)!;
+    const tip = { x: at.x + at.w / 2, y: at.y - 3 };
+    const x = Math.max(12, Math.min(VIEW_W - 12 - w, tip.x - w / 2));
+    if (tip.y - h - TAIL >= SIGNS) return { x, y: tip.y - h - TAIL, w, h, tip };
+    // Clear of the window box, so its flowers show.
+    tip.y = at.y + at.h + 14;
+    return { x, y: tip.y + TAIL, w, h, tip };
   }
 
   /** Furniture styles a room can be shown in: only for rooms drawn from above, with more than one owned. */
@@ -89,7 +93,8 @@ export class Yard {
       const i = STOCK.findIndex((_, k) => Math.abs(p.x - this.stockX(k)) < 27);
       return i >= 0 ? { pick: { type: 'tool', node: STOCK[i]! } } : null;
     }
-    const room = roomAt(this.host.app, HOUSE_X, YARD_HOUSE.y, YARD_HOUSE.s, p);
+    const id = roomUnder(p, YARD_VIEW);
+    const room = id === null ? undefined : RUN_ROOMS.find((r) => r.id === id);
     return room ? { pick: { type: 'room', room } } : null;
   }
 
@@ -199,9 +204,11 @@ export class Yard {
     paper(ctx, b.x, b.y, b.w, b.h, 20);
     ctx.fillStyle = WHITE;
     ctx.beginPath();
-    ctx.moveTo(b.tip.x - 9, b.y + b.h - 1);
-    ctx.lineTo(b.tip.x, b.y + b.h + 9);
-    ctx.lineTo(b.tip.x + 9, b.y + b.h - 1);
+    const over = b.tip.y > b.y;
+    const edge = over ? b.y + b.h - 1 : b.y + 1;
+    ctx.moveTo(b.tip.x - 9, edge);
+    ctx.lineTo(b.tip.x, edge + (over ? TAIL : -TAIL));
+    ctx.lineTo(b.tip.x + 9, edge);
     ctx.closePath();
     ctx.fill();
     const cx = b.x + b.w / 2;
@@ -233,14 +240,27 @@ export class Yard {
   }
 
   private drawRoom(ctx: Ctx, app: App, room: Room, b: Box, cx: number): void {
-    Text.draw(ctx, room.name, cx, b.y + 23, { size: 18, weight: 900, color: INK, maxW: b.w - 24 });
-    if (!app.meta.rooms.includes(room.id)) return Text.draw(ctx, 'Opens later', cx, b.y + 50, { size: 14, weight: 800, color: SOFT });
-    roomParts(app, room).forEach((part, i) => app.assets.get(part.icon).drawIcon(ctx, cx + (i - 1) * 38, b.y + 52, 29, part.done ? 1 : 0.22));
-    if (b.h < 100) return;
-    const style = STYLES.find((s) => s.id === app.meta.styleFor(room.id))!;
-    Text.draw(ctx, `${styleName(style.id)} look`, cx - 10, b.y + 86, { size: 14, weight: 800, color: INK, maxW: b.w - 60 });
-    const x = cx + Text.width(ctx, `${styleName(style.id)} look`, 14, 800) / 2 + 2;
-    line(ctx, [[x, b.y + 81], [x + 5, b.y + 86], [x, b.y + 91]], 2.6, INK);
+    const open = app.meta.rooms.includes(room.id);
+    if (!open) {
+      Text.draw(ctx, room.name, cx, b.y + 23, { size: 18, weight: 900, color: INK, maxW: b.w - 24 });
+      return Text.draw(ctx, 'Opens later', cx, b.y + 47, { size: 14, weight: 800, color: SOFT });
+    }
+    const pic = { x: b.x + 8, y: b.y + 8, w: b.w - 16, h: CARD.pic };
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(pic.x, pic.y, pic.w, pic.h, 14);
+    ctx.clip();
+    drawRoom(ctx, app, room, pic);
+    ctx.restore();
+    Text.draw(ctx, room.name, cx, b.y + 129, { size: 18, weight: 900, color: INK, maxW: b.w - 24 });
+    roomParts(app, room).forEach((part, i) => app.assets.get(part.icon).drawIcon(ctx, cx + (i - 1) * 44, b.y + 165, 34, part.done ? 1 : 0.2));
+    if (this.styles(room).length < 2) return;
+    // More than one look: a tap on the bubble shows the next.
+    for (const d of [-1, 1]) {
+      const x = cx + d * (b.w / 2 - 22);
+      const y = pic.y + pic.h / 2;
+      disc(ctx, x, y, 12);
+      line(ctx, [[x - d * 2, y - 4.5], [x + d * 2.5, y], [x - d * 2, y + 4.5]], 2.4, INK);
+    }
   }
 }
-

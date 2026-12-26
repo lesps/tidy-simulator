@@ -3,17 +3,20 @@ import { Motion } from '../render/Motion';
 import type { App } from './App';
 import { BoxSheet } from './BoxSheet';
 import { Doors } from './Doors';
-import { drawHouse, houseArt, roomBox } from './HouseView';
+import { between, Cottage, CottageView, onCottage, openingOf, SKY_TOP, TITLE_VIEW, YARD_VIEW } from '../render/Cottage';
+import { Faces, movementFor } from '../render/Faces';
+import { cottageScene } from './HouseView';
 import { Screen } from './Screen';
 import { SettingsSheet } from './SettingsSheet';
 import type { Sheet } from './Sheet';
 import { Text } from './Text';
-import { Yard, YARD_HOUSE } from './Yard';
+import { Yard } from './Yard';
 
-const HOUSE = { y: 130, s: 0.92 };
-const LOGO = { y: 6, s: 0.86 };
+const LOGO = { y: 12, s: 0.7 };
 const GEAR = { x: VIEW_W - 30, y: 20 };
-const BOX = { x: VIEW_W - 72, y: 20 };
+const BOX = { x: VIEW_W - 78, y: 20 };
+/** How far from the middle of a sign a tap still counts: 44 points across on the smallest phone. */
+const REACH = 24;
 /** How long the camera takes between the title and the house. */
 const MOVE_TIME = 0.4;
 
@@ -26,9 +29,14 @@ export type HomeView = 'title' | 'house';
  */
 export class HomeScreen implements Screen {
   readonly tall = true;
+  /** Its sky runs on up behind the phone's status bar. */
+  readonly barColor = SKY_TOP;
   bleed?: Insets;
   readonly doors: Doors;
   readonly yard: Yard;
+  private readonly cottage = new Cottage([TITLE_VIEW, YARD_VIEW]);
+  /** The sun's face. */
+  readonly faces: Faces;
   sheet: Sheet | null = null;
   private view: HomeView;
   private movedAt = -9;
@@ -40,6 +48,7 @@ export class HomeScreen implements Screen {
     view: HomeView = 'title',
   ) {
     this.view = view;
+    this.faces = new Faces(movementFor(app.meta.data.movement, Motion.reduced));
     const run = app.run;
     // A run nothing was put away in is no run to carry on: it opens as if it were new.
     const waiting = !!run && !run.fresh;
@@ -77,24 +86,21 @@ export class HomeScreen implements Screen {
     return this.view === 'house' ? e : 1 - e;
   }
 
-  /** Where the house picture is now. */
-  private get house(): { x: number; y: number; s: number; w: number; h: number } {
-    const art = houseArt(this.app);
-    const k = this.near;
-    const s = HOUSE.s + (YARD_HOUSE.s - HOUSE.s) * k;
-    const w = (art?.w ?? 0) * s;
-    return { x: (VIEW_W - w) / 2, y: HOUSE.y + (YARD_HOUSE.y - HOUSE.y) * k, s, w, h: (art?.h ?? 0) * s };
+  /** Where the camera stands now. */
+  private get camera(): CottageView {
+    return between(TITLE_VIEW, YARD_VIEW, this.near);
   }
 
   /** The middle of the Kitchen's window: the way into a run. */
   private get window(): Point {
-    const h = this.house;
-    const b = roomBox(this.app, 'kitchen', h.x, h.y, h.s);
+    const b = openingOf('kitchen', this.camera);
     return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : { x: VIEW_W / 2, y: FRAME_H / 2 };
   }
 
   update(now: number): void {
     this.now = now;
+    this.faces.level = movementFor(this.app.meta.data.movement, Motion.reduced);
+    this.faces.tick(now);
     this.doors.update(now);
     this.yard.update(now);
     this.sheet?.update(now);
@@ -104,9 +110,7 @@ export class HomeScreen implements Screen {
   draw(ctx: CanvasRenderingContext2D): void {
     const a = this.app.assets;
     const k = this.near;
-    const h = this.house;
-    drawSky(ctx, this.app, this.bleed);
-    if (h.w > 0) drawHouse(ctx, this.app, h.x, h.y, h.s);
+    this.cottage.draw(ctx, cottageScene(this.app, this.camera, this.faces, this.now), this.bleed);
     if (k < 1) {
       ctx.save();
       ctx.globalAlpha = 1 - k;
@@ -130,16 +134,16 @@ export class HomeScreen implements Screen {
   }
 
   private hit(p: Point): 'gear' | 'box' | 'house' | null {
-    if (Math.hypot(p.x - GEAR.x, p.y - GEAR.y) < 22) return 'gear';
+    if (Math.hypot(p.x - GEAR.x, p.y - GEAR.y) < REACH) return 'gear';
     // Runs of short stops keep the old house pages, so the recipe box stays on the title there.
-    if ((this.view === 'house' || !this.app.angled) && Math.hypot(p.x - BOX.x, p.y - BOX.y) < 22) return 'box';
+    if ((this.view === 'house' || !this.app.angled) && Math.hypot(p.x - BOX.x, p.y - BOX.y) < REACH) return 'box';
     if (this.view === 'house') return null;
-    const h = this.house;
-    return h.w > 0 && p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h ? 'house' : null;
+    return onCottage(p, TITLE_VIEW) ? 'house' : null;
   }
 
   pointerDown(p: Point): void {
     this.app.sfx.unlock();
+    this.faces.watch(p);
     if (this.sheet) {
       this.pressed = 'sheet';
       return this.sheet.pointerDown(p);
@@ -154,6 +158,7 @@ export class HomeScreen implements Screen {
   }
 
   pointerMove(p: Point): void {
+    this.faces.watch(p);
     if (this.pressed === 'sheet') return this.sheet?.pointerMove(p);
     if (this.pressed === 'doors') return this.doors.move(p);
     if (this.pressed === 'yard') return this.yard.move(p);
@@ -161,6 +166,7 @@ export class HomeScreen implements Screen {
   }
 
   pointerUp(p: Point): void {
+    this.faces.watch(null);
     const was = this.pressed;
     this.pressed = null;
     if (was === 'sheet') return this.sheet?.pointerUp(p);
@@ -170,45 +176,5 @@ export class HomeScreen implements Screen {
     if (was === 'gear') this.openSettings();
     else if (was === 'box') this.openBox();
     else this.app.openPlan();
-  }
-}
-
-/** The title's sky and lawn, as 32 bands down the art's height away from its sun and trees, to run it on sideways. */
-const SKY_BANDS = ['#cde5f9', '#d0e6fa', '#d2e8fa', '#d5e9fb', '#d7eafb', '#daecfb', '#dcedfc', '#dfeefc', '#e1f0fd', '#e4f1fd', '#e6f2fe', '#e9f4fe', '#ebf5fe', '#edf6ff', '#eef7ff', '#eef7ff', '#eef7ff', '#eef7ff', '#eef7ff', '#eef7ff', '#e6f3f4', '#c4e1c1', '#bfdebb', '#c2e39a', '#bbe08e', '#b4dc87', '#acd781', '#a4d27b', '#9ecd76', '#96c972', '#8dc36a', '#87bd67'];
-/** How much wider than its height needs the art may be drawn to fill a wide screen, cropping sky and lawn. */
-export const SKY_STRETCH = 1.2;
-/** How far into the art its sides fade into the sky and lawn run on past them. */
-const SKY_FADE = 36;
-
-/**
- * The art's sky and lawn, out to the screen's edges. On a phone it covers the screen; on a screen much
- * wider than tall (a computer), it is drawn no more than `SKY_STRETCH` times larger than its height needs,
- * so its sky and trees stay in view, and its sky and lawn run on past its sides.
- */
-export function drawSky(ctx: CanvasRenderingContext2D, app: App, bleed?: Insets): void {
-  const b = bleed ?? { top: 0, right: 0, bottom: 0, left: 0 };
-  const w = VIEW_W + b.left + b.right;
-  const h = FRAME_H + b.top + b.bottom;
-  const bg = app.assets.get('ui_title_bg');
-  const kh = h / 640;
-  const k = Math.max(kh, Math.min(w / 360, kh * SKY_STRETCH));
-  const x = -b.left + (w - 360 * k) / 2;
-  // Any crop is taken more from the lawn than the sky, so the sun stays.
-  const y = -b.top + (h - 640 * k) * 0.35;
-  bg.draw(ctx, x, y, k);
-  if (x <= -b.left) return;
-  const band = (640 * k) / SKY_BANDS.length;
-  for (const [i, c] of SKY_BANDS.entries()) {
-    const top = y + i * band - 0.5;
-    const tall = i === SKY_BANDS.length - 1 ? h + b.top - top + 1 : band + 1;
-    for (const [from, to] of [[x, x + SKY_FADE], [x + 360 * k, x + 360 * k - SKY_FADE]] as const) {
-      const g = ctx.createLinearGradient(from, 0, to, 0);
-      g.addColorStop(0, c);
-      g.addColorStop(1, `${c}00`);
-      ctx.fillStyle = g;
-      const left = from < to ? -b.left - 1 : to;
-      const right = from < to ? to : -b.left + w + 1;
-      ctx.fillRect(left, i === 0 ? -b.top - 1 : top, right - left, i === 0 ? tall + (top + b.top) + 1 : tall);
-    }
   }
 }
