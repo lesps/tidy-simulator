@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { Level } from '../src/core/Level';
+import { CATEGORY } from '../src/core/Basket';
+import { CATALOG } from '../src/data/catalog';
+import { KITCHEN_CATEGORIES, kitchenCategoryOf } from '../src/data/categories';
+import { KITCHEN_TURNED } from '../src/data/kitchenAngled';
+import { kindsFor } from '../src/gen/SceneStop';
+import { buildBigStop } from '../src/gen/BigStop';
+import { DifficultyCurve } from '../src/gen/DifficultyCurve';
+
+const man = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
+const art = (k: string) => man.items[k] ?? {};
+const curve = new DifficultyCurve();
+const catOfWant = (w: string) => (w.startsWith(CATEGORY) ? w.slice(CATEGORY.length) : null);
+
+describe('the Kitchen categories', () => {
+  it('puts every kind the turned plans use in exactly one category', () => {
+    const used = new Set(Object.values(KITCHEN_TURNED.slots).flat().flatMap((s) => kindsFor(s.accepts, CATALOG)));
+    const seen = new Map<string, number>();
+    for (const c of KITCHEN_CATEGORIES) for (const k of c.kinds) seen.set(k, (seen.get(k) ?? 0) + 1);
+    expect([...seen.values()].every((n) => n === 1)).toBe(true);
+    for (const k of used) expect(kitchenCategoryOf(k), k).toBeDefined();
+    for (const k of seen.keys()) expect(CATALOG.has(k), k).toBe(true);
+  });
+});
+
+describe('baskets that ask for a category and a number', () => {
+  const stops = ['a', 'b', 'c'].map((plan) => buildBigStop(`cat-${plan}`, curve.profileAt(0.4), art, { plan, turned: true, set: 2, categories: true }));
+
+  it('asks each basket for one category, with sizes that grow through the room', () => {
+    for (const { spec } of stops) {
+      for (const b of spec.baskets) {
+        expect(new Set(b).size).toBe(1);
+        expect(catOfWant(b[0]!)).not.toBeNull();
+        expect(b.length).toBeGreaterThanOrEqual(1);
+      }
+      const sizes = spec.baskets.map((b) => b.length);
+      const third = Math.floor(sizes.length / 3);
+      const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+      expect(avg(sizes.slice(third))).toBeGreaterThan(avg(sizes.slice(0, third)));
+      expect(Math.max(...sizes.slice(0, third))).toBeLessThanOrEqual(5);
+      expect(Math.max(...sizes.slice(third))).toBeGreaterThanOrEqual(6);
+    }
+  });
+
+  it('wants exactly what the room holds, a stack counting as one thing, so it ends spotless', () => {
+    for (const { spec } of stops) {
+      const held = new Map<string, number>();
+      for (const it of spec.items) held.set(spec.categories![it.kind]!, (held.get(spec.categories![it.kind]!) ?? 0) + 1);
+      const wanted = new Map<string, number>();
+      for (const b of spec.baskets) wanted.set(catOfWant(b[0]!)!, (wanted.get(catOfWant(b[0]!)!) ?? 0) + b.length);
+      expect(wanted).toEqual(held);
+    }
+  });
+
+  it('never shows two open baskets for the same category, along the perfect run', () => {
+    for (const { spec, witness } of stops) {
+      const lv = Level.fromSpec(spec);
+      for (const s of witness) {
+        const cats = lv.queue.visible().map((b) => b.wants[0]);
+        expect(new Set(cats).size).toBe(cats.length);
+        lv.step(s);
+      }
+      expect(lv.isComplete).toBe(true);
+      expect(lv.overflows).toBe(0);
+    }
+  });
+});

@@ -1,4 +1,5 @@
 import { hiddenByFurniture, shownShare } from '../core/Occlusion';
+import { CATEGORY } from '../core/Basket';
 import { Item, ItemData } from '../core/Item';
 import { ItemCatalog } from '../core/ItemCatalog';
 import { FurnitureData, Level, ROOM_W } from '../core/Level';
@@ -162,6 +163,8 @@ export function buildSceneStop(
     top?: number;
     /** The least of itself a thing must show past the things drawn in front of it, or it is left out. */
     leastShown?: number;
+    /** Baskets that ask for a category and a number, not three kinds. */
+    categories?: CategoryBaskets;
   } = {},
 ): SceneStop {
   const rng = Rng.fromString(`v${GENERATOR_VERSION}:${seed}`);
@@ -189,7 +192,9 @@ export function buildSceneStop(
     // At the angled camera every stop is as full as the picture; gentler stops get friendlier baskets instead.
     const { items, kept } = fill(opts.angled ? slots : keepSlots(slots, profile.t, r, thin), catalog, artOf, opts, r);
     if (items.length < 6) continue;
-    const built = basketsFor(items, { ...profile, trayCapacity: profile.trayCapacity + trayExtra, outOfOrder, window, traySlack }, r, opts.search ? { opener: profile.t < 0.3 ? 6 : 0 } : undefined);
+    const k = { ...profile, trayCapacity: profile.trayCapacity + trayExtra, outOfOrder, window, traySlack };
+    const opener = opts.search ? { opener: profile.t < 0.3 ? 6 : 0 } : undefined;
+    const built = opts.categories ? categoryBasketsFor(items, k, r, opts.categories, opener) : basketsFor(items, k, r, opener);
     if (!built) continue;
     const spec: LevelSpec = {
       version: GENERATOR_VERSION,
@@ -199,6 +204,7 @@ export function buildSceneStop(
       items: items.map((it) => it.toData()),
       baskets: built.baskets,
       stacks: [],
+      ...('categories' in built ? { categories: built.categories as Record<string, string> } : {}),
       furniture: opts.angled ? layersAmong(opts.angled, kept) : furnish(area, items, kept, opts.furniture),
       width: opts.width ?? 640,
       // A long stop for searching breaks into thirds, with the shop open between them.
@@ -522,3 +528,190 @@ function basketsFor(items: readonly Item[], k: DifficultyProfile, rng: Rng, sear
 }
 
 export type { ItemData };
+
+/** About this share of a room's things are in categories kept for its last part, for bigger baskets there. */
+const LATE_SHARE = 0.35;
+/** From this share of a room on, a category's basket takes all of the category that's left, where it can. */
+const LATE_WHOLE = 0.6;
+/** From this share on, with the tray empty, a basket takes all that's left of its category even if some must be dug for. */
+const LAST_DIG = 0.85;
+
+/** Basket sizes for a room asked for by category: small at the start, up to `most` by the end. */
+export interface CategoryBaskets {
+  /** The category a kind counts for. */
+  of: (kind: string) => string;
+  /** The smallest and largest baskets at the start, and the largest by the end (the smallest by then is two less). */
+  least: number;
+  mid: number;
+  most: number;
+}
+
+/**
+ * Baskets that each ask for one category and a number, written along a perfect run, as `basketsFor`
+ * does for kinds. A basket opens whenever there is room on the shelf, for a category with things still
+ * unclaimed and no basket open; so no two open baskets ever share a category, and a tap always has one
+ * place to go. The run mostly takes things the open baskets want, spread around the room; now and then,
+ * or when nothing wanted is free, it lifts something no open basket wants into the tray, and that
+ * category's basket opens before any other. Each category's baskets add up to all of its things.
+ */
+export function categoryBasketsFor(
+  items: readonly Item[],
+  k: DifficultyProfile,
+  rng: Rng,
+  cats: CategoryBaskets,
+  search?: SearchRoom,
+): { baskets: string[][]; witness: number[]; categories: Record<string, string> } | null {
+  // A stack counts as one thing in a sorting basket.
+  const n = (_: Item) => 1;
+  const catOf = (it: Item) => cats.of(it.kind);
+  const unclaimed = new Map<string, number>();
+  for (const it of items) unclaimed.set(catOf(it), (unclaimed.get(catOf(it)) ?? 0) + n(it));
+  const total = [...unclaimed.values()].reduce((a, b) => a + b, 0);
+  // Some categories are kept for the last part of the room, so its baskets can be big ones.
+  const late = new Set<string>();
+  let kept = 0;
+  for (const [c, count] of rng.shuffle([...unclaimed])) if (kept + count <= total * LATE_SHARE) (late.add(c), (kept += count));
+  let early = false;
+  const unlocked = () => early || claimed >= total * (1 - LATE_SHARE) - 1 || [...unclaimed].every(([c, left]) => late.has(c) || left === 0);
+  const pile = new LayeredPile(items.map((it) => it.clone()));
+  const baskets: { cat: string; size: number; got: number }[] = [];
+  const open = () => baskets.filter((b) => b.got < b.size);
+  const parked = new Map<string, number>();
+  // Tray slots in use, by category: a bundle takes one slot for all it holds.
+  const slotsUsed = new Map<string, number>();
+  let tray = 0;
+  const budget = k.trayCapacity - k.traySlack;
+  let claimed = 0;
+
+  const reach = new Map<string, number>();
+  // The things each open basket is made of: all free when it opened, so it can always be filled.
+  const members = new Map<number, Set<number>>();
+  const reserved = new Set<number>();
+  const choose = (cat: string): number[] => {
+    const left = unclaimed.get(cat)!;
+    const p = claimed / total;
+    const least = Math.round(cats.least + (cats.most - 2 - cats.least) * p);
+    const most = Math.round(cats.mid + (cats.most - cats.mid) * p);
+    const want = Math.min(left, least + Math.floor(rng.next() * (most - least + 1)));
+    const mine = pile.items().filter((it) => catOf(it) === cat && !reserved.has(it.id));
+    const chosen = new Set<number>();
+    let size = parked.get(cat) ?? 0;
+    // What's free now first; then things only under what open baskets (or this one) are made of, which come
+    // free as those fill: so a basket that opens can always be filled, with no digging.
+    const clear = (it: Item) => pile.blockersOf(it.id).every((b) => reserved.has(b.id) || chosen.has(b.id));
+    for (const it of rng.shuffle(mine.filter((x) => pile.isFree(x.id)))) if (size < want) (chosen.add(it.id), size++);
+    for (const it of [...mine].sort((x, y) => y.z - x.z)) if (size < want && !chosen.has(it.id) && clear(it)) (chosen.add(it.id), size++);
+    // The last few of a category all to hand: one basket for them, not a small leftover; late in the room,
+    // a whole category's rest at once, so the room ends on bigger baskets.
+    if (left - size > 0 && (left - size < cats.least || (p > LATE_WHOLE && left <= most + 2))) {
+      const rest = new Set(chosen);
+      for (const it of [...mine].sort((x, y) => y.z - x.z)) if (!rest.has(it.id) && pile.blockersOf(it.id).every((b) => reserved.has(b.id) || rest.has(b.id))) rest.add(it.id);
+      if (rest.size + (parked.get(cat) ?? 0) >= left) return [...rest];
+      // At the very end, the rest of it even where some must be dug out.
+      if (p > LAST_DIG && tray === 0) return mine.map((it) => it.id);
+    }
+    if (size === 0) {
+      // Nothing of it to hand: things of it still to be dug for.
+      for (const it of rng.shuffle(mine)) if (chosen.size < Math.min(left, cats.least)) chosen.add(it.id);
+    }
+    return [...chosen];
+  };
+  const openBasket = () => {
+    const shut = new Set(open().map((b) => b.cat));
+    reach.clear();
+    for (const it of pile.freeItems()) reach.set(catOf(it), (reach.get(catOf(it)) ?? 0) + n(it));
+    const ready = [...unclaimed].filter(([c, left]) => left > 0 && !shut.has(c) && (!late.has(c) || unlocked()));
+    for (const id of reserved) {
+      const it = pile.get(id);
+      if (it) reach.set(catOf(it), Math.max(0, (reach.get(catOf(it)) ?? 0) - n(it)));
+    }
+    if (!ready.length) return false;
+    // Whatever waits in the tray first; otherwise mostly what can be reached now, so a run seldom waits
+    // on a buried basket with the tray full; and the bigger categories more often.
+    const waiting = ready.filter(([c]) => (parked.get(c) ?? 0) > 0);
+    const at = ([c]: [string, number]) => (reach.get(c) ?? 0) + (parked.get(c) ?? 0);
+    let reachable = ready.filter((p) => at(p) > 0);
+    if (!reachable.length && !early && !unlocked()) {
+      early = true;
+      return openBasket();
+    }
+    // Only when nothing left to open can be reached does a basket open that must be dug for.
+    const pool = waiting.length ? waiting : reachable.length ? reachable : ready;
+    const weight = (p: [string, number]) => (at(p) >= Math.min(cats.least, p[1]) ? at(p) + 0.25 * p[1] : 0.2) + 0.01;
+    let roll = rng.next() * pool.reduce((a, p) => a + weight(p), 0);
+    const [cat] = pool.find((p) => (roll -= weight(p)) <= 0) ?? pool[pool.length - 1]!;
+    const ids = choose(cat);
+    const size = ids.reduce((a, id) => a + n(pile.get(id)!), parked.get(cat) ?? 0);
+    for (const id of ids) reserved.add(id);
+    members.set(baskets.length, new Set(ids));
+    unclaimed.set(cat, unclaimed.get(cat)! - size);
+    claimed += size;
+    const got = parked.get(cat) ?? 0;
+    tray -= slotsUsed.get(cat) ?? 0;
+    parked.delete(cat);
+    slotsUsed.delete(cat);
+    baskets.push({ cat, size, got });
+    return true;
+  };
+  const roomIn = (it: Item) => {
+    const at = baskets.findIndex((b) => b.got < b.size && members.get(baskets.indexOf(b))?.has(it.id));
+    return at >= 0 ? baskets[at] : undefined;
+  };
+  // Lifting it out of turn is fine only if a basket still to open will take it.
+  const canPark = (it: Item) => !reserved.has(it.id) && !it.fragile && (!late.has(catOf(it)) || unlocked()) && tray < budget && !open().some((b) => b.cat === catOf(it)) && (unclaimed.get(catOf(it)) ?? 0) >= (parked.get(catOf(it)) ?? 0) + n(it);
+
+  const order: Item[] = [];
+  const pick = (from: Item[]) => (search ? searchPick(from, order, search, rng) : rng.pick(from));
+  while (pile.size) {
+    // A basket whose things all waited in the tray fills as it opens, and the next one opens after it.
+    while (open().length < k.window && openBasket());
+    const free = pile.freeItems();
+    const wanted = free.filter((it) => roomIn(it));
+    let parkable = free.filter(canPark);
+    // Everything to hand is kept for later: open those categories now rather than wait with nothing to do.
+    if (!wanted.length && !parkable.length && !early) {
+      early = true;
+      if (open().length < k.window) continue;
+      parkable = free.filter(canPark);
+    }
+    // Out of turn by choice only with a tray slot to spare, so a run never has to dig with the tray full.
+    const dig = parkable.length > 0 && (wanted.length === 0 || (tray < budget - 1 && rng.chance(Math.min(0.95, k.outOfOrder) * 0.5)));
+    if (dig && !wanted.length) {
+      // Nothing wanted is free: lift what lies on wanted things.
+      const onWanted = new Set<number>();
+      for (const under of pile.items()) if (open().some((b) => b.cat === catOf(under))) for (const b of pile.blockersOf(under.id)) onWanted.add(b.id);
+      const lifting = parkable.filter((it) => onWanted.has(it.id));
+      if (lifting.length) parkable = lifting;
+    }
+    if (!dig && !wanted.length) {
+      if (process.env.CATDBG) console.error('stuck', order.length, pile.size, tray, open().map((b) => `${b.cat}:${b.got}/${b.size}`), free.map((it) => `${it.kind}:${n(it)}:${it.fragile ? 'F' : ''}:${unclaimed.get(catOf(it))}`), k.window);
+      return null;
+    }
+    const it = pick(dig ? parkable : wanted);
+    order.push(it);
+    pile.remove(it.id);
+    if (dig) {
+      parked.set(catOf(it), (parked.get(catOf(it)) ?? 0) + n(it));
+      slotsUsed.set(catOf(it), (slotsUsed.get(catOf(it)) ?? 0) + 1);
+      tray++;
+    } else roomIn(it)!.got += n(it);
+  }
+  if (tray !== 0 || baskets.some((b) => b.got !== b.size) || [...unclaimed.values()].some((v) => v !== 0)) {
+    if (process.env.CATDBG) console.error('end', tray, baskets.filter((b) => b.got !== b.size), [...unclaimed].filter(([, v]) => v));
+    return null;
+  }
+  const categories: Record<string, string> = {};
+  for (const it of items) categories[it.kind] = catOf(it);
+  const spec = {
+    trayCapacity: k.trayCapacity,
+    window: k.window,
+    items: items.map((it) => it.toData()),
+    baskets: baskets.map((b) => Array.from({ length: b.size }, () => `${CATEGORY}${b.cat}`)),
+    stacks: [],
+    categories,
+  };
+  const witness = order.map((it) => it.id);
+  const ok = replay(spec as unknown as LevelSpec, witness);
+  if (!ok && process.env.CATDBG) console.error('replay failed');
+  return ok ? { baskets: spec.baskets, witness, categories } : null;
+}
