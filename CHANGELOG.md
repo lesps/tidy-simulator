@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.27.0 (2026-12-26)
+
+- New runs open in the Kitchen seen from higher up and turned, as in the art side's turned plans: three plans (Baking morning and two more) of about 230 to 240 things each, with sixteen things drawn again for the turned camera (boards, trays, cutters, towels, the milk carton, cheese, grater and sponge). Runs already in progress keep the room they started in, so a second Kitchen from Long lease stays square-on too.
+- The room is the art's whole plan, 640 wide on a 360 screen, with no zoom: its things are drawn 15% bigger than the square-on plans, so they come out about 8% smaller on screen than in 0.26 (the smallest about 26 px across, against 29 in 0.26).
+- It sits just under the basket shelf and drags up far enough to bring its lowest things clear of the tray.
+- Nothing free to take hides more than four fifths behind the things standing in front of it: such things are left out (about 25 per plan, listed for the art side in `tidy-game/build/turned-hidden-slots.json`). With fewer and better shown things the room is a little easier, so it starts harder (`TURNED_HARDER`): plain runs win about 45% to 55% in the simulation, about 236 moves a clear.
+- Leaned things now turn the right way at the turned camera: the art turns them counter-clockwise, the canvas clockwise.
+
 ## 0.26.0 (2026-12-26)
 
 - The house and settings, the last of the four steps of the menu redesign. The house is the title with the camera moved in, with a market stall on its lawn: the six shop tools that keepsakes add to a run's stall. A tap on one says what it does and what it costs, and a tap on that buys it. Play is there too, so there's no need to go back first.

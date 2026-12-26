@@ -257,6 +257,8 @@ export interface AngledArt {
   search?: boolean;
   /** How high up the frame things may be drawn, when the room is drawn for the shelf (else `ROOM_BOX.top`). */
   top?: number;
+  /** The least of itself a thing must show past the things in front of it, where the room asks for it. */
+  leastShown?: number;
   /** Stacks drawn as one sprite, by the slot's drawn id. */
   bundles?: Bundles;
   /** The camera it was drawn with, when it isn't today's square-on one. */
@@ -396,7 +398,7 @@ export function buildTargetStop(
   // At a zoom, every kind's one size grows with the room.
   const k = art.zoom ?? 1;
   if (k !== 1 && opts.sizes) opts = { ...opts, sizes: Object.fromEntries(Object.entries(opts.sizes).map(([kind, px]) => [kind, px * k])) };
-  const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: art.width ?? 640, below: art.below ?? STRIP, search: art.search, ...(art.top !== undefined ? { top: art.top } : {}) });
+  const stop = buildSceneStop({ area: 'kitchen', furniture: [], scenes: [{ scene: 'target', host: 'mixed', story: [], slots: c.slots }] }, catalog, profile, artOf, seed, { ...opts, angled: c.furniture, width: art.width ?? 640, below: art.below ?? STRIP, search: art.search, ...(art.top !== undefined ? { top: art.top } : {}), ...(art.leastShown ? { leastShown: art.leastShown } : {}) });
   // A bag, crate or basket with nothing in it is left out of the room, so none shows empty.
   const used = new Set(stop.slotOf.map((s) => s.piece));
   const holds = (p: AngledArt['pieces'][number]) => p.split || 'inside' in p.surfaces;
@@ -427,7 +429,7 @@ export function planArea(
   width = 640,
   lowest = CAMERA.floorY + 20,
   /** Shown this much larger, with the art's y 580 (the tray's top) drawn at `bottom`: things then reach down behind the tray. */
-  frame: { zoom?: number; bottom?: number; below?: number; search?: boolean; top?: number } = {},
+  frame: { zoom?: number; bottom?: number; below?: number; search?: boolean; top?: number; leastShown?: number } = {},
 ): { target: AngledTarget; art: AngledArt } {
   const plan = data.plans[key]!;
   const lens = data.camera ? lensFrom(data.camera) : SQUARE_ON;
@@ -461,7 +463,7 @@ export function planArea(
   const [bx, by] = plan.room.topLeft;
   return {
     target: { slots },
-    art: { pieces, width: Math.round(width * k), zoom: k, ...(below !== STRIP ? { below } : {}), ...(frame.search ? { search: true } : {}), ...(frame.top !== undefined ? { top: frame.top } : {}), ...(data.bundles ? { bundles: data.bundles } : {}), ...(data.camera?.theta !== undefined ? { lens } : {}), background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}) } },
+    art: { pieces, width: Math.round(width * k), zoom: k, ...(below !== STRIP ? { below } : {}), ...(frame.search ? { search: true } : {}), ...(frame.top !== undefined ? { top: frame.top } : {}), ...(frame.leastShown ? { leastShown: frame.leastShown } : {}), ...(data.bundles ? { bundles: data.bundles } : {}), ...(data.camera?.theta !== undefined ? { lens } : {}), background: { id: plan.room.id, bleed: [-tx(bx), -ty(by)], ...(k !== 1 ? { scale: k } : {}) } },
   };
 }
 
@@ -488,13 +490,16 @@ export const BIG_ROOM = [0, 640, 900, { zoom: 1.25, bottom: 680, below: 420, sea
 /** The smaller big room (Quick tidy): the middle 480 of a plan, as tall and as much for searching. */
 export const QUICK_ROOM = [80, 480, 900, { zoom: 1.25, bottom: 680, below: 420, search: true }] as const;
 
+/** At the turned camera, a free thing shows at least this much of itself past what stands in front of it. */
+export const LEAST_SHOWN = 0.2;
+
 /**
  * The big room at the turned camera: a whole plan as drawn, with no zoom (its things are already drawn
  * bigger). The art is drawn 40 px higher than its own frame, so its first things sit just under the shelf
  * (which ends at 102) and the room's painted floor still reaches the screen's bottom edge when it is
  * dragged up as far as its lowest things need, to bring them clear of the tray (at 590).
  */
-export const TURNED_ROOM = [0, 640, 900, { zoom: 1, bottom: 540, below: 160, search: true, top: 106 }] as const;
+export const TURNED_ROOM = [0, 640, 900, { zoom: 1, bottom: 540, below: 160, search: true, top: 106, leastShown: LEAST_SHOWN }] as const;
 
 /** The smaller turned room (Quick tidy): the middle 480 of a plan. */
-export const TURNED_QUICK = [80, 480, 900, { zoom: 1, bottom: 540, below: 160, search: true, top: 106 }] as const;
+export const TURNED_QUICK = [80, 480, 900, { zoom: 1, bottom: 540, below: 160, search: true, top: 106, leastShown: LEAST_SHOWN }] as const;

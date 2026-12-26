@@ -10,7 +10,7 @@ import type { SpriteArt } from './SceneStop';
 export interface BigStopShape {
   plan?: string;
   small?: boolean;
-  /** At the higher, turned camera (runs started from 0.24 on); otherwise the square-on room. */
+  /** At the higher, turned camera (runs started from 0.27 on); otherwise the square-on room. */
   turned?: boolean;
 }
 
@@ -21,7 +21,7 @@ export interface BigStopShape {
 export function buildBigStop(seed: string, profile: DifficultyProfile, artOf: (kind: string) => SpriteArt, shape: BigStopShape = {}): SceneStop {
   const set = shape.turned ? KITCHEN_TURNED : KITCHEN_SET;
   const plan = shape.plan && set.plans[shape.plan] ? shape.plan : planFor(set, seed);
-  const frame: readonly [number, number, number, { zoom: number; bottom: number; below: number; search: boolean; top?: number }] = shape.turned ? (shape.small ? TURNED_QUICK : TURNED_ROOM) : shape.small ? QUICK_ROOM : BIG_ROOM;
+  const frame: readonly [number, number, number, { zoom: number; bottom: number; below: number; search: boolean; top?: number; leastShown?: number }] = shape.turned ? (shape.small ? TURNED_QUICK : TURNED_ROOM) : shape.small ? QUICK_ROOM : BIG_ROOM;
   const { target, art } = planArea(set, plan, ...frame);
   return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k] });
 }

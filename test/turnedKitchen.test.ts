@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { Level } from '../src/core/Level';
 import { KITCHEN } from '../src/data/rooms';
 import { TOOLS } from '../src/data/tools';
-import { Run } from '../src/run/Run';
+import { Run, TURNED_HARDER } from '../src/run/Run';
 import { KITCHEN_TURNED } from '../src/data/kitchenAngled';
 import { buildBigStop } from '../src/gen/BigStop';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { drawnBox, ROOM_BOX } from '../src/gen/SceneStop';
 import { replay } from '../src/gen/RoomRules';
 import { ROOM_WINDOW } from '../src/render/Layout';
+import { shownShare } from '../src/core/Occlusion';
 
 const man = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
 const art = (k: string) => man.items[k] ?? {};
@@ -48,6 +49,8 @@ describe('a run keeps the camera it started with', () => {
     expect(back.state.turned).toBe(true);
     const old = Run.fromState(JSON.parse(JSON.stringify(Run.start(setup).toState())), new Set(KITCHEN.areas.map((a) => a.id)))!;
     expect(old.state.turned).toBeUndefined();
+    // It leaves out things hidden behind others, so it starts harder to match.
+    expect(r.profileFor().t - Run.start(setup).profileFor().t).toBeCloseTo(TURNED_HARDER);
   });
 });
 
@@ -75,6 +78,15 @@ describe('the big Kitchen at the turned camera', () => {
       }
     }
   }, 240000);
+
+  it('leaves nothing free to take that the things in front of it hide almost wholly', () => {
+    for (const { stop } of stops) {
+      const lv = Level.fromSpec(stop.spec);
+      const all = lv.pile.items();
+      const free = all.filter((it) => lv.pile.blockersOf(it.id).length === 0);
+      for (const it of free) expect(shownShare(it, all, []), `${it.kind} at ${it.x.toFixed(2)},${it.y.toFixed(2)}`).toBeGreaterThanOrEqual(0.2);
+    }
+  });
 
   it('shows turned things as drawn: not leaned, flipped or squashed', () => {
     const turned = stops.flatMap(({ stop }) => stop.spec.items.filter((it) => it.look?.startsWith('turned_')));

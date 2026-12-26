@@ -1,4 +1,4 @@
-import { hiddenByFurniture } from '../core/Occlusion';
+import { hiddenByFurniture, shownShare } from '../core/Occlusion';
 import { Item, ItemData } from '../core/Item';
 import { ItemCatalog } from '../core/ItemCatalog';
 import { FurnitureData, Level, ROOM_W } from '../core/Level';
@@ -160,6 +160,8 @@ export function buildSceneStop(
     search?: boolean;
     /** How high up the frame things may be drawn, when not `ROOM_BOX.top`: just under the shelf, for a room drawn for it. */
     top?: number;
+    /** The least of itself a thing must show past the things drawn in front of it, or it is left out. */
+    leastShown?: number;
   } = {},
 ): SceneStop {
   const rng = Rng.fromString(`v${GENERATOR_VERSION}:${seed}`);
@@ -311,7 +313,7 @@ function fill(
   slots: readonly ComposedSlot[],
   catalog: ItemCatalog,
   artOf: (kind: string) => SpriteArt,
-  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; angled?: FurnitureData[]; below?: number; width?: number; search?: unknown; top?: number },
+  opts: { sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; angled?: FurnitureData[]; below?: number; width?: number; search?: unknown; top?: number; leastShown?: number },
   rng: Rng,
 ): { items: Item[]; kept: ComposedSlot[] } {
   // One size per kind, whatever slot it fills; the kind drawn in a slot keeps the size it was drawn at.
@@ -384,6 +386,18 @@ function fill(
     keep = keep.filter((p) =>
       p.s.on !== undefined ? kept.has(bySlot.get(p.s.on)!) : p.s.layer < 2 || restsOn(p).filter((o) => kept.has(o)).every((o) => HOLDERS.includes(o.it.kind)),
     );
+  }
+  // Nothing left in that the things standing in front of it hide almost wholly: a finger couldn't reach it.
+  // A thing in front isn't heaped on it, so it wouldn't count as covering it. Back to front, so a thing
+  // left out no longer hides another.
+  if (opts.leastShown) {
+    const zs = new Map(keep.map((p) => [p, p.s.z ?? p.s.layer * 1000 + p.s.y]));
+    const restsOnIt = new Set(keep.flatMap((o) => (o.s.on !== undefined ? [bySlot.get(o.s.on)] : restsOn(o).filter((h) => o.s.layer > h.s.layer))));
+    for (const p of [...keep].sort((a, b) => zs.get(a)! - zs.get(b)!)) {
+      if (p.s.required || restsOnIt.has(p)) continue;
+      const all = keep.map((o) => Object.assign(Object.create(o.it), { z: zs.get(o)! }));
+      if (shownShare(all[keep.indexOf(p)]!, all, []) < opts.leastShown) keep.splice(keep.indexOf(p), 1);
+    }
   }
   // Whole baskets: drop spare things from the top layers first.
   const holding = new Set<(typeof placed)[number]>();

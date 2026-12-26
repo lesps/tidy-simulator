@@ -111,7 +111,7 @@ export interface RunState {
   fitted?: { tray: number; window: number };
   /** The run's one free tool for a spotless third has been given. */
   heirloomGiven?: boolean;
-  /** Its big room is at the higher, turned camera (runs from 0.24 on); older runs keep the square-on room. */
+  /** Its big room is at the higher, turned camera (runs from 0.27 on); older runs keep the square-on room. */
   turned?: boolean;
 }
 
@@ -139,6 +139,8 @@ export const BIG_UNITS = 4;
 
 /** How hard the big room is when it is the whole run, and how much harder a second one (Long lease). */
 export const BIG_T = 0.42;
+/** The turned Kitchen leaves out things hidden behind others, so it starts this much harder to match. */
+export const TURNED_HARDER = 0.07;
 export const BIG_STEP = 0.05;
 /** The smaller cut of the room (Quick tidy) is easier for its size, so it's made this much messier on top. */
 export const SMALL_HARDER = 0.15;
@@ -363,7 +365,7 @@ export class Run {
     const ramp = n > 1 ? Math.min(stop, n - 1) / (n - 1) : 0;
     const final = stop >= n;
     const raw = this.onlyBig
-      ? Math.min(1, Math.max(0, BIG_T + BIG_STEP * stop + this.config.hardness + (this.state.small ? SMALL_HARDER : 0)))
+      ? Math.min(1, Math.max(0, BIG_T + (this.state.turned ? TURNED_HARDER : 0) + BIG_STEP * stop + this.config.hardness + (this.state.small ? SMALL_HARDER : 0)))
       : Math.min(1, Math.max(0, 0.05 + 0.5 * ramp + this.config.hardness + this.tagAt(stop).hardness + (final ? 0.12 : 0)));
     // A first run stays easy all the way through: the same climb, at half the height.
     const t = this.state.gentle ? Math.max(0, raw * 0.5) : raw;
