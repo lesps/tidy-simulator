@@ -55,6 +55,8 @@ const HOP = 6;
 const HOP_LEAN = 0.07;
 /** How many things' pictures are made ahead in one frame. */
 const BAKES_A_FRAME = 2;
+/** How far the hinted thing swells. */
+const HINT_SWELL = 0.1;
 /** How much larger a thing is under the finger. */
 const PRESSED = 1.08;
 /** A choice card beside a lifted item: wide enough for a basket's three slots, tall enough for a thumb. */
@@ -954,9 +956,10 @@ export class BoardView {
     const alpha = ctx.globalAlpha;
     const edge = this.sign.edge(id, this.now);
     const hint = this.hintId === id;
+    // The hinted thing swells and settles, so it's found at the edge of the eye too.
+    if (hint && !this.calm && !this.still) grown *= 1 + HINT_SWELL * (0.5 + 0.5 * Math.sin(this.now * 5));
     if (edge > 0 || hint) {
-      const pulse = this.calm || this.still ? 1 : 0.5 + 0.5 * Math.sin(this.now * 6);
-      ctx.globalAlpha = alpha * (edge > 0 ? edge : 0.6 + 0.4 * pulse);
+      ctx.globalAlpha = alpha * (edge > 0 ? edge : 1);
       if (edge > 0) sprite.drawEdge(ctx, scale, 'on', ON_IT, grown);
       else sprite.drawEdge(ctx, scale, 'hint', HINT_EDGE, grown);
       ctx.globalAlpha = alpha;
