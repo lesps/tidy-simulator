@@ -7,7 +7,7 @@ import type { Point } from './Layout';
  */
 export const ZOOM_MOST = 2;
 
-/** The part of the screen the room shows through: today's view of it never moves for a zoom. */
+/** The part of the screen the room shows through, or a rect in today's view of the room. */
 export interface ZoomBox {
   left: number;
   top: number;
@@ -17,18 +17,24 @@ export interface ZoomBox {
 
 /**
  * The room's zoom: today's view scaled by `z` and moved by (`tx`, `ty`) on screen. Everything the room
- * draws goes through it; the baskets, tray and buttons don't. A zoomed view always lies inside today's
- * view: a pan past its edge is handed back for the room's own camera to move.
+ * draws goes through it; the baskets, tray and buttons don't. Zoomed in or out, the view moves about
+ * within `content` (the room's picture, in today's view), so nothing past the room shows; at today's
+ * view (`z` 1) a pan is handed back whole for the room's own camera to move, as before zoom.
  */
 export class Zoom {
   z = 1;
   tx = 0;
   ty = 0;
+  /** How far out a pinch goes: the scale at which the whole room fits (set by the board), 1 at most. */
+  least = 1;
 
-  constructor(private readonly box: ZoomBox) {}
+  constructor(
+    private readonly box: ZoomBox,
+    private readonly content: () => ZoomBox = () => box,
+  ) {}
 
   get on(): boolean {
-    return this.z > 1.001;
+    return Math.abs(this.z - 1) > 0.001;
   }
 
   /** Where a point on screen is in today's view of the room. */
@@ -51,9 +57,20 @@ export class Zoom {
     const m0 = { x: (was[0].x + was[1].x) / 2, y: (was[0].y + was[1].y) / 2 };
     const m1 = { x: (now[0].x + now[1].x) / 2, y: (now[0].y + now[1].y) / 2 };
     const under = this.toRoom(m0);
-    this.z = d0 > 1 ? Math.min(ZOOM_MOST, Math.max(1, (this.z * d1) / d0)) : this.z;
-    if (!this.on) this.z = 1;
+    this.z = d0 > 1 ? Math.min(ZOOM_MOST, Math.max(Math.min(1, this.least), (this.z * d1) / d0)) : this.z;
     return this.place(m1.x - under.x * this.z, m1.y - under.y * this.z);
+  }
+
+  /** Keeps the view inside the room as the room's camera moves under it. */
+  clamp(): void {
+    this.place(this.tx, this.ty);
+  }
+
+  /** The whole room's middle in the box's middle, at scale z. */
+  centre(z: number, room: ZoomBox): void {
+    this.z = Math.min(ZOOM_MOST, Math.max(Math.min(1, this.least), z));
+    const b = this.box;
+    this.place((b.left + b.right) / 2 - ((room.left + room.right) / 2) * this.z, (b.top + b.bottom) / 2 - ((room.top + room.bottom) / 2) * this.z);
   }
 
   /**
@@ -65,10 +82,18 @@ export class Zoom {
     return this.place(this.tx + dx, this.ty + dy);
   }
 
-  reset(): void {
+  /**
+   * Back to today's view, keeping what's under `at` (the box's middle unless given) where it is: returns
+   * how far the room's camera has to move for that, in today's view's points.
+   */
+  reset(at?: Point): Point {
+    const b = this.box;
+    const p = at ?? { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2 };
+    const r = this.toRoom(p);
     this.z = 1;
     this.tx = 0;
     this.ty = 0;
+    return { x: r.x - p.x, y: r.y - p.y };
   }
 
   /** Draws what follows as the zoomed room. */
@@ -78,11 +103,19 @@ export class Zoom {
 
   private place(tx: number, ty: number): Point {
     const b = this.box;
-    const x = Math.min(b.left * (1 - this.z), Math.max(b.right * (1 - this.z), tx));
-    const y = Math.min(b.top * (1 - this.z), Math.max(b.bottom * (1 - this.z), ty));
-    const over = { x: (x - tx) / this.z, y: (y - ty) / this.z };
-    this.tx = x;
-    this.ty = y;
-    return { x: over.x + 0, y: over.y + 0 };
+    const z = this.z;
+    if (!this.on) {
+      // Today's view: the camera does all the moving.
+      this.tx = 0;
+      this.ty = 0;
+      return { x: -tx + 0, y: -ty + 0 };
+    }
+    const c = this.content();
+    // Per side: a room wider than the box keeps the box covered; a narrower one sits in its middle.
+    const fit = (t: number, lo: number, hi: number, clo: number, chi: number) =>
+      (chi - clo) * z >= hi - lo ? Math.min(lo - clo * z, Math.max(hi - chi * z, t)) : (lo + hi) / 2 - ((clo + chi) / 2) * z;
+    this.tx = fit(tx, b.left, b.right, c.left, c.right);
+    this.ty = fit(ty, b.top, b.bottom, c.top, c.bottom);
+    return { x: 0, y: 0 };
   }
 }

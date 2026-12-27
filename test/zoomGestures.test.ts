@@ -196,4 +196,74 @@ describe('pinch to zoom in the room', () => {
     frame(g, 10);
     expect(g.board.zoom.z).toBe(z);
   });
+
+  it('pinched out, the whole room fits between the shelf and the tray, and no further', async () => {
+    const { g } = await kitchen();
+    for (let k = 0; k < 4; k++) {
+      down(g, 1, { x: 60, y: 340 });
+      down(g, 2, { x: 300, y: 340 });
+      move(g, 1, { x: 170, y: 340 });
+      move(g, 2, { x: 190, y: 340 });
+      up(g, 1, { x: 170, y: 340 });
+      up(g, 2, { x: 190, y: 340 });
+      frame(g, 2);
+    }
+    const b = g.board;
+    expect(b.zoom.z).toBeCloseTo(b.wholeRoomZoom(), 5);
+    expect(b.zoom.z).toBeLessThan(0.7);
+    const a = b.playArea();
+    const tl = b.zoom.toScreen({ x: a.left, y: a.top });
+    const br = b.zoom.toScreen({ x: a.right, y: a.bottom });
+    expect(tl.x).toBeGreaterThanOrEqual(-0.5);
+    expect(br.x).toBeLessThanOrEqual(360.5);
+    expect(tl.y).toBeGreaterThanOrEqual(ROOM_WINDOW.top - 0.5);
+    expect(br.y).toBeLessThanOrEqual(ROOM_WINDOW.bottom + 0.5);
+    // Nothing past the room's picture shows.
+    const p = b.roomPicture();
+    expect(b.zoom.toScreen({ x: p.left, y: p.top }).x).toBeLessThanOrEqual(0.5);
+    expect(b.zoom.toScreen({ x: p.right, y: p.bottom }).x).toBeGreaterThanOrEqual(359.5);
+    expect(b.zoom.toScreen({ x: p.left, y: p.top }).y).toBeLessThanOrEqual(ROOM_WINDOW.top + 0.5);
+    expect(b.zoom.toScreen({ x: p.right, y: p.bottom }).y).toBeGreaterThanOrEqual(ROOM_WINDOW.bottom - 0.5);
+  });
+
+  it('two taps on an empty spot show the whole room; then a tap anywhere goes in to today’s view there, and puts nothing away', async () => {
+    const { g } = await kitchen();
+    const p = emptySpot(g);
+    tap(g, p);
+    frame(g, 1);
+    tap(g, p);
+    frame(g, 2);
+    expect(g.board.zoom.z).toBeCloseTo(g.board.wholeRoomZoom(), 5);
+    const before = state(g);
+    const it = g.level.pile.freeItems().find((x: Any) => {
+      const s = g.board.itemPoint(x);
+      return s.x > 40 && s.x < 320 && s.y > ROOM_WINDOW.top + 40 && s.y < 520 && g.board.targetAt(s)?.id === x.id;
+    });
+    const at = g.board.itemPoint(it);
+    tap(g, at);
+    frame(g, 6);
+    expect(g.board.zoom.on).toBe(false);
+    expect(state(g)).toEqual(before);
+    // The thing tapped is in view at today's size, under the finger unless the room's edge was in the way.
+    const now = g.board.itemPoint(g.level.pile.get(it.id));
+    expect(now.x).toBeGreaterThan(0);
+    expect(now.x).toBeLessThan(360);
+    expect(now.y).toBeGreaterThan(ROOM_WINDOW.top);
+    expect(now.y).toBeLessThan(ROOM_WINDOW.bottom + g.level.below);
+  });
+
+  it('zoomed right out, a drag from a thing only moves the room', async () => {
+    const { g } = await kitchen();
+    g.board.showWholeRoom();
+    frame(g, 2);
+    const before = state(g);
+    const it = g.level.pile.freeItems()[0];
+    const at = g.board.itemPoint(it);
+    down(g, 1, at);
+    move(g, 1, { x: at.x + 20, y: at.y - 30 });
+    expect(g.board.drag).toBeFalsy();
+    up(g, 1, { x: at.x + 20, y: at.y - 30 });
+    frame(g, 4);
+    expect(state(g)).toEqual(before);
+  });
 });
