@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.2 (2026-12-27)
+
+- Carrying a thing is easy: a free thing lifts the moment it's touched, and moving about 8 points picks it up, with no hold. It rides a little above the finger. Anywhere over the shelf counts for the basket nearest across, and the whole tray strip counts as the tray; whichever it would go to lights up while it's over it. Let go over the room, it goes back for free, and a carry let go near where it began counts as a tap.
+- A flick that only passes over the tray or a basket puts the thing back: it goes in only if the finger was slow or rested there.
+- A drag that starts anywhere else (a covered thing, furniture, the floor) moves the room, as do two fingers, wherever they land. About one drag in five that's meant to look around starts on a free thing; that one lifts it, and letting go puts it back.
+
 ## 0.36.1 (2026-12-27)
 
 - Fixed: taps, drags and pinches in the room could stop working partway through a run. When the phone took a finger away (an edge swipe, a notification, a third finger), the room kept counting that finger as down, so every touch after it was taken for the second finger of a pinch. Now a cancelled finger is let go, the first finger of every new touch starts from nothing, and putting the app away lets go of every finger. A test throws long random runs of touches at the room (cancels, lifts that never arrive, up to five fingers) and checks that a tap, a drag and a pinch still work after each.

@@ -93,8 +93,11 @@ export interface PickerSpot {
 
 export interface Drag {
   kind: string;
+  /** Where the finger is. */
   at: Point;
   size: number;
+  /** How far above the finger the thing rides, so the finger never hides it. */
+  lift?: number;
 }
 
 /**
@@ -124,6 +127,8 @@ export class BoardView {
   private faceShown = new Map<number, boolean>();
   private faceShownFor = -1;
   drag: Drag | null = null;
+  /** What a carried thing would go to if let go now, lit while it's over it. */
+  dropTarget: number | 'tray' | null = null;
   /** The room's pinch zoom: the room, its furniture and its things draw through it; the shelf and tray don't. */
   readonly zoom = new Zoom({ left: 0, top: BAND_TOP, right: VIEW_W, bottom: BAND_BOTTOM });
   /** Until this time the top layer is see-through (the Peek tool). */
@@ -701,6 +706,21 @@ export class BoardView {
     return best;
   }
 
+  /** The open basket nearest across to x: anywhere over the shelf counts for one. */
+  nearestBasket(x: number): number | null {
+    let best: number | null = null;
+    let bestDx = Infinity;
+    for (const b of this.rowBaskets()) {
+      if (b.isFull) continue;
+      const dx = Math.abs(x - this.basketX(b.id));
+      if (dx < bestDx) {
+        bestDx = dx;
+        best = b.id;
+      }
+    }
+    return best;
+  }
+
   /**
    * Seen beside the lifted item: one card per basket that wants it, in the baskets' order, so the
    * choice is a short tap away from where the finger already is instead of a reach to the top.
@@ -742,10 +762,12 @@ export class BoardView {
       ctx.save();
       ctx.translate(0, -this.away * (ROOM_WINDOW.top + this.bleed.top + 24));
       this.drawBaskets(ctx);
+      if (typeof this.dropTarget === 'number') this.drawGlow(ctx, this.basketX(this.dropTarget), this.layout.basketBaseY - 18, this.layout.basketGap * 0.42);
       ctx.restore();
       ctx.save();
       ctx.translate(0, this.away * 190);
       this.drawTray(ctx);
+      if (this.dropTarget === 'tray') this.drawTrayGlow(ctx);
       ctx.restore();
     }
     for (const f of this.animator.all()) {
@@ -770,8 +792,9 @@ export class BoardView {
     if (this.drag) {
       const d = this.drag;
       const s = this.assets.get(d.kind);
-      this.drawShadow(ctx, d.at.x + 4, d.at.y + 10, d.size / 2);
-      s.draw(ctx, d.at.x, d.at.y, s.fit(d.size * 1.1));
+      const y = d.at.y - (d.lift ?? 0);
+      this.drawShadow(ctx, d.at.x + 4, y + 10, d.size / 2);
+      s.draw(ctx, d.at.x, y, s.fit(d.size * 1.1));
     }
   }
 
@@ -913,6 +936,16 @@ export class BoardView {
     ctx.beginPath();
     ctx.ellipse(x + 2, y + r * 0.55, r * 0.75, r * 0.28, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  /** The tray lit while a carried thing is over it. */
+  private drawTrayGlow(ctx: CanvasRenderingContext2D): void {
+    const pulse = 0.5 + 0.5 * Math.sin(this.now * 6);
+    ctx.strokeStyle = `rgba(255, 236, 140, ${0.6 + 0.4 * pulse})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(TRAY_X - 2, TRAY_TOP - 2, VIEW_W - TRAY_X * 2 + 4, TRAY_H + 4, 16);
+    ctx.stroke();
   }
 
   private drawGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
