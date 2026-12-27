@@ -462,8 +462,9 @@ export class BoardView {
     return this.layout.radiusPx(item.r) * 2;
   }
 
-  itemScale(item: { kind: string; r: number }): number {
-    const sprite = this.assets.get(item.kind);
+  /** A thing's radius is measured on the picture it's drawn as (its `look`, where it has one), so it's sized by that picture's footprint. */
+  itemScale(item: { kind: string; r: number; look?: string }): number {
+    const sprite = this.assets.get(item.look ?? item.kind);
     return this.layout.radiusPx(item.r) / sprite.footprint;
   }
 
