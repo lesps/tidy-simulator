@@ -48,7 +48,7 @@ describe('a run in a dealt Kitchen', () => {
   });
 
   it('is the same room when the run is saved and opened again', () => {
-    const r = run({ recent: { days: ['baking'], scenes: ['mixing'], places: ['table.top.0.52|mixing'] } });
+    const r = run({ recent: { days: ['baking'], rooms: [['mixing']], places: ['table.top.0.52|mixing'], loud: [['carrots']] } });
     const back = Run.fromState(JSON.parse(JSON.stringify(r.toState())), known)!;
     expect(back.bigShape()).toEqual(r.bigShape());
     expect(build(back).spec).toEqual(build(r).spec);
@@ -77,7 +77,7 @@ describe('a run in a dealt Kitchen', () => {
 });
 
 describe('what was dealt lately, in the save', () => {
-  const recent = { days: ['rainy'], scenes: ['den'], places: ['floor.rug.1.2|den'] };
+  const recent = { days: ['rainy'], rooms: [['den']], places: ['floor.rug.1.2|den'], loud: [[]] };
   it('lasts between runs and cleans up what it can’t read', () => {
     const store = new MemoryStore();
     const m = new Meta(store);

@@ -61,3 +61,26 @@ export function samePlaces(a: readonly Seen[], b: readonly Seen[], sort: (kind: 
   }
   return { share: where.length / Math.max(1, places), where };
 }
+
+/**
+ * Groups in one room that a player would know again from another, wherever in the room they lie: a thing with
+ * three or more close by, most of them of the same sort and in the same arrangement (or its mirror image)
+ * around it as around one like it there. Says where in `b`, and what share of its groups that is.
+ */
+export function sameGroups(a: readonly Seen[], b: readonly Seen[], sort: (kind: string) => string = (k) => k): { share: number; where: { x: number; y: number }[] } {
+  const [WIDE, NEAR, FEW] = [54, 13, 3];
+  const around = (r: readonly Seen[]) => r.map((t) => ({ t, near: r.filter((o) => o !== t && Math.hypot(o.x - t.x, o.y - t.y) < WIDE) })).filter((g) => g.near.length >= FEW);
+  const was = around(a);
+  const now = around(b);
+  const alike = (g: (typeof now)[number], h: (typeof now)[number], m: 1 | -1): boolean => {
+    const left = [...h.near];
+    let same = 0;
+    for (const o of g.near) {
+      const i = left.findIndex((q) => sort(q.kind) === sort(o.kind) && Math.hypot((q.x - h.t.x) * m - (o.x - g.t.x), q.y - h.t.y - (o.y - g.t.y)) < NEAR);
+      if (i >= 0) { left.splice(i, 1); same++; }
+    }
+    return same >= FEW && same / Math.max(g.near.length, h.near.length) >= 0.6;
+  };
+  const where = now.filter((g) => was.some((h) => sort(h.t.kind) === sort(g.t.kind) && (alike(g, h, 1) || alike(g, h, -1)))).map((g) => ({ x: g.t.x, y: g.t.y }));
+  return { share: where.length / Math.max(1, now.length), where };
+}

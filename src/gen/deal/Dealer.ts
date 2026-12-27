@@ -26,6 +26,8 @@ export interface RoomDeck {
   days: readonly Day[];
   /** How many of a thing the house has, where not plenty: one kettle, a couple of whisks. */
   owned: Readonly<Record<string, number>>;
+  /** Big, bright or odd things a player remembers a room by: once in a room, one sits out the next few (`KEPT.loud`). */
+  loud: readonly string[];
   /** Where people walk, as a line over the floor: kept clear in a calm room, trodden over in a chaotic one. */
   way: readonly (readonly [number, number])[];
   /** How many things a calm and a chaotic room hold. */
@@ -44,6 +46,9 @@ export interface Ask {
   day?: string;
 }
 export interface Dealt { ask: Ask; day: Day; hands: { scene: string; level: number; spot: string }[]; things: Thing[]; room: Room }
+
+/** The odds of a scene dealt one, two, three, four and five rooms ago against a fresh one's. */
+const AWAY = [1e-7, 1e-6, 1e-4, 0.02, 0.2];
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -87,15 +92,30 @@ export class Dealer {
   private weight(s: Scene, day: Day, ask: Ask, spot?: Spot): number {
     // A messier room had a longer day: other things happened in it too.
     const other = Math.max(0, ask.mess - 0.45) * 1.6;
-    if (!s.threads.some((t) => day.order.includes(t)) && !other) return 0;
-    const base = s.threads.includes(day.lead) ? 6 : s.threads.some((t) => day.order.includes(t)) ? 2 : other;
-    const seen = ask.recent?.scenes.lastIndexOf(s.id) ?? -1;
-    const n = ask.recent?.scenes.length ?? 0;
-    // Dealt in the last room: only when nothing else fits. Then slowly back to its usual odds.
-    const age = n - 1 - seen;
+    const fits = s.threads.some((t) => day.order.includes(t));
+    // One from another kind of day is still better than one the player has just put away.
+    const base = s.threads.includes(day.lead) ? 6 : fits ? 2 : Math.max(0.05, other);
     // Never back in the place it had in the last few rooms, unless nothing else fits there.
     const back = spot && ask.recent?.places.includes(`${spot.key}|${s.id}`) ? 0.002 : 1;
-    return back * (seen < 0 ? base : base * Math.min(1, age < 30 ? 0.03 : 0.1 + (age - 30) / 40));
+    const out = this.sitsOut(ask);
+    const dull = s.spec.beats[0].some((q) => out.includes(q.kind) && !q.or) ? 1e-4 : 1;
+    return base * back * dull * (AWAY[this.ago(s, ask) - 1] ?? 1);
+  }
+
+  /** How many rooms ago a scene was dealt: 1 for the last one, 0 for not lately. */
+  private ago(s: Scene, ask: Ask): number {
+    return [...(ask.recent?.rooms ?? [])].reverse().findIndex((r) => r.includes(s.id)) + 1;
+  }
+
+  private sitsOut(ask: Ask): string[] {
+    return ask.recent?.loud.flat() ?? [];
+  }
+
+  /** Mostly the way its scene has it; on the floor any way round, on a top now and then the other way about. */
+  private turn(rng: Rng, s: Scene, spot: Spot): number {
+    const roll = rng.next();
+    if (spot.host === 'floor') return s.spec.prop ? (roll - 0.5) * 0.7 : roll * Math.PI * 2;
+    return (spot.host === 'table' || spot.host === 'worktop') && roll < 0.5 ? Math.PI : 0;
   }
 
   /** Whether a scene's calm version has the height it needs there. */
@@ -134,14 +154,14 @@ export class Dealer {
     const take = (spot: Spot, scene: Scene | undefined) => {
       if (!scene) return;
       used.add(scene.id);
-      hands.push({ scene, spot: this.shifted(rng, spot), ...this.levels(rng, scene, day, mess), mirror: rng.chance(0.5), when: this.when(scene, day) });
+      hands.push({ scene, spot: this.shifted(rng, spot), ...this.levels(rng, scene, day, mess), mirror: rng.chance(0.5), turn: this.turn(rng, scene, spot), when: this.when(scene, day) });
     };
     const fits = (host: Host, spot?: Spot) => this.from.scenes.filter((s) => !used.has(s.id) && s.fits(host) && (!spot || this.stands(s, spot)));
     // What the room is about, on the table first; a second one overlaps it once the room is messier.
     const by = (h: Host) => rng.shuffle(spots.filter((s) => s.host === h));
     const tables = by('table');
     tables.slice(0, mess < 0.25 ? 2 : 3).forEach((s, i) => {
-      const lead = fits('table').filter((x) => x.threads.includes(day.lead));
+      const lead = fits('table').filter((x) => x.threads.includes(day.lead) && !this.ago(x, ask));
       take(s, this.draw(rng, i === 0 && lead.length ? lead : fits('table'), day, ask, s));
     });
     for (const s of by('hob')) take(s, this.draw(rng, fits('hob'), day, ask, s));
@@ -184,7 +204,7 @@ export class Dealer {
     const spots = rng.shuffle(anew.length ? anew : near);
     const clear = (s: Spot) => Math.min(1e9, ...taken.map((h) => Math.hypot(h.spot.x - s.x, h.spot.y - s.y)));
     const spot = spots.find((s) => clear(s) > gap) ?? (mess > 0.5 ? spots.sort((a, b) => clear(b) - clear(a))[0] : undefined);
-    return spot && { scene, spot: this.shifted(rng, spot), ...this.levels(rng, scene, day, mess), mirror: rng.chance(0.5), when: this.when(scene, day) };
+    return spot && { scene, spot: this.shifted(rng, spot), ...this.levels(rng, scene, day, mess), mirror: rng.chance(0.5), turn: this.turn(rng, scene, spot), when: this.when(scene, day) };
   }
 
   private another(rng: Rng, day: Day, mess: number, hands: readonly Hand[], ask: Ask): Hand | undefined {
@@ -195,7 +215,7 @@ export class Dealer {
     if (open.length && rng.chance(0.6 - mess * 0.3)) {
       const spot = open[0]!;
       const scene = this.draw(rng, this.from.scenes.filter((s) => !used.has(s.id) && s.fits(spot.host) && this.stands(s, spot)), day, ask, spot);
-      if (scene) return { scene, spot: this.shifted(rng, spot), ...this.levels(rng, scene, day, mess), mirror: rng.chance(0.5), when: this.when(scene, day) };
+      if (scene) return { scene, spot: this.shifted(rng, spot), ...this.levels(rng, scene, day, mess), mirror: rng.chance(0.5), turn: this.turn(rng, scene, spot), when: this.when(scene, day) };
     }
     return this.floorHand(rng, room, day, mess, hands, ask);
   }
@@ -213,7 +233,7 @@ export class Dealer {
       }
       return 0;
     };
-    const st = new Stager(room, this.kinds, this.from.owned, way);
+    const st = new Stager(room, this.kinds, { ...this.from.owned, ...Object.fromEntries(this.sitsOut(ask).map((k) => [k, 0])) }, way);
     // Each scene draws its own chance from its name, so adding one doesn't reshuffle the others.
     for (const h of [...hands].sort((a, b) => a.when - b.when || (a.scene.id < b.scene.id ? -1 : 1))) st.stage(h, Rng.fromString(`${ask.seed}:${h.scene.id}:${h.spot.key}`));
     return { room, things: st.things };
@@ -223,8 +243,9 @@ export class Dealer {
   remember(was: Recent | undefined, d: Dealt): Recent {
     return {
       days: [...(was?.days ?? []), d.day.id].slice(-KEPT.days),
-      scenes: [...(was?.scenes ?? []), ...d.hands.map((h) => h.scene)].slice(-KEPT.scenes),
+      rooms: [...(was?.rooms ?? []), d.hands.map((h) => h.scene)].slice(-KEPT.rooms),
       places: [...(was?.places ?? []), ...d.hands.map((h) => `${h.spot}|${h.scene}`)].slice(-KEPT.places),
+      loud: [...(was?.loud ?? []), this.from.loud.filter((k) => d.things.some((t) => t.kind === k))].slice(-KEPT.loud),
     };
   }
 
