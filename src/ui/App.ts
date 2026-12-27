@@ -129,15 +129,22 @@ export class App {
     addEventListener('resize', () => this.resize());
     const c = this.canvas;
     const active = () => (this.loading !== null ? null : this.screen);
+    // Each point carries its finger's id, so the room can tell two fingers (a pinch) from one.
+    const at = (e: PointerEvent) => ({ ...this.toView(e), id: e.pointerId });
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture(e.pointerId);
       this.sfx.unlock();
-      active()?.pointerDown(this.toView(e));
+      active()?.pointerDown(at(e));
     });
-    c.addEventListener('pointermove', (e) => active()?.pointerMove(this.toView(e)));
-    c.addEventListener('pointerup', (e) => active()?.pointerUp(this.toView(e)));
+    c.addEventListener('pointermove', (e) => active()?.pointerMove(at(e)));
+    c.addEventListener('pointerup', (e) => active()?.pointerUp(at(e)));
     // Treat a cancelled press as one that slid away, so it never counts as a tap.
-    c.addEventListener('pointercancel', () => active()?.pointerMove({ x: -1e4, y: -1e4 }));
+    c.addEventListener('pointercancel', (e) => active()?.pointerMove({ x: -1e4, y: -1e4, id: e.pointerId } as Point));
+    // The game's own pinch zooms the room, never the page: Safari's page zoom ignores the viewport's ban.
+    const still = (e: Event) => e.preventDefault();
+    for (const name of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(name, still, { passive: false } as AddEventListenerOptions);
+    document.addEventListener('touchmove', (e) => (e as TouchEvent).touches.length > 1 && e.preventDefault(), { passive: false });
+    document.addEventListener('dblclick', still, { passive: false });
     // Phones close apps without warning; save on the way out as well as after every move.
     const flush = () => this.screen?.persist?.();
     addEventListener('pagehide', flush);
