@@ -6,6 +6,8 @@ export interface RunConfig {
   stops: number;
   /** Added to every stop's difficulty (0..1 scale). */
   hardness: number;
+  /** Added to how messy a dealt Kitchen is (0 calm to 1 chaotic). */
+  mess: number;
   shopOffers: number;
   /** Added to every price in the shop. */
   priceBump: number;
@@ -23,6 +25,7 @@ export interface RunConfig {
 export const BASE_CONFIG: RunConfig = {
   stops: 5,
   hardness: 0,
+  mess: 0,
   shopOffers: 3,
   priceBump: 0,
   lives: 0,

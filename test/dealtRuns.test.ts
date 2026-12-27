@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { Level } from '../src/core/Level';
+import { TURNED_SET } from '../src/data/kitchenAngled';
+import { KITCHEN } from '../src/data/rooms';
+import { TOOLS } from '../src/data/tools';
+import { buildBigStop } from '../src/gen/BigStop';
+import { Meta } from '../src/meta/Meta';
+import { MemoryStore } from '../src/meta/Store';
+import { MESS, Run, type RunSetup } from '../src/run/Run';
+
+const man = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
+const art = (k: string) => man.items[k] ?? {};
+const setup: RunSetup = { seed: 'dealt', trinkets: [], perk: null, areas: KITCHEN.areas, pool: TOOLS.map((t) => t.id), big: 'kitchen:counter', only: true, plans: ['a', 'b', 'c'], turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, dealt: true };
+const run = (more: Partial<RunSetup> = {}) => Run.start({ ...setup, ...more });
+const build = (r: Run) => buildBigStop(r.seedFor(), r.profileFor(), art, r.bigShape());
+const known = new Set(KITCHEN.areas.map((a) => a.id));
+
+describe('a run in a dealt Kitchen', () => {
+  it('starts calm for a first run, messy for an ordinary one, and messier with house rules that mess it up', () => {
+    expect(run({ gentle: true }).messFor()).toBe(MESS.first);
+    expect(run().messFor()).toBe(MESS.plain);
+    for (const id of ['deep_clean', 'quick_tidy', 'look_alikes']) expect(run({ trinkets: [id] }).messFor(), id).toBeGreaterThan(MESS.plain);
+    expect(run({ spring: 40 }).messFor()).toBeLessThanOrEqual(1);
+  });
+
+  it('has a messier second Kitchen with Long lease', () => {
+    const r = run({ trinkets: ['long_lease'] });
+    expect(r.stopCount).toBe(2);
+    expect(r.messFor(1)).toBeGreaterThan(r.messFor(0));
+  });
+
+  it('is about half as long as the art side’s plans, with three baskets on show and a tray of 5', () => {
+    const s = build(run()).spec;
+    const n = Level.fromSpec(s).pile.items().length;
+    expect(n).toBeGreaterThan(115);
+    expect(n).toBeLessThan(150);
+    expect(s.window).toBe(3);
+    expect(s.trayCapacity).toBe(5);
+    expect(s.parts).toHaveLength(2);
+  });
+
+  it('is one sitting for a first run, with no shop in the middle', () => {
+    const s = build(run({ gentle: true })).spec;
+    expect(Level.fromSpec(s).pile.items().length).toBeLessThan(80);
+    expect(s.parts ?? []).toHaveLength(0);
+  });
+
+  it('is the same room when the run is saved and opened again', () => {
+    const r = run({ recent: { days: ['baking'], scenes: ['mixing'], places: ['table.top.0.52|mixing'] } });
+    const back = Run.fromState(JSON.parse(JSON.stringify(r.toState())), known)!;
+    expect(back.bigShape()).toEqual(r.bigShape());
+    expect(build(back).spec).toEqual(build(r).spec);
+  });
+
+  it('remembers what was dealt, for the next Kitchen', () => {
+    const r = run({ trinkets: ['long_lease'] });
+    const first = build(r);
+    expect(first.dealt!.days).toHaveLength(1);
+    r.noteDealt(first.dealt);
+    expect(r.bigShape(1).deal!.recent).toEqual(first.dealt);
+  });
+
+  it('leaves a run from before it on the art side’s plans', () => {
+    const old = JSON.parse(JSON.stringify(run({ dealt: false }).toState()));
+    expect(old.dealt).toBeUndefined();
+    expect(Run.fromState(old, known)!.bigShape().deal).toBeUndefined();
+  });
+});
+
+describe('what was dealt lately, in the save', () => {
+  const recent = { days: ['rainy'], scenes: ['den'], places: ['floor.rug.1.2|den'] };
+  it('lasts between runs and cleans up what it can’t read', () => {
+    const store = new MemoryStore();
+    const m = new Meta(store);
+    expect(m.data.dealt).toBeUndefined();
+    m.data.dealt = recent;
+    m.save();
+    expect(new Meta(store).data.dealt).toEqual(recent);
+    expect(Meta.clean({ dealt: { days: 3 } }).dealt).toBeUndefined();
+    expect(Meta.clean({ dealt: { ...recent, days: ['rainy', 4] } }).dealt).toEqual(recent);
+  });
+});

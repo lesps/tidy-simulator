@@ -7,6 +7,7 @@ import type { AngledSet } from '../AngledStop';
 import { Rng } from '../Rng';
 import { drawOrder } from './DrawOrder';
 import type { Kinds } from './Kinds';
+import { KEPT, type Recent } from './Recent';
 import { Room, type Spot } from './Room';
 import { BEATS, type Host, type Scene, type Thread } from './Scene';
 import { type Hand, Stager, type Thing } from './Stager';
@@ -42,16 +43,6 @@ export interface Ask {
   recent?: Recent;
   day?: string;
 }
-/** What the last rooms were dealt, oldest first, kept with the player's save. */
-export interface Recent {
-  days: string[];
-  scenes: string[];
-  /** Which scene was where, as `place|scene`. */
-  places: string[];
-}
-/** How much of that is kept: about the last two rooms' scenes, and where they were for the last eight. */
-const KEPT = { days: 5, scenes: 60, places: 240 };
-
 export interface Dealt { ask: Ask; day: Day; hands: { scene: string; level: number; spot: string }[]; things: Thing[]; room: Room }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

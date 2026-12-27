@@ -2,6 +2,8 @@ import { perkById } from '../data/perks';
 import { MAX_LIVES, StopTag, stopTag, YARD_SALE } from '../data/route';
 import { toolById, TOOLS } from '../data/tools';
 import { trinketById } from '../data/trinkets';
+import type { BigStopShape } from '../gen/BigStop';
+import { type Recent, readRecent } from '../gen/deal/Recent';
 import { DifficultyCurve, DifficultyProfile } from '../gen/DifficultyCurve';
 import { LevelSpec } from '../gen/LevelGenerator';
 import { Rng } from '../gen/Rng';
@@ -121,6 +123,10 @@ export interface RunState {
   singles?: boolean;
   /** Covered is what the eye sees (runs from 0.38 on); older runs keep the rule they began with. */
   eye?: boolean;
+  /** Its Kitchens are dealt from the deck of scenes (runs from 0.44 on); older runs keep the art side's plans. */
+  dealt?: boolean;
+  /** What was dealt lately, for its next Kitchen to differ from. */
+  recent?: Recent;
 }
 
 export interface RunSetup {
@@ -148,6 +154,10 @@ export interface RunSetup {
   singles?: boolean;
   /** Covered is what the eye sees. */
   eye?: boolean;
+  /** Kitchens dealt from the deck of scenes. */
+  dealt?: boolean;
+  /** What was dealt lately, in earlier runs. */
+  recent?: Recent;
 }
 
 /** A big room is as long as this many short stops; a run with one has that many fewer rows less one. */
@@ -182,6 +192,13 @@ export const EYE_SLACK = 0;
  * wanted thing goes to the tray, which the old rule never asked. 0 switches back to 4. A first run keeps its 6.
  */
 export const EYE_TRAY = 1;
+/**
+ * How messy a dealt Kitchen is, 0 calm to 1 chaotic: a first run, an ordinary one, this much more for a
+ * second Kitchen (Long lease), and this much more for each point of `hardness` house rules and spring cleaning add.
+ */
+export const MESS = { first: 0.1, plain: 0.7, second: 0.15, perHardness: 1.5 };
+/** The grade a dealt Kitchen aims for before house rules: an ordinary run is easy, and house rules are where the challenge is. */
+export const DEALT_BAND: [number, number] = [0.55, 1];
 /** The stop count runs start from; house rules that add or take away stops are read against it. */
 const BASE_STOPS = 5;
 
@@ -246,6 +263,7 @@ export class Run {
       ...(only && s.turned && s.sorting ? { sorting: true } : {}),
       ...(only && s.turned && s.singles ? { singles: true } : {}),
       ...(only && s.turned && s.eye ? { eye: true } : {}),
+      ...(only && s.turned && s.dealt ? { dealt: true, ...(s.recent ? { recent: s.recent } : {}) } : {}),
     });
   }
 
@@ -295,6 +313,7 @@ export class Run {
       ...(s.turned === true && s.sorting === true ? { sorting: true } : {}),
       ...(s.turned === true && s.singles === true ? { singles: true } : {}),
       ...(s.turned === true && s.eye === true ? { eye: true } : {}),
+      ...(s.turned === true && s.dealt === true ? { dealt: true, ...recentOf(s.recent) } : {}),
     };
     if (state.level) {
       // Before 0.23.1, what was bought at a break never reached the room in progress. In a run's first big
@@ -404,6 +423,32 @@ export class Run {
     return this.state.plans?.[stop];
   }
 
+  /** How messy a dealt Kitchen is at a stop. */
+  messFor(stop = this.state.stop): number {
+    if (this.state.gentle) return MESS.first;
+    return Math.min(1, Math.max(0, MESS.plain + MESS.second * stop + MESS.perHardness * this.config.hardness + this.config.mess));
+  }
+
+  /** How the big room at a stop is made: its camera, plan, rules and, for a dealt one, the deal. */
+  bigShape(stop = this.state.stop): BigStopShape {
+    const s = this.state;
+    return {
+      plan: this.planFor(stop),
+      small: s.small,
+      turned: s.turned,
+      set: s.turnedSet,
+      categories: s.sorting,
+      singles: s.singles,
+      eye: s.eye,
+      ...(s.dealt ? { deal: { seed: this.seedFor(stop), layout: this.planFor(stop) ?? 'a', mess: this.messFor(stop), ...(s.recent ? { recent: s.recent } : {}) } } : {}),
+    };
+  }
+
+  /** Remembers what its Kitchen was dealt, so that a second one is another room. */
+  noteDealt(recent?: Recent): void {
+    if (this.state.dealt && recent) this.state.recent = recent;
+  }
+
   /** The difficulty for a stop: a ramp across the run, the final stop a step harder, then the trinkets. */
   profileFor(stop = this.state.stop): DifficultyProfile {
     const n = this.stopCount - 1;
@@ -417,7 +462,7 @@ export class Run {
     const p = curve.profileAt(t);
     // Runs keep levels short, so a stop fits in a few spare minutes.
     // A big, deep heap: more baskets and a denser pile than the curve's own, still sized for a short stop.
-    const band: [number, number] = this.state.eye ? [Math.min(1, p.targetBand[0] + EYE_BAND), Math.min(1, p.targetBand[1] + EYE_BAND)] : p.targetBand;
+    const band: [number, number] = this.state.dealt ? DEALT_BAND : this.state.eye ? [Math.min(1, p.targetBand[0] + EYE_BAND), Math.min(1, p.targetBand[1] + EYE_BAND)] : p.targetBand;
     const eye = this.state.eye ? { outOfOrder: p.outOfOrder * EYE_ORDER, traySlack: p.traySlack + EYE_SLACK, trayCapacity: p.trayCapacity + (this.state.gentle ? 0 : EYE_TRAY) } : {};
     return foldProfile(this.mods, { ...p, ...eye, targetBand: band, baskets: Math.round(10 + 16 * t), kinds: Math.min(p.kinds, Math.round(8 + 14 * t)), density: p.density * 1.25 });
   }
@@ -755,6 +800,11 @@ export function modsOf(trinkets: readonly string[], perk: string | null, spring 
   const p = perk ? perkById(perk) : undefined;
   return [...mods, ...(p ? [p] : []), ...(spring > 0 ? [springModifier(spring)] : [])];
 }
+
+const recentOf = (x: unknown): Pick<RunState, 'recent'> => {
+  const recent = readRecent(x);
+  return recent ? { recent } : {};
+};
 
 /** A saved route, kept only when every row is well formed and the path stays on it. */
 function routeOf(s: Partial<RunState>, known: ReadonlySet<string>): Pick<RunState, 'route' | 'path'> {

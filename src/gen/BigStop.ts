@@ -55,6 +55,15 @@ export const eyeCategories = (t: number): CategoryBaskets => {
   return { ...c, mid: c.mid + EYE_BASKETS.mid, most: c.most + EYE_BASKETS.most };
 };
 
+/** Things put away between one shop and the next in a dealt room: a calm one is a single sitting. */
+const THINGS_A_PART = 50;
+
+/** The baskets after which the shop opens, evenly through the room. */
+export function breaksFor(things: number, baskets: number): number[] {
+  const parts = Math.max(1, Math.round(things / THINGS_A_PART));
+  return Array.from({ length: parts - 1 }, (_, i) => Math.round((baskets * (i + 1)) / parts));
+}
+
 /** Deals tried for a room before it falls back on the art side's own plan. */
 const DEALS = 3;
 
@@ -68,7 +77,10 @@ export function buildBigStop(seed: string, profile: DifficultyProfile, artOf: (k
     for (let k = 0; k < DEALS; k++) {
       const ask = k ? { ...shape.deal, seed: `${shape.deal.seed}.${k}` } : shape.deal;
       try {
-        return buildFrom(dealer.asSet(dealer.deal(ask)), DEALT, seed, profile, artOf, shape);
+        const d = dealer.deal(ask);
+        const stop = buildFrom(dealer.asSet(d), DEALT, seed, profile, artOf, shape);
+        stop.spec.parts = breaksFor(stop.spec.items.length, stop.spec.baskets.length);
+        return { ...stop, dealt: dealer.remember(shape.deal.recent, d) };
       } catch {
         // No perfect run through this one: deal again.
       }

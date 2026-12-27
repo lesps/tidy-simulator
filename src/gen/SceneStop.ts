@@ -8,6 +8,7 @@ import { LayeredPile } from '../core/Pile';
 import { DifficultyProfile } from './DifficultyCurve';
 import { Grade, Grader } from './Grader';
 import { GENERATOR_VERSION, LevelSpec } from './LevelGenerator';
+import type { Recent } from './deal/Recent';
 import { Rng } from './Rng';
 import { replay } from './RoomRules';
 
@@ -89,6 +90,8 @@ export interface SceneStop {
   inBand: boolean;
   /** The slot each item fills, by item id. */
   slotOf: ComposedSlot[];
+  /** What to deal the next room with, when this one was dealt. */
+  dealt?: Recent;
   /** How many fillings were tried before this one. */
   attempts?: number;
 }
