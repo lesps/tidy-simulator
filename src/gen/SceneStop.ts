@@ -4,7 +4,7 @@ import { Item, ItemData } from '../core/Item';
 import { ItemCatalog } from '../core/ItemCatalog';
 import { FurnitureData, Level, ROOM_W } from '../core/Level';
 import { LIMITS } from '../run/Modifier';
-import { LayeredPile } from '../core/Pile';
+import { LayeredPile, SeenPile } from '../core/Pile';
 import { DifficultyProfile } from './DifficultyCurve';
 import { Grade, Grader } from './Grader';
 import { GENERATOR_VERSION, LevelSpec } from './LevelGenerator';
@@ -169,6 +169,8 @@ export function buildSceneStop(
     categories?: CategoryBaskets;
     /** The share of things turned into lookalikes (sorting stops only). */
     lookalikes?: number;
+    /** 'eye': covered is what the eye sees (new runs from 0.38). */
+    cover?: 'eye';
   } = {},
 ): SceneStop {
   const rng = Rng.fromString(`v${GENERATOR_VERSION}:${seed}`);
@@ -202,7 +204,7 @@ export function buildSceneStop(
     if (items.length < 6) continue;
     const k = { ...profile, trayCapacity: profile.trayCapacity + trayExtra, outOfOrder, window, traySlack };
     const opener = opts.search ? { opener: profile.t < 0.3 ? 6 : 0 } : undefined;
-    const built = opts.categories ? categoryBasketsFor(items, k, r, opts.categories, opener) : basketsFor(items, k, r, opener);
+    const built = opts.categories ? categoryBasketsFor(items, k, r, opts.categories, opener, opts.cover) : basketsFor(items, k, r, opener, opts.cover);
     if (!built) continue;
     const spec: LevelSpec = {
       version: GENERATOR_VERSION,
@@ -216,6 +218,7 @@ export function buildSceneStop(
       furniture: opts.angled ? layersAmong(opts.angled, kept) : furnish(area, items, kept, opts.furniture),
       width: opts.width ?? 640,
       // A long stop for searching breaks into thirds, with the shop open between them.
+      ...(opts.cover ? { cover: opts.cover } : {}),
       ...(opts.search ? { search: true, parts: [Math.round(built.baskets.length / 3), Math.round((2 * built.baskets.length) / 3)] } : {}),
     };
     // The room runs on under the tray only as far as something lies there.
@@ -484,8 +487,11 @@ function searchPick(free: Item[], order: Item[], search: SearchRoom, rng: Rng): 
 /** How many free things the search run weighs for each pick: more spreads a basket's three further apart. */
 const SEARCH_SAMPLE = 4;
 
-function basketsFor(items: readonly Item[], k: DifficultyProfile, rng: Rng, search?: SearchRoom): { baskets: string[][]; witness: number[] } | null {
-  const pile = new LayeredPile(items.map((it) => it.clone()));
+/** A pile to plan a run on, by the stop's covering rule. */
+const planPile = (items: readonly Item[], cover?: 'eye') => (cover === 'eye' ? new SeenPile(items.map((it) => it.clone())) : new LayeredPile(items.map((it) => it.clone())));
+
+function basketsFor(items: readonly Item[], k: DifficultyProfile, rng: Rng, search?: SearchRoom, cover?: 'eye'): { baskets: string[][]; witness: number[] } | null {
+  const pile = planPile(items, cover);
   const order: Item[] = [];
   while (pile.size) {
     const free = pile.freeItems();
@@ -530,7 +536,7 @@ function basketsFor(items: readonly Item[], k: DifficultyProfile, rng: Rng, sear
     }
   });
   if (baskets.some((b) => b.kinds.length !== 3)) return null;
-  const spec = { trayCapacity: k.trayCapacity, window: k.window, items: items.map((it) => it.toData()), baskets: baskets.map((b) => b.kinds), stacks: [] };
+  const spec = { trayCapacity: k.trayCapacity, window: k.window, items: items.map((it) => it.toData()), baskets: baskets.map((b) => b.kinds), stacks: [], ...(cover ? { cover } : {}) };
   const witness = order.map((it) => it.id);
   return replay(spec as unknown as LevelSpec, witness) ? { baskets: spec.baskets, witness } : null;
 }
@@ -580,6 +586,7 @@ export function categoryBasketsFor(
   rng: Rng,
   cats: CategoryBaskets,
   search?: SearchRoom,
+  cover?: 'eye',
 ): { baskets: string[][]; witness: number[]; categories: Record<string, string> } | null {
   // A stack counts as one thing in a sorting basket.
   const n = (_: Item) => 1;
@@ -606,7 +613,7 @@ export function categoryBasketsFor(
   for (const [c, count] of rng.shuffle([...unclaimed])) if (kept + count <= total * LATE_SHARE) (late.add(c), (kept += count));
   let early = false;
   const unlocked = () => early || claimed >= total * (1 - LATE_SHARE) - 1 || [...unclaimed].every(([c, left]) => late.has(c) || left === 0);
-  const pile = new LayeredPile(items.map((it) => it.clone()));
+  const pile = planPile(items, cover);
   const baskets: { cat: string; size: number; got: number }[] = [];
   const open = () => baskets.filter((b) => b.got < b.size);
   const parked = new Map<string, number>();
@@ -752,6 +759,7 @@ export function categoryBasketsFor(
     baskets: baskets.map((b) => Array.from({ length: b.size }, () => `${CATEGORY}${b.cat}`)),
     stacks: [],
     categories,
+    ...(cover ? { cover } : {}),
   };
   const witness = order.map((it) => it.id);
   return replay(spec as unknown as LevelSpec, witness) ? { baskets: spec.baskets, witness, categories } : null;

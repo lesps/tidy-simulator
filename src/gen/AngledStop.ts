@@ -419,7 +419,7 @@ export function buildTargetStop(
   profile: DifficultyProfile,
   artOf: (kind: string) => SpriteArt,
   seed: string,
-  opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; categories?: CategoryBaskets; lookalikes?: number } = {},
+  opts: { playouts?: number; sizes?: Record<string, number>; poseOf?: (kind: string) => string | undefined; categories?: CategoryBaskets; lookalikes?: number; cover?: 'eye' } = {},
 ): SceneStop {
   const c = targetComposition(target, art);
   // At a zoom, every kind's one size grows with the room.

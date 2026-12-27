@@ -111,7 +111,9 @@ const ctx: Record<string | symbol, unknown> = new Proxy(
 );
 
 beforeAll(() => {
-  const el = () => ({ style: {}, width: 0, height: 0, getContext: () => ctx, click() {}, remove() {}, addEventListener() {} });
+  // Pictures made off screen (placeholders, baked glows) draw where nobody reads their text.
+  const quiet: any = new Proxy({}, { get: (t: any, k) => (k in t ? t[k] : k === 'measureText' ? (s: string) => ({ width: String(s).length * 7 }) : k === 'getImageData' ? (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  const el = () => ({ style: {}, width: 0, height: 0, getContext: () => quiet, click() {}, remove() {}, addEventListener() {} });
   Object.assign(globalThis, {
     document: { createElement: el, addEventListener() {}, visibilityState: 'visible', body: { append() {} } },
     matchMedia: () => ({ matches: false }),
