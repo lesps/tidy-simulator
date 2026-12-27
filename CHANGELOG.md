@@ -2,7 +2,8 @@
 
 ## Unreleased (branch feature/zoom-tiles)
 
-- Ready for a sharper room and furniture when zoomed in: where the art has 8x tiles of a picture, they load the first time the room is zoomed in, only those in view, and each is drawn over today's picture once it's in, so nothing goes blank. No art for it yet, so nothing changes in play.
+- A sharper room and furniture when zoomed in: the turned Kitchen's room and furniture pictures have 8x tiles (299, 5.3 MB), and only the ones in view load, the first time the room is zoomed in (about 0.6 to 0.7 MB for one spot at 2x); each is drawn over today's picture once it's in, so nothing goes blank, and they're kept for offline play once loaded. Edges that stepped at 2x are smooth.
+- The furniture pictures are a sharper export (first download 34.4 to 35.2 MB). The rooms don't change: the furniture outlines that decide what hides what are kept where they still fit the new pictures (all do, to within a pixel), so runs saved before open exactly as they were. The art copy (`npm run art`) now keeps an outline that still fits its picture, and `test/furnitureMasks.test.ts` checks every outline against what's drawn.
 
 ## 0.38.0 (2026-12-27)
 
