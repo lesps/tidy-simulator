@@ -2,7 +2,11 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json' with { type: 'json' };
-import { OFFLINE_GLOBS } from './scripts/offline';
+
+// The rooms on hold's pictures stay out of the offline download (as the build ships them, in WebP).
+const onHold = packFiles(JSON.parse(readFileSync('public/art/manifest.json', 'utf8'))).map((f) => `art/${f.replace(/\.png$/, '.webp')}`);
+import { readFileSync } from 'node:fs';
+import { OFFLINE_GLOBS, packFiles } from './scripts/offline';
 import { convertTree } from './scripts/webp';
 
 export default defineConfig(({ command }) => ({
@@ -29,9 +33,14 @@ export default defineConfig(({ command }) => ({
       includeAssets: ['icons/*.png', 'icons/*.svg'],
       workbox: {
         globPatterns: OFFLINE_GLOBS,
+        globIgnores: onHold,
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Zoom tiles stay out of the offline download; each is kept once it has been seen.
-        runtimeCaching: [{ urlPattern: /\/art\/[^/]+\/zoom\/[^/]+\.(png|webp)$/, handler: 'CacheFirst', options: { cacheName: 'zoom-tiles', expiration: { maxEntries: 400 } } }],
+        runtimeCaching: [
+          { urlPattern: /\/art\/[^/]+\/zoom\/[^/]+\.(png|webp)$/, handler: 'CacheFirst', options: { cacheName: 'zoom-tiles', expiration: { maxEntries: 400 } } },
+          // A room on hold's pack, kept once a run there has fetched it (the offline download serves the rest first).
+          { urlPattern: /\/art\/(items|rooms|furniture)\/[^/]+\.webp$/, handler: 'CacheFirst', options: { cacheName: 'room-packs' } },
+        ],
       },
       manifest: {
         name: 'Tidy Simulator',
