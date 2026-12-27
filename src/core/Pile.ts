@@ -190,11 +190,11 @@ export class SeenPile extends LayeredPile {
   private forget(id: number): void {
     this.memo.delete(id);
     for (const t of this.table.hidesSome(id)) this.memo.delete(t);
-    // A thing measured the old way (no outline) has its own neighbours to forget.
-    if (!this.table.measured(id)) this.memo.clear();
   }
 
   override blockersOf(id: number): Item[] {
+    // A thing with no outline goes by its neighbours, the old way, and isn't kept.
+    if (!this.table.measured(id)) return super.blockersOf(id);
     let got = this.memo.get(id);
     if (!got) this.memo.set(id, (got = this.measureOn(id)));
     return got;
