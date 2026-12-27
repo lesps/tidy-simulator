@@ -11,7 +11,7 @@ import { BIG_T, EYE_EASIER, TURNED_HARDER } from '../src/run/Run';
 
 /**
  * Checks the eye's rule against the pictures themselves, not the outlines it measures: each thing's art,
- * drawn where and how big the board draws it (sized by its kind's footprint), pixel by pixel, with what
+ * drawn where and how big the board draws it (sized by the footprint of the picture it is drawn as), pixel by pixel, with what
  * is drawn over it and the furniture's own masks. A faded thing must be visibly covered by other things.
  */
 const man = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
@@ -43,7 +43,7 @@ const foot = (id: string) => man.items[id]?.footprintRadius ?? Math.hypot(man.it
 function solidAt(it: Item, x: number, y: number): boolean {
   const p = pic(it.look ?? it.kind);
   if (!p) return false;
-  const scale = (it.r * PILE_W) / foot(it.kind);
+  const scale = (it.r * PILE_W) / foot(it.look ?? it.kind);
   let dx = x - (PILE_X + it.x * PILE_W);
   let dy = (y - (PILE_Y + it.y * PILE_W)) / (it.squash ?? 1);
   const c = Math.cos(-(it.tilt ?? 0));
@@ -60,7 +60,7 @@ function solidAt(it: Item, x: number, y: number): boolean {
 /** Of a thing's drawn pixels, the share where another thing drawn over it shows (no furniture over that one). */
 function visiblyCovered(lv: Level, t: Item): number {
   const p = pic(t.look ?? t.kind)!;
-  const scale = (t.r * PILE_W) / foot(t.kind);
+  const scale = (t.r * PILE_W) / foot(t.look ?? t.kind);
   const over = lv.pile.items().filter((o) => o.z > t.z && !o.hidden && Math.hypot(o.x - t.x, o.y - t.y) < (t.r + o.r) * 3);
   const furniture = lv.furniture;
   let n = 0;
