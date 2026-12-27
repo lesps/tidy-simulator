@@ -4,9 +4,9 @@ import { ItemCatalog } from '../core/ItemCatalog';
 import { Level, ROOM_W } from '../core/Level';
 import { ROOM_INTENT } from '../data/intent';
 import { CATALOG } from '../data/catalog';
-import { BIG_AREA, KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES, TURNED_SET, turnedSet } from '../data/kitchenAngled';
+import { BIG_AREA, KITCHEN_ANGLED, KITCHEN_SET, TURNED_SET, turnedSet } from '../data/kitchenAngled';
 import { type AngledArea } from '../gen/AngledStop';
-import { buildBigStop, type BigStopShape } from '../gen/BigStop';
+import { buildBigStop, stopArt, type BigStopShape } from '../gen/BigStop';
 import { barColorOf, setStatusBar } from './StatusBar';
 import type { DifficultyProfile } from '../gen/DifficultyCurve';
 import type { SceneStop } from '../gen/SceneStop';
@@ -623,14 +623,13 @@ export class App {
       } catch {
         return resolve(buildBigStop(seed, profile, artOf, shape));
       }
-      const kinds = [...CATALOG.all().map((k) => k.id), ...Object.keys(PLAN_SIZES)];
       const done = (stop: SceneStop | null) => {
         worker.terminate();
         resolve(stop ?? buildBigStop(seed, profile, artOf, shape));
       };
       worker.onmessage = (e: MessageEvent<{ stop?: SceneStop }>) => done(e.data.stop ?? null);
       worker.onerror = () => done(null);
-      worker.postMessage({ seed, profile, art: this.assets.itemInfos(kinds), shape });
+      worker.postMessage({ seed, profile, art: this.assets.itemInfos(stopArt()), shape });
     });
   }
 

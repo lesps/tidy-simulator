@@ -4,7 +4,7 @@ import { Level } from '../src/core/Level';
 import { TURNED_SET } from '../src/data/kitchenAngled';
 import { KITCHEN } from '../src/data/rooms';
 import { TOOLS } from '../src/data/tools';
-import { buildBigStop } from '../src/gen/BigStop';
+import { buildBigStop, stopArt } from '../src/gen/BigStop';
 import { replay } from '../src/gen/RoomRules';
 import { Meta } from '../src/meta/Meta';
 import { MemoryStore } from '../src/meta/Store';
@@ -52,6 +52,13 @@ describe('a run in a dealt Kitchen', () => {
     const back = Run.fromState(JSON.parse(JSON.stringify(r.toState())), known)!;
     expect(back.bigShape()).toEqual(r.bigShape());
     expect(build(back).spec).toEqual(build(r).spec);
+  });
+
+  it('is the same room built on the page or in the worker, which has only the art it is sent', () => {
+    const sent = new Set(stopArt());
+    const r = run();
+    const there = buildBigStop(r.seedFor(), r.profileFor(), (k) => (sent.has(k) ? art(k) : {}), r.bigShape());
+    expect(there.spec).toEqual(build(r).spec);
   });
 
   it('remembers what was dealt, for the next Kitchen', () => {
