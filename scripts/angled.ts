@@ -33,6 +33,31 @@ function mask(path: string, w: number, h: number, k: number): string {
   return Buffer.from(bits).toString('base64');
 }
 
+/**
+ * Whether an outline still fits a picture: nothing outlined where the picture shows nothing, and every pixel
+ * at least half solid inside the outline or on its edge. A sharper re-export moves edges by under a pixel and
+ * adds a faint glow; an outline that still fits is kept, since the outlines are the room's rules and saved
+ * runs depend on them (test/furnitureMasks.test.ts checks the same).
+ */
+export function maskFits(old: string, path: string, w: number, h: number, k: number): boolean {
+  const png = decodePng(readFileSync(path));
+  const bits = Buffer.from(old, 'base64');
+  const on = (i: number, j: number) => i >= 0 && j >= 0 && i < w && j < h && ((bits[(j * w + i) >> 3]! >> ((j * w + i) & 7)) & 1) === 1;
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      let most = 0;
+      for (let b = 0; b < k; b++)
+        for (let a = 0; a < k; a++) {
+          const x = i * k + a;
+          const y = j * k + b;
+          if (x < png.w && y < png.h) most = Math.max(most, png.px[(y * png.w + x) * 4 + 3]!);
+        }
+      if (on(i, j) && most === 0) return false;
+      if (!on(i, j) && most >= 128 && ![-1, 0, 1].some((di) => [-1, 0, 1].some((dj) => on(i + di, j + dj)))) return false;
+    }
+  return true;
+}
+
 export function syncAngled(src: string, dest = resolve('public/art')): number {
   const art = JSON.parse(readFileSync(join(src, 'manifest.json'), 'utf8'));
   const manifest = JSON.parse(readFileSync(join(dest, 'manifest.json'), 'utf8'));
@@ -221,6 +246,18 @@ export function syncTurnedSet(src: string, dest = resolve('public/art'), version
   };
   for (const section of [manifest.ui, manifest.items] as Record<string, { view?: string; set?: number }>[])
     for (const [id, info] of Object.entries(section)) if (info.view === 'turned' && (info.set === version || section === manifest.items)) delete section[id];
+  // Today's outlines, kept where they still fit the new pictures.
+  const was = new Map<string, string>();
+  try {
+    const old = JSON.parse(readFileSync('src/data/scenes/kitchen-turned-set.json', 'utf8'));
+    for (const p of Object.values(old.set) as { layers: { id: string; mask: string }[] }[]) for (const l of p.layers) was.set(l.id, l.mask);
+  } catch {
+    // No room file yet: every outline is new.
+  }
+  const outline = (id: string, path: string, w: number, h: number, k: number) => {
+    const old = was.get(id);
+    return old && maskFits(old, path, w, h, k) ? old : mask(path, w, h, k);
+  };
   const set = Object.fromEntries(
     Object.entries(room.set as Record<string, SetPiece>).map(([name, p]) => [
       name,
@@ -234,7 +271,7 @@ export function syncTurnedSet(src: string, dest = resolve('public/art'), version
           copy(l.file);
           const id = `${pre}_kitchen_set_${name}_${layer}`;
           manifest.ui[id] = { file: to(l.file), fileHD: to(l.file), set: version, hdScale: l.hdScale, name: `${name} ${layer}`, w: l.w, h: l.h, anchor: [0, 0], view: 'turned', room: 'kitchen', ...zoomOf(l.file, (l as { zoom?: Zoom }).zoom) };
-          return { layer, id, w: l.w, h: l.h, mask: mask(join(src, l.file), l.w, l.h, l.hdScale) };
+          return { layer, id, w: l.w, h: l.h, mask: outline(id, join(src, l.file), l.w, l.h, l.hdScale) };
         }),
       },
     ]),
