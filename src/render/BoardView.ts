@@ -18,7 +18,8 @@ import { categoryName } from '../data/catalog';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
 import { Zoom } from './Zoom';
 import { CoverSign } from './CoverSign';
-import { FAR_GLOW, FAR_VIEW, FLAT_SHADOW, HINT_EDGE, ON_IT, widen } from './Glow';
+import { LIFT, Lift } from './Lift';
+import { FAR_GLOW, FAR_VIEW, FLAT_SHADOW, HELD, LEFT_BEHIND, HINT_EDGE, ON_IT, widen } from './Glow';
 import { ZoomTiles } from './ZoomTiles';
 
 const CLOSE_HOLD = 0.45;
@@ -125,6 +126,8 @@ export interface Drag {
   size: number;
   /** How far above the finger the thing rides, so the finger never hides it. */
   lift?: number;
+  /** A pile thing, drawn by `lift` (over its left-behind shadow), not here. */
+  lifted?: boolean;
 }
 
 /**
@@ -143,6 +146,11 @@ export class BoardView {
   private readonly wiggles = new Map<number, number>();
   /** What a touch on a covered thing shows. */
   readonly sign = new CoverSign();
+  /** The thing that's picked up. */
+  readonly lift = new Lift();
+  /** A floating thing carries an arrow (a tick would say "right" to a look-alike), and a lifted one a white edge. */
+  private readonly badge: 'arrow' | 'tick' = 'arrow';
+  private readonly rim = true;
   /** Movement set to None: the sign shows its edges and nothing moves. */
   still = false;
   /** Which things were covered at the last frame, and when each of those came free. */
@@ -391,10 +399,12 @@ export class BoardView {
     }
   }
 
-  clearChoice(): void {
+  /** Lets go of a choice: a floating thing goes back down to its spot, unless `keepLift`. */
+  clearChoice(keepLift = false): void {
     this.lifted = null;
     this.choices.clear();
     this.drag = null;
+    if (!keepLift && this.lift.id !== null && !this.lift.held) this.lift.drop(this.now);
   }
 
   /** How far the shelf and the tray have slid out of sight, 0 to 1, leaving the room to itself. */
@@ -624,6 +634,37 @@ export class BoardView {
     return this.zoom.toScreen(this.roomPoint(item));
   }
 
+  /** Whether the room is still drifting on from a fling, faster than a finger would mean to stop. */
+  gliding(): boolean {
+    return Math.hypot(this.camSpeed, this.camSpeedY) > 40;
+  }
+
+  /** Where the floating thing is drawn, on screen, or null when nothing floats. */
+  floatPoint(): Point | null {
+    const item = this.lift.id === null || this.lift.held ? undefined : this.level.pile.get(this.lift.id);
+    if (!item) return null;
+    const p = this.itemPoint(item);
+    return { x: p.x, y: p.y - this.lift.pose(item.id, this.now).up };
+  }
+
+  /** Whether a tap is on the floating thing: within 22 of where it's drawn or of its spot, or on its picture. */
+  onFloat(p: Point): boolean {
+    const at = this.floatPoint();
+    const item = at ? this.level.pile.get(this.lift.id!) : undefined;
+    if (!at || !item) return false;
+    const home = this.itemPoint(item);
+    const r = Math.max(22, (this.itemSize(item) * this.zoom.z * LIFT.size) / 2);
+    return Math.hypot(p.x - at.x, p.y - at.y) <= r || Math.hypot(p.x - home.x, p.y - home.y) <= 22;
+  }
+
+  /** Whether the floating thing's spot is off screen (it lands then). */
+  floatGone(): boolean {
+    const item = this.lift.id === null || this.lift.held ? undefined : this.level.pile.get(this.lift.id);
+    if (!item) return false;
+    const p = this.itemPoint(item);
+    return p.x < 0 || p.x > VIEW_W || p.y < ROOM_WINDOW.top || p.y > TRAY_TOP;
+  }
+
   // ---- effects ----
 
   hide(key: string): void {
@@ -684,6 +725,10 @@ export class BoardView {
   }
 
   // ---- hit testing ----
+
+  targetOf(it: Item): BoardTarget {
+    return { type: 'item', id: it.id, kind: it.kind };
+  }
 
   targetAt(screen: Point): BoardTarget | null {
     // The room is tested in today's view of it, the baskets and tray on screen as they are.
@@ -869,7 +914,12 @@ export class BoardView {
     }
     this.drawEdges(ctx);
     this.drawPicker(ctx);
-    if (this.drag) {
+    ctx.save();
+    this.zoom.apply(ctx);
+    this.lift.still = this.still || this.calm;
+    for (const id of this.lift.up(this.now)) this.drawLifted(ctx, this.level.pile.get(id));
+    ctx.restore();
+    if (this.drag && !this.drag.lifted) {
       const d = this.drag;
       const s = this.assets.get(d.kind);
       const y = d.at.y - (d.lift ?? 0);
@@ -944,6 +994,7 @@ export class BoardView {
       // Items drop into the pile one after another, bottom first, and bounce a little as they land.
       const c = { x: base.x, y: base.y - dropOffset(intro) - (pressed ? 3 : 0) };
       if (intro <= 0) return;
+      if (this.lift.isUp(it.id, this.now)) return this.drawLeftBehind(ctx, it, this.lift.pose(it.id, this.now).k);
       const free = pile.isFree(it.id);
       if (free) c.y -= hop * HOP;
       ctx.globalAlpha = intro < 1 ? Math.min(1, intro * 3) : 1;
@@ -959,7 +1010,7 @@ export class BoardView {
         ctx.globalAlpha = free && pile.covering(it.id) ? 0.28 : 1;
         sprite.draw(ctx, 0, 0, scale);
         ctx.globalAlpha = 1;
-      } else this.drawThing(ctx, it.id, sprite, this.itemScale(it), pressed ? PRESSED : 1, free);
+      } else this.drawThing(ctx, it.id, sprite, this.itemScale(it), this.lift.pose(it.id, this.now).size, free);
       const cast = this.faces ? this.castOf(it.kind, it.look ?? it.kind) : undefined;
       if (cast && this.itemSize(it) * this.zoom.z >= FACE_LEAST && this.faces!.has(it.id, it.kind, cast) && this.showsFace(it)) {
         const f = this.faces!.get(it.id, it.kind);
@@ -988,6 +1039,99 @@ export class BoardView {
     frontsUpTo(Infinity);
     for (const draw of counts) draw();
     this.bakeAhead(all);
+  }
+
+  /** What a lifted thing leaves on its spot: its own shape as a shadow, which is where it goes back to. */
+  private drawLeftBehind(ctx: CanvasRenderingContext2D, it: Item, k: number): void {
+    const p = this.roomPoint(it);
+    const pose = this.lift.pose(it.id, this.now);
+    const s = 1 - 0.12 * Math.max(0, (pose.up - LIFT.up) / LIFT.bob) - 0.04 * k;
+    ctx.save();
+    ctx.translate(p.x + 1.5, p.y + 2.2);
+    if (it.squash) ctx.scale(1, it.squash);
+    if (it.tilt) ctx.rotate(it.tilt);
+    if (it.flip) ctx.scale(-1, 1);
+    this.assets.get(it.look ?? it.kind).drawEdge(ctx, this.itemScale(it), 'left', LEFT_BEHIND, s);
+    ctx.restore();
+  }
+
+  /** The lifted thing, over the whole room: higher, a little larger, plain, with a thin white edge. */
+  private drawLifted(ctx: CanvasRenderingContext2D, it: Item | undefined): void {
+    if (!it) return;
+    const z = this.zoom.z;
+    const pose = this.lift.pose(it.id, this.now);
+    const home = this.roomPoint(it);
+    const held = this.lift.id === it.id ? this.lift.heldAt(this.now) : null;
+    const at = held ? this.zoom.toRoom(held) : { x: home.x, y: home.y - pose.up / z };
+    const sprite = this.assets.get(it.look ?? it.kind);
+    const scale = this.itemScale(it);
+    const wide = this.itemSize(it) * pose.size * z;
+    const grown = pose.size * (wide < LIFT.least ? 1 + (LIFT.least / wide - 1) * pose.k : 1);
+    if (pose.ring !== null) {
+      const t = pose.ring;
+      const e = 1 - (1 - t) ** 2;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.95 * (1 - t)})`;
+      ctx.lineWidth = (3.4 * (1 - t) + 0.6) / z;
+      const f = this.footOf(it);
+      ctx.beginPath();
+      ctx.ellipse(home.x + f.dx, home.y + f.dy - 3, (14 + 30 * e) / z + f.half * 0.5, ((14 + 30 * e) / z + f.half * 0.5) * 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(at.x, at.y);
+    ctx.scale(1, (it.squash || 1) * pose.squash);
+    ctx.rotate((it.tilt ?? 0) + pose.lean);
+    if (it.flip) ctx.scale(-1, 1);
+    if (this.rim) {
+      ctx.globalAlpha = pose.k;
+      sprite.drawEdge(ctx, scale, 'held', HELD, grown);
+      ctx.globalAlpha = 1;
+    }
+    if (pose.k > 0) sprite.draw(ctx, 0, 0, scale * grown);
+    else sprite.drawState(ctx, scale, 'free', grown);
+    const cast = this.faces ? this.castOf(it.kind, it.look ?? it.kind) : undefined;
+    if (cast && this.faces!.has(it.id, it.kind, cast)) {
+      const f = this.faces!.get(it.id, it.kind);
+      this.faces!.sleep(f, false);
+      f.at = at;
+      this.faces!.on(ctx, f, sprite, scale * grown, cast);
+    }
+    ctx.restore();
+    if (this.badge && this.lift.id === it.id && !held) {
+      const out = Math.min(this.itemSize(it) * 0.25 * grown, 26 / z) + 9 / z;
+      this.drawBadge(ctx, at.x + out, at.y - out, z);
+    }
+  }
+
+  private drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, z: number): void {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1 / z, 1 / z);
+    ctx.fillStyle = 'rgba(74,36,64,.2)';
+    ctx.beginPath();
+    ctx.arc(0, 1.6, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fffdf7';
+    ctx.beginPath();
+    ctx.arc(0, 0, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#459a68';
+    ctx.lineWidth = 3;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath();
+    if (this.badge === 'tick') {
+      ctx.moveTo(-4.6, 0.4);
+      ctx.lineTo(-1.2, 3.8);
+      ctx.lineTo(4.8, -3.4);
+    } else {
+      ctx.moveTo(0, 5);
+      ctx.lineTo(0, -4.6);
+      ctx.moveTo(-4.2, -0.8);
+      ctx.lineTo(0, -5);
+      ctx.lineTo(4.2, -0.8);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 
   /** A few pictures of things out of view are made each frame, so moving the room never waits for a crowd of them. */

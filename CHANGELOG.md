@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.41.0 (2026-12-27)
+
+- Moving around the room is easy again: a drag moves the room wherever it starts, even on a free thing. A thing lifts only when a finger rests on it for a moment (0.15 s, `LIFT_PRESS`); it gives a little under the finger, then rises 24 points with a thin white edge and a ring, and follows the finger, drawn over the shelf and the tray. Let go over a basket or the tray, it goes there; over the room, it goes back; where it rose, it floats.
+- A tap lifts a thing the same way and leaves it floating over its spot, bobbing, with a small green arrow, and the shadow it left behind shows where it goes back to. Tap it again to put it away; a tap on a basket or the tray sends it there, a tap anywhere else puts it back, and a tap on another free thing lifts that one instead. Things in the tray still go in one tap. One switch (`TAP_CONFIRM`) makes a floating thing go by itself after a set time instead.
+- Two fingers still move and zoom the room, and a floating thing stays up while they do, until its spot leaves the screen. A touch that only stops a gliding room does nothing else. With Movement set to None, a lifted thing is simply up, with no dip, ring or bob. A floating thing is never saved: reopening the game finds it on its spot.
+
 ## 0.40.0 (2026-12-27)
 
 - A first download about half the size: 15.3 MB to fetch where 0.37.0 fetched 29.4 (20.2 MB kept offline, from 35.2). Opening the game is no slower.

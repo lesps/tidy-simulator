@@ -220,7 +220,7 @@ describe('screens', () => {
     app.playStop();
     await settle();
     frame(app, 2);
-    expect(screenOf(app).toast?.text).toMatch(/Tap an item/);
+    expect(screenOf(app).toast?.text).toMatch(/Tap a thing to pick it up/);
   });
 
   for (const version of ['0.3.0', '0.10.1']) {
@@ -482,7 +482,8 @@ describe('screens', () => {
     for (let k = 1; k <= 8; k++) g.pointerMove({ x: start.x + dir * k * 12, y: start.y + k });
     g.pointerUp({ x: start.x + dir * 96, y: start.y + 8 });
     frame(app, 3);
-    expect(board.camX).toBeCloseTo(Math.min(280, Math.max(0, cam0 - dir * 96)), -1);
+    // The pan starts from where the finger is once it's clearly a drag (12 in), so the room moves 84.
+    expect(board.camX).toBeCloseTo(Math.min(280, Math.max(0, cam0 - dir * 84)), -1);
     expect(board.drag).toBeNull();
     expect(JSON.stringify(g.level.toState())).toBe(before);
     // Items move with the room on screen.
@@ -492,7 +493,7 @@ describe('screens', () => {
     board.camX = 150;
     expect(board.itemPoint(it).x).toBeCloseTo(at.x - 50, 5);
     expect(board.itemPoint(it).y).toBeCloseTo(at.y, 5);
-    // An up or down drag from an item on screen carries it toward the baskets or the tray, as before.
+    // A short press on an item on screen picks it up, then it goes with the finger.
     const onScreen = g.level.pile.freeItems().find((x: { x: number; y: number }) => {
       const c = board.itemPoint(x);
       return c.x > 40 && c.x < 320 && c.y > 220 && c.y < 470;
@@ -500,6 +501,7 @@ describe('screens', () => {
     expect(onScreen).toBeDefined();
     const c = board.itemPoint(onScreen);
     g.pointerDown(c);
+    frame(app, 3);
     g.pointerMove({ x: c.x + 3, y: c.y - 30 });
     expect(board.drag).not.toBeNull();
     g.pointerMove({ x: -1e4, y: -1e4 });
@@ -667,6 +669,7 @@ describe('the big Kitchen on screen', () => {
         }
       void at;
       g.pointerDown(off);
+      g.pointerMove({ x: off.x - 20, y: off.y });
       g.pointerMove({ x: off.x - 40, y: off.y });
       g.pointerUp({ x: off.x - 40, y: off.y });
       frame(app, 2);

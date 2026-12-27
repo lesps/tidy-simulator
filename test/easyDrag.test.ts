@@ -98,10 +98,11 @@ describe('carrying a thing is easy', () => {
     expect(g.board.pressedId).toBe(id);
   });
 
-  it('a few points of movement pick it up and it follows the finger, with no hold', async () => {
+  it('a short press picks it up and then it follows the finger', async () => {
     const { g } = await kitchen();
     const { at } = freeThing(g);
     down(g, 1, at);
+    frame(g, 4, 0.05);
     move(g, 1, { x: at.x + 9, y: at.y });
     expect(g.board.drag).toBeTruthy();
     move(g, 1, { x: at.x + 60, y: at.y - 80 });
@@ -112,16 +113,22 @@ describe('carrying a thing is easy', () => {
     const { g } = await kitchen();
     const { at } = freeThing(g);
     down(g, 1, at);
+    frame(g, 4, 0.05);
     move(g, 1, { x: at.x + 20, y: at.y });
     expect(g.board.drag.lift).toBeGreaterThanOrEqual(20);
   });
 
-  it('a sloppy tap that slid a little still puts the thing away', async () => {
+  it('a sloppy tap that slid a little still lifts the thing, and a tap again puts it away', async () => {
     const { g } = await kitchen();
     const { id, at } = freeThing(g);
     down(g, 1, at);
-    move(g, 1, { x: at.x + 10, y: at.y + 4 });
-    up(g, 1, { x: at.x + 10, y: at.y + 4 });
+    move(g, 1, { x: at.x + 8, y: at.y + 4 });
+    up(g, 1, { x: at.x + 8, y: at.y + 4 });
+    frame(g, 1);
+    expect(g.board.lifted).toBe(id);
+    down(g, 1, at);
+    move(g, 1, { x: at.x + 6, y: at.y + 4 });
+    up(g, 1, { x: at.x + 6, y: at.y + 4 });
     frame(g, 8);
     expect(g.level.pile.get(id)).toBeUndefined();
   });
@@ -131,7 +138,9 @@ describe('carrying a thing is easy', () => {
     const before = state(g);
     const { id, at } = freeThing(g);
     down(g, 1, at);
+    frame(g, 4, 0.05);
     move(g, 1, { x: at.x + 40, y: at.y });
+    expect(g.board.drag).toBeTruthy();
     move(g, 1, { x: at.x + 80, y: at.y + 30 });
     up(g, 1, { x: at.x + 80, y: at.y + 30 });
     frame(g, 8);
@@ -160,6 +169,7 @@ describe('carrying a thing is easy', () => {
     const before = state(g);
     const { id, at } = freeThing(g);
     down(g, 1, at);
+    frame(g, 4, 0.05);
     move(g, 1, { x: at.x + 20, y: at.y - 40 });
     // Out at the shelf's left end, well away from any basket's own outline (the thing rides above the finger).
     const over = { x: 6, y: ROOM_WINDOW.top + 20 };
@@ -175,6 +185,7 @@ describe('carrying a thing is easy', () => {
     const { g } = await kitchen();
     const { id, at } = freeThing(g);
     down(g, 1, at);
+    frame(g, 4, 0.05);
     move(g, 1, { x: at.x, y: at.y + 40 });
     const strip = { x: 340, y: TRAY_TOP + 30 };
     move(g, 1, strip);
@@ -191,8 +202,10 @@ describe('carrying a thing is easy', () => {
     const before = state(g);
     const { at } = freeThing(g);
     down(g, 1, at);
+    frame(g, 4, 0.05);
     now += 0.016;
     move(g, 1, { x: at.x, y: at.y + 40 });
+    expect(g.board.drag).toBeTruthy();
     now += 0.016;
     const strip = { x: 200, y: TRAY_TOP + 30 };
     move(g, 1, strip);

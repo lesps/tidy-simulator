@@ -209,6 +209,7 @@ describe('in the room', () => {
     const cam = g.board.camX;
     g.pointerDown(c.at);
     frame(g, 3, 0.05);
+    g.pointerMove({ x: c.at.x - 15, y: c.at.y });
     g.pointerMove({ x: c.at.x - 30, y: c.at.y });
     frame(g, 1, 0.05);
     expect(g.board.camX).not.toBe(cam);

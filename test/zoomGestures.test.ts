@@ -120,13 +120,15 @@ describe('pinch to zoom in the room', () => {
     expect(state(g)).toEqual(before);
   });
 
-  it('zoomed in, a quick tap on a thing still sorts that thing', async () => {
+  it('zoomed in, a tap and a tap again on a thing still sorts that thing', async () => {
     const { g } = await kitchen();
     spread(g, { x: 180, y: 340 });
     frame(g, 4);
     expect(g.board.zoom.on).toBe(true);
     const before = state(g);
     const { id, at } = freeThing(g);
+    tap(g, at);
+    frame(g, 1);
     tap(g, at);
     frame(g, 10);
     expect(g.level.pile.get(id)).toBeUndefined();
