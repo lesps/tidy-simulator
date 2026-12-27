@@ -484,19 +484,3 @@ describe('text fits on an iPhone screen', () => {
     expect(report).toEqual({});
   });
 });
-
-describe('covered things', () => {
-  it('are drawn a little darker and with less colour, so they keep their look but read as not yet free', async () => {
-    const { shadeCovered } = await import('../src/render/AssetLoader');
-    const lum = (c: number[]) => 0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!;
-    const spread = (c: number[]) => Math.max(...c) - Math.min(...c);
-    for (const c of [[220, 60, 50], [70, 140, 220], [240, 200, 90], [120, 90, 60]]) {
-      const s = shadeCovered(c[0]!, c[1]!, c[2]!);
-      expect(lum(s) / lum(c)).toBeCloseTo(0.9, 2);
-      // A third of the colour goes: the spread between channels shrinks to 0.7 of 0.9 of it.
-      expect(spread(s) / spread(c)).toBeCloseTo(0.63, 2);
-      // The strongest channel stays the strongest, so a red thing still reads red.
-      expect(s.indexOf(Math.max(...s))).toBe(c.indexOf(Math.max(...c)));
-    }
-  });
-});

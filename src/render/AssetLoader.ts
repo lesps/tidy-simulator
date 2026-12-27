@@ -1,4 +1,5 @@
 import { ItemCatalog } from '../core/ItemCatalog';
+import { distances, FAR_GLOW, glowLayers, glowWidth, type Layer, underlay, widen } from './Glow';
 
 /** One entry of art/manifest.json. Coordinates are native art pixels. */
 export interface SpriteInfo {
@@ -50,19 +51,41 @@ export interface ArtManifest {
 }
 
 /**
- * How a covered thing is drawn: a third of its colour taken out and 10% darker, about 18% darker in all,
- * so it still reads as what it is but plainly not yet free.
+ * How a covered thing is drawn: nearly half its colour taken out and a third of the way to a pale lilac, so
+ * dark pans and bright fruit alike step back, and it still reads as what it is.
  */
 export function shadeCovered(r: number, g: number, b: number): [number, number, number] {
   const grey = 0.3 * r + 0.59 * g + 0.11 * b;
-  const mix = (c: number) => (c * 0.7 + grey * 0.3) * 0.9;
-  return [mix(r), mix(g), mix(b)];
+  const mix = (c: number, to: number) => (c * 0.55 + grey * 0.45) * 0.66 + to * 0.34;
+  return [mix(r, 214), mix(g, 200), mix(b, 216)];
 }
+
+/** Whether a thing in the room can be picked up; `far` is a free one with the whole room in view. */
+export type ItemState = 'free' | 'far' | 'covered';
+
+/** A thing's picture with its state drawn into it, for one size. */
+interface Baked {
+  c: HTMLCanvasElement;
+  scale: number;
+  /** Room px round the picture, for the glow. */
+  pad: number;
+}
+
+/** The most real pixels a room px covers: a phone with 3 to a point, zoomed in twice. */
+const MOST_PX = 6.7;
+/** The same with the whole room in view. */
+const FAR_PX = 2.5;
+/** What's soft is worked out at this many px to a room px, then drawn larger. */
+const SOFT_PX = 2.5;
+
+/** Sizes within a few per cent of each other share one baked picture. */
+const keyFor = (name: string, scale: number): string => `${name}${Math.round(Math.log(scale) * 12)}`;
 
 /** A drawable image plus what the game needs to place it and hit-test it. */
 export class Sprite {
   private mask: Uint8ClampedArray | null = null;
-  private dark: HTMLCanvasElement | null = null;
+  private rim: number[] | null = null;
+  private readonly states = new Map<string, Baked>();
   private shadow: HTMLCanvasElement | null = null;
 
   constructor(
@@ -111,21 +134,101 @@ export class Sprite {
     ctx.imageSmoothingEnabled = was;
   }
 
-  /** Draws a darkened copy, for items that are still covered. */
-  drawShaded(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
-    if (!this.dark) {
-      const { c, g } = this.copy();
-      const data = g.getImageData(0, 0, c.width, c.height);
-      for (let i = 0; i < data.data.length; i += 4) {
-        const [r, gg, b] = shadeCovered(data.data[i]!, data.data[i + 1]!, data.data[i + 2]!);
-        data.data[i] = r;
-        data.data[i + 1] = gg;
-        data.data[i + 2] = b;
-      }
-      g.putImageData(data, 0, 0);
-      this.dark = c;
+  /** The art at `res` px to a room px, `pad` room px round it, for a thing drawn at `scale`. */
+  private stage(scale: number, res: number, pad: number): { c: HTMLCanvasElement; g: CanvasRenderingContext2D } {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil((this.w * scale + pad * 2) * res));
+    c.height = Math.max(1, Math.ceil((this.h * scale + pad * 2) * res));
+    const g = c.getContext('2d')!;
+    g.imageSmoothingEnabled = this.density > 1;
+    g.imageSmoothingQuality = 'high';
+    return { c, g };
+  }
+
+  private put(g: CanvasRenderingContext2D, scale: number, res: number, pad: number): void {
+    g.drawImage(this.image, pad * res, pad * res, this.w * scale * res, this.h * scale * res);
+  }
+
+  /** What lies under the art: a glow or an edge, from its outline. */
+  private under(scale: number, layers: readonly Layer[], pad: number, res: number): HTMLCanvasElement {
+    const { c, g } = this.stage(scale, res, pad);
+    this.put(g, scale, res, pad);
+    const px = g.getImageData(0, 0, c.width, c.height);
+    const alpha = new Uint8Array(c.width * c.height);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = px.data[i * 4 + 3]!;
+    underlay(distances(alpha, c.width, c.height), res, layers, px.data);
+    g.putImageData(px, 0, 0);
+    return c;
+  }
+
+  private bake(name: string, scale: number, make: () => Baked): Baked {
+    const key = keyFor(name, scale);
+    let b = this.states.get(key);
+    if (!b) this.states.set(key, (b = make()));
+    return b;
+  }
+
+  private drawBaked(ctx: CanvasRenderingContext2D, b: Baked, scale: number): void {
+    const k = scale / b.scale;
+    const pad = b.pad * k;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(b.c, -this.anchor[0] * scale - pad, -this.anchor[1] * scale - pad, this.w * scale + pad * 2, this.h * scale + pad * 2);
+  }
+
+  /**
+   * Draws a thing in the room, anchor at the origin: glowing if it's free, faded if it's covered. Baked
+   * once for its size (`grown` draws that larger for a moment), so it's one picture a frame.
+   */
+  drawState(ctx: CanvasRenderingContext2D, scale: number, state: ItemState, grown = 1): void {
+    this.drawBaked(ctx, this.bake(state, scale, () => this.makeState(scale, state)), scale * grown);
+  }
+
+  /** Bakes a state ahead of time, with the outline its shadow needs; false if it was there already. */
+  prepare(scale: number, state: ItemState): boolean {
+    const had = this.isReady(scale, state);
+    this.outline();
+    this.bake(state, scale, () => this.makeState(scale, state));
+    return !had;
+  }
+
+  isReady(scale: number, state: ItemState): boolean {
+    return this.states.has(keyFor(state, scale));
+  }
+
+  private makeState(scale: number, state: ItemState): Baked {
+    // Smooth art is kept at its own detail; pixel art is drawn up, so the soft parts have room.
+    const most = state === 'far' ? FAR_PX : MOST_PX;
+    const res = this.density > 1 ? Math.min(most, Math.max(2, this.density / scale)) : 3;
+    const layers = state === 'covered' ? [] : state === 'far' ? widen(glowLayers(), FAR_GLOW) : glowLayers();
+    const pad = layers.length ? Math.ceil(glowWidth(layers)) : 0;
+    const { c, g } = this.stage(scale, res, pad);
+    if (layers.length) {
+      const soft = this.under(scale, layers, pad, SOFT_PX);
+      g.imageSmoothingEnabled = true;
+      g.drawImage(soft, 0, 0, c.width, c.height);
+      soft.width = soft.height = 0; // Safari holds a canvas's memory until told.
+      g.imageSmoothingEnabled = this.density > 1;
     }
-    this.paint(ctx, this.dark, x, y, scale);
+    this.put(g, scale, res, pad);
+    if (state === 'covered') {
+      const px = g.getImageData(0, 0, c.width, c.height);
+      const d = px.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] === 0) continue;
+        const [r, gg, b] = shadeCovered(d[i]!, d[i + 1]!, d[i + 2]!);
+        d[i] = r;
+        d[i + 1] = gg;
+        d[i + 2] = b;
+      }
+      g.putImageData(px, 0, 0);
+    }
+    return { c, scale, pad };
+  }
+
+  /** Draws only an edge round a thing, to go under its picture: the covered sign's or the hint's. */
+  drawEdge(ctx: CanvasRenderingContext2D, scale: number, name: 'on' | 'hint', layers: readonly Layer[], grown = 1): void {
+    const pad = Math.ceil(glowWidth(layers));
+    this.drawBaked(ctx, this.bake(name, scale, () => ({ c: this.under(scale, layers, pad, 5), scale, pad })), scale * grown);
   }
 
   /** Draws the shape only, filled flat: unfound items in the recipe box. */
@@ -162,6 +265,23 @@ export class Sprite {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return false;
     // Smooth art has soft edges, so only fairly solid pixels count as a hit.
     return this.alpha()[(y * this.w + x) * 4 + 3]! > (this.density > 1 ? 64 : 0);
+  }
+
+  /** The picture's outline: the first and last solid pixel of every other row, from the anchor, as x and y in turn. */
+  outline(): readonly number[] {
+    if (this.rim) return this.rim;
+    const px = this.alpha();
+    const rim: number[] = [];
+    for (let y = 0; y < this.h; y += this.h > 24 ? 2 : 1) {
+      let [a, b] = [-1, -1];
+      for (let x = 0; x < this.w; x++) {
+        if (px[(y * this.w + x) * 4 + 3]! < 128) continue;
+        if (a < 0) a = x;
+        b = x;
+      }
+      if (a >= 0) rim.push(a - this.anchor[0], y + 1 - this.anchor[1], b + 1 - this.anchor[0], y + 1 - this.anchor[1]);
+    }
+    return (this.rim = rim);
   }
 
   private alpha(): Uint8ClampedArray {

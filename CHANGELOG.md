@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: free and covered
+
+- It's plain at a glance what can be picked up: a free thing has a slight, warm glow round it, and a covered one fades, greyer and paler, whatever its own colour. The glow doesn't pulse. `GLOW` in `src/render/Glow.ts` is its one strength.
+- Touch a covered thing and what lies on it gets a yellow edge; tap it and those things hop. A flick to look around shows nothing, and at Movement None nothing hops. Yellow now only means "this lies on it": a hint's edge is green.
+- A thing brightens over a moment as it comes free, and every shadow lies under the foot of the picture drawn.
+- Each picture is baked once with its glow or fading in it, a few ahead of time each frame, so a thing is still one picture a frame.
+
 ## 0.36.2 (2026-12-27)
 
 - Carrying a thing is easy: a free thing lifts the moment it's touched, and moving about 8 points picks it up, with no hold. It rides a little above the finger. Anywhere over the shelf counts for the basket nearest across, and the whole tray strip counts as the tray; whichever it would go to lights up while it's over it. Let go over the room, it goes back for free, and a carry let go near where it began counts as a tap.
