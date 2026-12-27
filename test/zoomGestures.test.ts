@@ -226,6 +226,21 @@ describe('pinch to zoom in the room', () => {
     expect(b.zoom.toScreen({ x: p.right, y: p.bottom }).y).toBeGreaterThanOrEqual(ROOM_WINDOW.bottom - 0.5);
   });
 
+  it('with the whole room in view, every thing and piece of furniture is drawn, not only what today’s view shows', async () => {
+    const { g } = await kitchen();
+    g.board.showWholeRoom();
+    frame(g, 2);
+    const { tl, br } = g.board.shown();
+    const things = g.level.pile.items().filter((it: any) => !it.hidden);
+    const out = things.filter((it: any) => {
+      const p = g.board.roomPoint(it);
+      return p.x < tl.x || p.x > br.x || p.y < tl.y || p.y > br.y;
+    });
+    expect(out).toEqual([]);
+    // Some of them are past today's view, so drawing only that would leave furniture bare.
+    expect(things.some((it: any) => g.board.roomPoint(it).x < 0 || g.board.roomPoint(it).x > 360)).toBe(true);
+  });
+
   it('two taps on an empty spot show the whole room; then a tap anywhere goes in to today’s view there, and puts nothing away', async () => {
     const { g } = await kitchen();
     const p = emptySpot(g);

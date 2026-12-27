@@ -839,14 +839,21 @@ export class BoardView {
     }
   }
 
+  /** What the screen shows, in today's view: more of the room when zoomed out, less when zoomed in. */
+  shown(): { tl: Point; br: Point } {
+    const b = this.bleed;
+    return { tl: this.zoom.toRoom({ x: -b.left, y: -b.top }), br: this.zoom.toRoom({ x: VIEW_W + b.right, y: FRAME_H + b.bottom }) };
+  }
+
   private drawPile(ctx: CanvasRenderingContext2D): void {
     const pile = this.level.pile;
     const peeking = this.now < this.peekUntil;
+    const { tl, br } = this.shown();
     // Furniture first, under everything: the room the clutter was left in.
     ctx.save();
     ctx.translate(-this.cam, -this.camV);
     for (const f of this.level.furniture) {
-      if (f.x >= this.cam + VIEW_W || f.x + f.w <= this.cam) continue;
+      if (f.x >= this.cam + br.x || f.x + f.w <= this.cam + tl.x) continue;
       if (!f.layers) drawFurniture(ctx, this.assets, f);
       else for (const l of f.layers) if (l.under) drawLayer(ctx, this.assets, f, l);
     }
@@ -886,7 +893,7 @@ export class BoardView {
       const base = this.roomPoint(it);
       const reach = this.layout.radiusPx(it.r) * 1.6;
       // Only what's on screen is drawn: a big room has hundreds of things off it.
-      if (base.x + reach < 0 || base.x - reach > VIEW_W || base.y + reach < 0 || base.y - reach * 1.5 > FRAME_H) return;
+      if (base.x + reach < tl.x || base.x - reach > br.x || base.y + reach < tl.y || base.y - reach * 1.5 > br.y) return;
       const x = base.x + this.wiggleOffset(it.id);
       const sprite = this.assets.get(it.look ?? it.kind);
       const intro = this.introFor(rank, all.length);
