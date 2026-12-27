@@ -190,10 +190,15 @@ export class Level {
     for (const c of containers) this.containers.set(c.id, { ...c });
   }
 
+  /** A pile by the eye's rule, measured against the room's furniture. */
+  static seen(items: Item[], furniture?: readonly FurnitureData[]): SeenPile {
+    return new SeenPile(items, CoverTable.build(items, furniture ?? []));
+  }
+
   static fromSpec(spec: LevelLayout): Level {
     const boxes = new Set(spec.boxes ?? []);
     return new Level(
-      spec.cover === 'eye' ? new SeenPile(spec.items.map(Item.from)) : new LayeredPile(spec.items.map(Item.from)),
+      spec.cover === 'eye' ? Level.seen(spec.items.map(Item.from), spec.furniture) : new LayeredPile(spec.items.map(Item.from)),
       new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w, undefined, boxes.has(i), spec.categories)), spec.window),
       new Tray(spec.trayCapacity),
       spec.containers,
@@ -280,7 +285,7 @@ export class Level {
     const neighbors = LayeredPile.buildNeighbors([...pile, ...parked]);
     const boxes = new Set(s.boxes ?? []);
     const level = new Level(
-      s.cover === 'eye' ? new SeenPile(pile, CoverTable.build([...pile, ...parked]), neighbors) : new LayeredPile(pile, neighbors),
+      s.cover === 'eye' ? new SeenPile(pile, CoverTable.build([...pile, ...parked], s.furniture), neighbors) : new LayeredPile(pile, neighbors),
       new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled, boxes.has(i), s.categories, s.got?.[i])), s.window),
       new Tray(s.trayCapacity, s.tray.map((e) => ({ ...e }))),
       s.containers,

@@ -1,5 +1,7 @@
 import SHAPES32 from '../data/shapes32.json';
 import type { Item } from './Item';
+import type { FurnitureData } from './Level';
+import { furnitureTop } from './Occlusion';
 import type { Placed, ShapeData } from './Shapes';
 
 /**
@@ -41,6 +43,21 @@ function outlineOf(kind: string): Outline | null {
   }
   cache.set(kind, o);
   return o;
+}
+
+/**
+ * A thing as the board draws it. The board sizes every picture by its kind's footprint, so a thing drawn
+ * as another picture (`look`, a turned drawing) shows at its kind's scale: its outline, measured in the
+ * look's own radii, is scaled to match.
+ */
+function drawnAs(it: Item): Item {
+  if (!it.look || it.look === it.kind) return it;
+  const own = table[it.look]?.foot;
+  const kind = table[it.kind]?.foot;
+  if (!own || !kind) return it;
+  const c = it.clone();
+  (c as { r: number }).r = (it.r * own) / kind;
+  return c;
 }
 
 /** A cell's middle of `a`, on screen. */
@@ -105,9 +122,14 @@ export class CoverTable {
     return this.hidden.get(id) ?? [];
   }
 
-  static build(items: readonly Item[]): CoverTable {
+  /**
+   * Only what shows counts: a cell of a thing hidden by another counts only where no furniture is drawn
+   * over that other there, so a cover tucked behind a piece covers nothing behind the piece.
+   */
+  static build(items: readonly Item[], furniture: readonly FurnitureData[] = []): CoverTable {
+    const layered = furniture.some((f) => f.layers?.length);
     const out = new Map<number, { n: number; hides: Hide[] }>();
-    const placed = items.map((it) => ({ it, o: outlineOf(it.look ?? it.kind) }));
+    const placed = items.map((it) => ({ it: drawnAs(it), o: outlineOf(it.look ?? it.kind) }));
     const far = placed.map(({ it, o }) => (o ? reach(it, o) : it.r));
     for (let t = 0; t < placed.length; t++) {
       const { it: T, o: oT } = placed[t]!;
@@ -115,6 +137,8 @@ export class CoverTable {
       out.set(T.id, entry);
       if (!oT) continue;
       const pts = Array.from(oT.cells, (c) => toScreen(T, oT, c));
+      // Room px of the pile frame: PILE_X + x * PILE_W, as the board draws it.
+      const top = layered ? pts.map(([x, y]) => furnitureTop(furniture, 30 + x * 300, 150 + y * 300)) : null;
       for (let a = 0; a < placed.length; a++) {
         if (a === t) continue;
         const { it: A, o: oA } = placed[a]!;
@@ -125,7 +149,7 @@ export class CoverTable {
         let k = 0;
         for (let p = 0; p < pts.length; p++) {
           const [x, y] = pts[p]!;
-          if (onPicture(A, oA, x, y)) {
+          if ((!top || top[p]! < A.z) && onPicture(A, oA, x, y)) {
             const c = oT.cells[p]!;
             bits[c >>> 5]! |= 1 << (c & 31);
             k++;
@@ -153,6 +177,25 @@ export class CoverTable {
     let n = 0;
     for (let w = 0; w < WORDS; w++) n += popcount(u[w]!);
     return n / e.n >= COVER_LIMIT ? on.map((h) => h.by) : [];
+  }
+
+  /** How much of `id` the things drawn over it hide together: all of them, and only those that count (ON_LIMIT each). */
+  shares(id: number, over: (by: number) => boolean): { all: number; counted: number } {
+    const e = this.of.get(id);
+    if (!e || e.n === 0) return { all: 0, counted: 0 };
+    const all = new Uint32Array(WORDS);
+    const counted = new Uint32Array(WORDS);
+    for (const h of e.hides) {
+      if (!over(h.by)) continue;
+      for (let w = 0; w < WORDS; w++) {
+        all[w]! |= h.bits[w]!;
+        if (h.share >= ON_LIMIT) counted[w]! |= h.bits[w]!;
+      }
+    }
+    let a = 0;
+    let c = 0;
+    for (let w = 0; w < WORDS; w++) (a += popcount(all[w]!)), (c += popcount(counted[w]!));
+    return { all: a / e.n, counted: c / e.n };
   }
 
   /** Whether a thing was measured (it has an outline at this grid). */

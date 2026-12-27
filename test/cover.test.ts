@@ -98,3 +98,29 @@ describe('covered is what the eye sees', () => {
     expect(p.isFree(1)).toBe(false);
   });
 });
+
+describe('the covering rule a run began with stays with it', () => {
+  it('a level made with the eye rule keeps it through a save, and one made without keeps the old rule', async () => {
+    const { Level } = await import('../src/core/Level');
+    const items = [at(1, 'plate', 0, 0, 0), at(2, 'plate', 10, 0, 1)].map((i) => i.toData());
+    const spec = { trayCapacity: 4, window: 3, items, baskets: [['plate', 'plate', 'plate']] };
+    const eye = Level.fromSpec({ ...spec, cover: 'eye' as const });
+    expect(eye.pile).toBeInstanceOf(SeenPile);
+    expect(eye.toSpec().cover).toBe('eye');
+    expect(Level.fromState(eye.toState()).pile).toBeInstanceOf(SeenPile);
+    const old = Level.fromSpec(spec);
+    expect(old.pile).not.toBeInstanceOf(SeenPile);
+    expect(Level.fromState(old.toState()).pile).not.toBeInstanceOf(SeenPile);
+    expect(old.toState().cover).toBeUndefined();
+  });
+
+  it('new runs take the eye rule; a saved run without it keeps the old one', async () => {
+    const { Run } = await import('../src/run/Run');
+    const BIG = 'kitchen:counter';
+    const base = { seed: 's', trinkets: [], perk: null, areas: [{ id: BIG, name: 'Counter', background: 'bg_kitchen' }] as never, pool: [], big: BIG, only: true, plans: ['a'], turned: true, turnedSet: 4, sorting: true, singles: true };
+    const r = Run.start({ ...base, eye: true });
+    expect(r.state.eye).toBe(true);
+    expect(Run.fromState(JSON.parse(JSON.stringify(r.toState())), new Set([BIG]))!.state.eye).toBe(true);
+    expect(Run.start(base).state.eye).toBeUndefined();
+  });
+});

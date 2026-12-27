@@ -54,6 +54,25 @@ export function furnitureOver(furniture: readonly FurnitureData[], x: number, y:
   return false;
 }
 
+/** The draw order of the last furniture layer drawn over a room point, or -Infinity where none is. */
+export function furnitureTop(furniture: readonly FurnitureData[], x: number, y: number): number {
+  let top = -Infinity;
+  for (const f of furniture) {
+    if (!f.layers || x < f.x - 2 || x > f.x + f.w + 2 || y < f.y - 2 || y > f.y + f.h + 2) continue;
+    for (const l of f.layers) {
+      if (l.under || l.z <= top) continue;
+      let hit = false;
+      if (l.sprite) {
+        const m = maskHits(l.sprite, x - f.x, y - f.y, f.w, f.h);
+        if (m !== null) hit = m;
+        else hit = !!l.faces?.some((face) => inPoly(face.poly, x, y));
+      } else hit = !!l.faces?.some((face) => inPoly(face.poly, x, y));
+      if (hit) top = l.z;
+    }
+  }
+  return top;
+}
+
 /** Room px of the pile frame: where an item's pile point is drawn. */
 const PILE_X = 30;
 const PILE_Y = 150;

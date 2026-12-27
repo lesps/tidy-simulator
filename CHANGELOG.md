@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased: free and covered
+## 0.38.0 (2026-12-27)
 
+- Covered is what the eye sees, in new runs: a thing is covered when the things drawn over it, on any surface, hide a tenth or more of its picture, and what lies on it is each of those that hides at least 3% of it. Furniture never counts. Before, a thing standing in front of another never covered it, so some things looked covered and were free, and the other way round. Runs already under way keep their rule.
+- More things start free (about 83 to 104 of the Kitchen's 270, from 78 to 87), so these runs start a little less messy to keep the balance: in the sim, plain runs win 45% (47% before) and Look-alikes runs stay harder. The tray is as it was: 4 slots in an ordinary run, 6 in the first.
 - It's plain at a glance what can be picked up: a free thing has a slight, warm glow round it, and a covered one fades, greyer and paler, whatever its own colour. The glow doesn't pulse. `GLOW` in `src/render/Glow.ts` is its one strength.
 - Touch a covered thing and what lies on it gets a yellow edge; tap it and those things hop. A flick to look around shows nothing, and at Movement None nothing hops. Yellow now only means "this lies on it": a hint gets a broad green ring and swells a little.
 - A thing brightens over a moment as it comes free, and every shadow lies under the foot of the picture drawn, or takes its shape if it lies flat.

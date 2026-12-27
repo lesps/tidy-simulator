@@ -4,7 +4,7 @@ import { Item, ItemData } from '../core/Item';
 import { ItemCatalog } from '../core/ItemCatalog';
 import { FurnitureData, Level, ROOM_W } from '../core/Level';
 import { LIMITS } from '../run/Modifier';
-import { LayeredPile, SeenPile } from '../core/Pile';
+import { LayeredPile } from '../core/Pile';
 import { DifficultyProfile } from './DifficultyCurve';
 import { Grade, Grader } from './Grader';
 import { GENERATOR_VERSION, LevelSpec } from './LevelGenerator';
@@ -204,7 +204,9 @@ export function buildSceneStop(
     if (items.length < 6) continue;
     const k = { ...profile, trayCapacity: profile.trayCapacity + trayExtra, outOfOrder, window, traySlack };
     const opener = opts.search ? { opener: profile.t < 0.3 ? 6 : 0 } : undefined;
-    const built = opts.categories ? categoryBasketsFor(items, k, r, opts.categories, opener, opts.cover) : basketsFor(items, k, r, opener, opts.cover);
+    const furniture = opts.angled ? layersAmong(opts.angled, kept) : furnish(area, items, kept, opts.furniture);
+    const cover = opts.cover ? { rule: opts.cover, furniture } : undefined;
+    const built = opts.categories ? categoryBasketsFor(items, k, r, opts.categories, opener, cover) : basketsFor(items, k, r, opener, cover);
     if (!built) continue;
     const spec: LevelSpec = {
       version: GENERATOR_VERSION,
@@ -215,7 +217,7 @@ export function buildSceneStop(
       baskets: built.baskets,
       stacks: [],
       ...('categories' in built ? { categories: built.categories as Record<string, string> } : {}),
-      furniture: opts.angled ? layersAmong(opts.angled, kept) : furnish(area, items, kept, opts.furniture),
+      furniture,
       width: opts.width ?? 640,
       // A long stop for searching breaks into thirds, with the shop open between them.
       ...(opts.cover ? { cover: opts.cover } : {}),
@@ -488,9 +490,10 @@ function searchPick(free: Item[], order: Item[], search: SearchRoom, rng: Rng): 
 const SEARCH_SAMPLE = 4;
 
 /** A pile to plan a run on, by the stop's covering rule. */
-const planPile = (items: readonly Item[], cover?: 'eye') => (cover === 'eye' ? new SeenPile(items.map((it) => it.clone())) : new LayeredPile(items.map((it) => it.clone())));
+type Cover = { rule: 'eye'; furniture: FurnitureData[] };
+const planPile = (items: readonly Item[], cover?: Cover) => (cover ? Level.seen(items.map((it) => it.clone()), cover.furniture) : new LayeredPile(items.map((it) => it.clone())));
 
-function basketsFor(items: readonly Item[], k: DifficultyProfile, rng: Rng, search?: SearchRoom, cover?: 'eye'): { baskets: string[][]; witness: number[] } | null {
+function basketsFor(items: readonly Item[], k: DifficultyProfile, rng: Rng, search?: SearchRoom, cover?: Cover): { baskets: string[][]; witness: number[] } | null {
   const pile = planPile(items, cover);
   const order: Item[] = [];
   while (pile.size) {
@@ -536,7 +539,7 @@ function basketsFor(items: readonly Item[], k: DifficultyProfile, rng: Rng, sear
     }
   });
   if (baskets.some((b) => b.kinds.length !== 3)) return null;
-  const spec = { trayCapacity: k.trayCapacity, window: k.window, items: items.map((it) => it.toData()), baskets: baskets.map((b) => b.kinds), stacks: [], ...(cover ? { cover } : {}) };
+  const spec = { trayCapacity: k.trayCapacity, window: k.window, items: items.map((it) => it.toData()), baskets: baskets.map((b) => b.kinds), stacks: [], ...(cover ? { cover: cover.rule, furniture: cover.furniture } : {}) };
   const witness = order.map((it) => it.id);
   return replay(spec as unknown as LevelSpec, witness) ? { baskets: spec.baskets, witness } : null;
 }
@@ -586,7 +589,7 @@ export function categoryBasketsFor(
   rng: Rng,
   cats: CategoryBaskets,
   search?: SearchRoom,
-  cover?: 'eye',
+  cover?: Cover,
 ): { baskets: string[][]; witness: number[]; categories: Record<string, string> } | null {
   // A stack counts as one thing in a sorting basket.
   const n = (_: Item) => 1;
@@ -759,7 +762,7 @@ export function categoryBasketsFor(
     baskets: baskets.map((b) => Array.from({ length: b.size }, () => `${CATEGORY}${b.cat}`)),
     stacks: [],
     categories,
-    ...(cover ? { cover } : {}),
+    ...(cover ? { cover: cover.rule, furniture: cover.furniture } : {}),
   };
   const witness = order.map((it) => it.id);
   return replay(spec as unknown as LevelSpec, witness) ? { baskets: spec.baskets, witness, categories } : null;

@@ -41,7 +41,7 @@ for (const [kind, info] of Object.entries(manifest.items)) {
     rows.push((bits >>> 0).toString(16).padStart(G / 4, '0'));
   }
   // Grid geometry in item radii: the drawn sprite spans `foot` native pixels per radius.
-  out[kind] = { x0: -info.anchor[0] / foot, y0: -info.anchor[1] / foot, cw: cw / foot, ch: ch / foot, rows: rows.join('') };
+  out[kind] = { x0: -info.anchor[0] / foot, y0: -info.anchor[1] / foot, cw: cw / foot, ch: ch / foot, rows: rows.join(''), ...(G === GRID ? {} : { foot }) };
 }
 writeFileSync(OUT, JSON.stringify(out));
 console.log(`wrote ${Object.keys(out).length} shapes`);
