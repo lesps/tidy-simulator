@@ -57,8 +57,11 @@ const up = (g: Any, id: number, p: P) => g.pointerUp({ ...p, id });
 /** The browser took the finger away (an edge swipe, a notification, a third finger). */
 const cancel = (g: Any, id: number) => g.pointerMove({ x: -1e4, y: -1e4, id });
 
+/** A free thing in view, one a basket wants first, so a tap on it never fills the tray and ends the stop. */
 function freeThing(g: Any): { id: number; at: P } {
-  for (const it of g.level.pile.freeItems()) {
+  const free = g.level.pile.freeItems();
+  const wanted = (it: Any) => g.level.queue.wants(it.kind, it.count ?? 1);
+  for (const it of [...free.filter(wanted), ...free.filter((it: Any) => !wanted(it))]) {
     const at = g.board.itemPoint(it);
     if (at.x < 60 || at.x > 300 || at.y < ROOM_WINDOW.top + 40 || at.y > 500) continue;
     const t = g.board.targetAt(at);
@@ -159,7 +162,8 @@ describe('drag and zoom never stop answering', () => {
         }
         if (rnd() < 0.2) frame(g, 1 + Math.floor(rnd() * 6));
       }
-      if (g.level.pile.freeItems().length < 30 || g.end || g.lost) break;
+      // Stop before the random taps could end the stop: a tap below then might fill the tray and lose it.
+      if (g.level.pile.freeItems().length < 30 || g.end || g.lost || g.level.tray.size >= g.level.tray.capacity - 1) break;
       stillWorks(g, () => next++);
     }
   });
