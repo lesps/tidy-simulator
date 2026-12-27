@@ -30,11 +30,15 @@ export const ON_IT: readonly Layer[] = [
   { grow: 2.3, blur: 0.15, rgb: [255, 207, 58], alpha: 1 },
 ];
 
-/** The hint, in the green of everything that says go. */
+/** The hint, the easiest thing on the screen to find: white against the picture, a broad green ring, and a green haze. */
 export const HINT_EDGE: readonly Layer[] = [
-  { grow: 3.6, blur: 0.15, rgb: [255, 253, 247], alpha: 0.95 },
-  { grow: 2.7, blur: 0.15, rgb: [69, 154, 104], alpha: 1 },
+  { grow: 6.5, blur: 2.2, rgb: [58, 176, 98], alpha: 0.6 },
+  { grow: 5, blur: 0.15, rgb: [58, 176, 98], alpha: 1 },
+  { grow: 2.4, blur: 0.15, rgb: [255, 253, 247], alpha: 1 },
 ];
+
+/** The shadow of a thing that lies flat: its own shape, soft, seen just past its lower edge. */
+export const FLAT_SHADOW: readonly Layer[] = [{ grow: 0.6, blur: 0.9, rgb: [74, 36, 64], alpha: 0.2 }];
 
 /** With the whole room in view the glow is drawn wider for its things, so it still shows. */
 export const FAR_VIEW = 0.75;

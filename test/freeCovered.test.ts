@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CoverSign, SIGN } from '../src/render/CoverSign';
-import { distances, GLOW, glowLayers, glowWidth, HINT_EDGE, ON_IT, underlay } from '../src/render/Glow';
+import { distances, GLOW, glowLayers, glowWidth, HINT_EDGE, type Layer, ON_IT, underlay } from '../src/render/Glow';
 import { ROOM_WINDOW } from '../src/render/Layout';
 
 /** Counts what a frame costs: pictures drawn, and canvases made for baking. */
@@ -98,11 +98,13 @@ describe('the glow round free things', () => {
 
   it("can't be taken for what lies on a thing, or for the hint: those have hard edges, and colours of their own", () => {
     const soft = Math.min(...glowLayers().map((l) => l.blur));
-    for (const l of [...ON_IT, ...HINT_EDGE]) expect(l.blur).toBeLessThan(soft / 3);
-    const main = (ls: readonly { rgb: readonly number[] }[]) => ls[ls.length - 1]!.rgb;
+    const ring = (ls: readonly Layer[]) => ls.filter((l) => l.blur < soft / 3).sort((x, y) => Math.max(...y.rgb) - Math.min(...y.rgb) - Math.max(...x.rgb) + Math.min(...x.rgb))[0]!;
     const far = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((v, i) => v - b[i]!));
-    expect(far(main(ON_IT), glowLayers()[0]!.rgb)).toBeGreaterThan(60);
-    expect(far(main(ON_IT), main(HINT_EDGE))).toBeGreaterThan(100);
+    expect(far(ring(ON_IT).rgb, glowLayers()[0]!.rgb)).toBeGreaterThan(60);
+    expect(far(ring(ON_IT).rgb, ring(HINT_EDGE).rgb)).toBeGreaterThan(100);
+    // The hint is the broadest of the three.
+    expect(ring(HINT_EDGE).grow).toBeGreaterThan(ring(ON_IT).grow * 1.8);
+    expect(glowWidth(HINT_EDGE)).toBeGreaterThan(glowWidth(glowLayers()) * 1.5);
   });
 });
 
@@ -251,6 +253,28 @@ describe('in the room', () => {
     expect(g.board.sign.edge(c.on[0]!, clock)).toBe(1);
   });
 
+  it('a hinted thing shows its own colours, never the faded or glowing picture', async () => {
+    const g = await kitchen();
+    const it = g.level.pile.items().find((i: Any) => {
+      const at = g.board.itemPoint(i);
+      return !i.hidden && g.level.pile.isFree(i.id) && at.x > 30 && at.x < 330 && at.y > ROOM_WINDOW.top && at.y < ROOM_WINDOW.bottom;
+    });
+    const sprite = g.board.assets.get(it.look ?? it.kind);
+    const [drawn, edged]: [string[], string[]] = [[], []];
+    const proto = Object.getPrototypeOf(sprite);
+    const { drawState, drawEdge } = proto;
+    sprite.drawState = (...a: unknown[]) => (drawn.push(String(a[2])), drawState.apply(sprite, a));
+    sprite.drawEdge = (...a: unknown[]) => (edged.push(String(a[2])), drawEdge.apply(sprite, a));
+    const others = g.level.pile.items().filter((i: Any) => i.id !== it.id && (i.look ?? i.kind) === (it.look ?? it.kind));
+    for (const o of others) g.board.hidden.add(`p${o.id}`);
+    g.board.hintId = it.id;
+    g.board.draw(ctx);
+    expect(edged).toContain('hint');
+    expect(drawn).toEqual([]);
+    delete sprite.drawState;
+    delete sprite.drawEdge;
+  });
+
   it('each shadow lies at the foot of the picture drawn, not below or beside it', async () => {
     const g = await kitchen();
     for (const it of g.level.pile.items()) {
@@ -262,5 +286,22 @@ describe('in the room', () => {
       expect(f.dy).toBeGreaterThan(-r * 0.2);
       expect(f.dy).toBeLessThan(r * 1.45);
     }
+  });
+
+  it('a thing that lies flat has a shadow of its own shape, and one that stands has a pool no wider than its foot', async () => {
+    const g = await kitchen();
+    const it = { ...g.level.pile.items()[0], tilt: 0, squash: undefined, flip: false };
+    const sprite = g.board.assets.get(it.look ?? it.kind);
+    const foot = (id: number, rim: number[]) => {
+      sprite.outline = () => rim;
+      const f = g.board.footOf({ ...it, id });
+      delete sprite.outline;
+      return f;
+    };
+    // A tray seen from its corner, then a bowl on a narrow foot.
+    expect(foot(-1, [-1, -5, 1, -5, -20, 0, 20, 0, -1, 5, 1, 5]).flat).toBe(true);
+    const bowl = foot(-2, [-20, -14, 20, -14, -16, 0, 16, 0, -6, 13, 6, 13, -6, 15, 6, 15]);
+    expect(bowl.flat).toBe(false);
+    expect(bowl.half).toBeCloseTo(6 * g.board.itemScale(it), 5);
   });
 });

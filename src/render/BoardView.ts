@@ -18,7 +18,7 @@ import { categoryName } from '../data/catalog';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
 import { Zoom } from './Zoom';
 import { CoverSign } from './CoverSign';
-import { FAR_VIEW, HINT_EDGE, ON_IT } from './Glow';
+import { FAR_GLOW, FAR_VIEW, FLAT_SHADOW, HINT_EDGE, ON_IT, widen } from './Glow';
 
 const CLOSE_HOLD = 0.45;
 const CLOSE_LEAVE = 0.3;
@@ -47,7 +47,12 @@ interface Foot {
   dx: number;
   dy: number;
   half: number;
+  /** It lies rather than stands, so its shadow is its own shape. */
+  flat: boolean;
 }
+/** How much of a picture's height, from the bottom, is its foot, and how low for its width a thing lies flat. */
+const FOOT = 0.14;
+const FLAT = 0.62;
 /** How long a thing's glow and colour take to come in once nothing lies on it. */
 const COME_FREE = 0.18;
 /** How high the things on a covered one hop when it's tapped, and how far they lean. */
@@ -55,6 +60,8 @@ const HOP = 6;
 const HOP_LEAN = 0.07;
 /** How many things' pictures are made ahead in one frame. */
 const BAKES_A_FRAME = 2;
+/** How far the hinted thing swells. */
+const HINT_SWELL = 0.1;
 /** How much larger a thing is under the finger. */
 const PRESSED = 1.08;
 /** A choice card beside a lifted item: wide enough for a basket's three slots, tall enough for a thumb. */
@@ -988,6 +995,10 @@ export class BoardView {
         if (this.assets.get(it.look ?? it.kind).prepare(this.itemScale(it), state) && --left === 0) return;
       }
     }
+    for (const it of all) {
+      const f = this.footOf(it);
+      if (f.flat && f.sprite.prepareEdge(this.itemScale(it), 'flat', FLAT_SHADOW) && --left === 0) return;
+    }
   }
 
   /**
@@ -1002,10 +1013,12 @@ export class BoardView {
     const alpha = ctx.globalAlpha;
     const edge = this.sign.edge(id, this.now);
     const hint = this.hintId === id;
+    // The hinted thing swells and settles, so it's found at the edge of the eye too.
+    if (hint && !this.calm && !this.still) grown *= 1 + HINT_SWELL * (0.5 + 0.5 * Math.sin(this.now * 5));
     if (edge > 0 || hint) {
-      const pulse = this.calm || this.still ? 1 : 0.5 + 0.5 * Math.sin(this.now * 6);
-      ctx.globalAlpha = alpha * (edge > 0 ? edge : 0.6 + 0.4 * pulse);
+      ctx.globalAlpha = alpha * (edge > 0 ? edge : 1);
       if (edge > 0) sprite.drawEdge(ctx, scale, 'on', ON_IT, grown);
+      else if (this.zoom.z < FAR_VIEW) sprite.drawEdge(ctx, scale, 'hintFar', widen(HINT_EDGE, FAR_GLOW), grown);
       else sprite.drawEdge(ctx, scale, 'hint', HINT_EDGE, grown);
       ctx.globalAlpha = alpha;
     }
@@ -1042,19 +1055,31 @@ export class BoardView {
     if (!at.length) at.push([0, 0]);
     const ys = at.map((p) => p[1]);
     const [top, low] = [Math.min(...ys), Math.max(...ys)];
-    const xs = at.filter((p) => p[1] >= low - (low - top) * 0.35).map((p) => p[0]);
+    const xs = at.filter((p) => p[1] >= low - (low - top) * FOOT).map((p) => p[0]);
     const [a, b] = [Math.min(...xs), Math.max(...xs)];
-    const foot = { sprite, dx: (a + b) / 2, dy: low, half: Math.max(3, (b - a) / 2) };
+    const flat = low - top < FLAT * (Math.max(...at.map((p) => p[0])) - Math.min(...at.map((p) => p[0])));
+    const foot = { sprite, flat, dx: (a + b) / 2, dy: low, half: Math.max(3, (b - a) / 2) };
     this.feet.set(it.id, foot);
     return foot;
   }
 
-  /** The shadow where a thing meets what it rests on: soft, and right under its foot. */
+  /** The shadow where a thing meets what it rests on: a soft pool right under its foot, or its own shape if it lies flat. */
   private drawContact(ctx: CanvasRenderingContext2D, it: Item, x: number, y: number): void {
     const f = this.footOf(it);
-    ctx.fillStyle = 'rgba(74, 36, 64, 0.16)';
+    if (f.flat) {
+      ctx.save();
+      ctx.translate(x + 1.5, y + 2.2);
+      if (it.squash) ctx.scale(1, it.squash);
+      if (it.tilt) ctx.rotate(it.tilt);
+      if (it.flip) ctx.scale(-1, 1);
+      f.sprite.drawEdge(ctx, this.itemScale(it), 'flat', FLAT_SHADOW);
+      ctx.restore();
+      return;
+    }
+    const tall = Math.min(5, Math.max(2, f.half * 0.24));
+    ctx.fillStyle = 'rgba(74, 36, 64, 0.18)';
     ctx.beginPath();
-    ctx.ellipse(x + f.dx + 1.5, y + f.dy - 1.5, f.half * 0.95, Math.max(2, f.half * 0.22), 0, 0, Math.PI * 2);
+    ctx.ellipse(x + f.dx + 1.5, y + f.dy - tall * 0.35, f.half + 2, tall, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
