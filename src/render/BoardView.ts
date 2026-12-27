@@ -635,6 +635,11 @@ export class BoardView {
     return this.zoom.toScreen(this.roomPoint(item));
   }
 
+  /** A basket's number changed by itself (a place moved to keep the room finishable): it hops. */
+  hopCount(basketId: number): void {
+    this.pops.set(`b${basketId}:count`, this.now);
+  }
+
   /** Whether the room is still drifting on from a fling, faster than a finger would mean to stop. */
   gliding(): boolean {
     return Math.hypot(this.camSpeed, this.camSpeedY) > 40;
@@ -1379,7 +1384,7 @@ export class BoardView {
     if (drop < 1) this.drawSign(ctx, this.signOf(cat), x + this.signShake(b.id), signY, b.id, 1 - drop);
     // How many are still needed, with a hop as one lands; a tick once it's full.
     const left = spots.filter((p) => !p.in).length;
-    const hop = Math.max(0, ...b.wants.map((_, s) => this.now - (this.pops.get(`b${b.id}:${s}`) ?? -9)).filter((a) => a < COUNT_HOP).map((a) => Math.sin((a / COUNT_HOP) * Math.PI)));
+    const hop = Math.max(0, ...[...b.wants.map((_, s) => this.pops.get(`b${b.id}:${s}`)), this.pops.get(`b${b.id}:count`)].map((t) => this.now - (t ?? -9)).filter((a) => a < COUNT_HOP).map((a) => Math.sin((a / COUNT_HOP) * Math.PI)));
     const r = 13.5 * (this.calm ? 1 : 1 + 0.3 * hop);
     const cx = x + 27 * k;
     const cy = y - 13;

@@ -219,6 +219,7 @@ export function buildSceneStop(
       baskets: built.baskets,
       stacks: [],
       ...('categories' in built ? { categories: built.categories as Record<string, string> } : {}),
+      ...(opts.categories?.also && Object.keys(opts.categories.also).length ? { also: { ...opts.categories.also } } : {}),
       furniture,
       width: opts.width ?? 640,
       // A long stop for searching breaks into thirds, with the shop open between them.
@@ -231,7 +232,9 @@ export function buildSceneStop(
       // Just far enough to bring the lowest thing clear of the tray, and no further onto bare floor.
       if (low > ROOM_BOX.bottom) spec.below = Math.min(opts.below, Math.ceil(low - ROOM_BOX.bottom + 4));
     }
-    const grade = grader.grade(Level.fromSpec(spec), r.fork('grade'), [lo, hi]);
+    // Graded as if each thing had one basket, so the room's difficulty is the same as before; a second basket only helps the player.
+    const { also: _also, ...plain } = spec;
+    const grade = grader.grade(Level.fromSpec(plain), r.fork('grade'), [lo, hi]);
     const inBand = grade.threeStarRate >= lo && grade.threeStarRate <= hi;
     const stop: SceneStop = { spec, witness: built.witness, grade, inBand, slotOf: kept, attempts: attempt + 1 };
     if (!best || miss(grade) < miss(best.grade)) best = stop;
@@ -578,6 +581,8 @@ export interface CategoryBaskets {
   least: number;
   mid: number;
   most: number;
+  /** Kinds that also fit a second category (new runs from 0.42): baskets are planned with their own, and the level keeps the room finishable whichever is used. */
+  also?: Readonly<Record<string, string>>;
 }
 
 /**
