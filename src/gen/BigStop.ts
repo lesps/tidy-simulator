@@ -56,7 +56,10 @@ export const eyeCategories = (t: number): CategoryBaskets => {
 };
 
 /** Things put away between one shop and the next in a dealt room: a calm one is a single sitting. */
-const THINGS_A_PART = 50;
+const THINGS_A_PART = 45;
+
+/** A dealt room runs on under the tray as far as it may: a calm one has little down there, but the whole of its picture is still to be seen. */
+const DEALT_BELOW = TURNED_ROOM[3].below;
 
 /** The baskets after which the shop opens, evenly through the room. */
 export function breaksFor(things: number, baskets: number): number[] {
@@ -80,6 +83,7 @@ export function buildBigStop(seed: string, profile: DifficultyProfile, artOf: (k
         const d = dealer.deal(ask);
         const stop = buildFrom(dealer.asSet(d), DEALT, seed, profile, artOf, shape);
         stop.spec.parts = breaksFor(stop.spec.items.length, stop.spec.baskets.length);
+        stop.spec.below = DEALT_BELOW;
         return { ...stop, dealt: dealer.remember(shape.deal.recent, d) };
       } catch {
         // No perfect run through this one: deal again.

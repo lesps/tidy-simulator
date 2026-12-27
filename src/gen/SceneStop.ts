@@ -112,6 +112,8 @@ const SEARCH_TRAY_EXTRA = 2;
 const SEARCH_ATTEMPTS = 6;
 /** Tries a stop by the eye's rule gets before it settles for the closest to its grade. */
 export const EYE_ATTEMPTS = 4;
+/** What is left of `buried` after a try with no perfect run. */
+const EASE_BURIED = 0.85;
 /** How far outside the band counts as within grading noise for a long stop. */
 const NEAR_BAND = 0.08;
 /** Share of the spare slots kept at the gentlest stop; the hardest keeps them all. */
@@ -197,6 +199,8 @@ export function buildSceneStop(
   if (opts.search && profile.t < 0.5) outOfOrder *= 0.5;
   // Still too hard with everything eased: a shorter stop, a tenth fewer things at a time.
   let thin = 1;
+  // Where no perfect run is found, baskets ask for buried things a little less often.
+  let buried = profile.buried ?? 0;
   let best: SceneStop | null = null;
   const miss = (g: Grade) => Math.max(lo - g.threeStarRate, g.threeStarRate - hi, 0);
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
@@ -207,12 +211,15 @@ export function buildSceneStop(
     const { kept } = filled;
     const items = opts.lookalikes ? toLookalikes(filled.items, opts.lookalikes, catalog, artOf, r.fork('lookalikes')) : filled.items;
     if (items.length < 6) continue;
-    const k = { ...profile, trayCapacity: profile.trayCapacity + trayExtra, outOfOrder, window, traySlack };
+    const k = { ...profile, trayCapacity: profile.trayCapacity + trayExtra, outOfOrder, window, traySlack, ...(buried ? { buried } : {}) };
     const opener = opts.search ? { opener: profile.t < 0.3 ? 6 : 0 } : undefined;
     const furniture = opts.angled ? layersAmong(opts.angled, kept) : furnish(area, items, kept, opts.furniture);
     const cover = opts.cover ? { rule: opts.cover, furniture } : undefined;
     const built = opts.categories ? categoryBasketsFor(items, k, r, opts.categories, opener, cover) : basketsFor(items, k, r, opener, cover);
-    if (!built) continue;
+    if (!built) {
+      buried *= EASE_BURIED;
+      continue;
+    }
     const spec: LevelSpec = {
       version: GENERATOR_VERSION,
       seed,
@@ -691,7 +698,7 @@ export function categoryBasketsFor(
       return openBasket();
     }
     // Only when nothing left to open can be reached does a basket open that must be dug for.
-    const pool = waiting.length ? waiting : reachable.length ? reachable : ready;
+    const pool = waiting.length ? waiting : !k.buried && reachable.length ? reachable : ready;
     // A category that can only make a small basket now waits, where there's another to open.
     const clash = (c: string) => [...(apart.get(c) ?? [])].some((o) => shut.has(o));
     // Baskets filled since the last one opened: a lookalike's own basket likes to come right after its twin's,
@@ -704,7 +711,9 @@ export function categoryBasketsFor(
     const due = new Set<string>();
     if (cats.twinOf) for (const it of pile.freeItems()) if (cats.twinOf(it.kind) && !reserved.has(it.id)) due.add(catOf(it));
     const follows = (c: string) => due.has(c) || [...(apart.get(c) ?? [])].some((o) => justFilled.has(o));
-    const weight = (p: [string, number]) => ((at(p) >= Math.min(small, p[1]) ? at(p) + 0.25 * p[1] : 0.05) + 0.01) * (clash(p[0]) ? APART : follows(p[0]) ? FOLLOW : 1);
+    // Once the shelf has been full, a basket may ask for what there is least of to hand, so it has to be dug for.
+    const deep = !!k.buried && baskets.length >= k.window && rng.chance(k.buried);
+    const weight = (p: [string, number]) => (deep ? (1 / (0.15 + at(p) / Math.max(1, p[1]))) ** 2 * Math.sqrt(p[1]) : (at(p) >= Math.min(small, p[1]) ? at(p) + 0.25 * p[1] : 0.05) + 0.01) * (clash(p[0]) ? APART : follows(p[0]) ? FOLLOW : 1);
     let roll = rng.next() * pool.reduce((a, p) => a + weight(p), 0);
     const [cat] = pool.find((p) => (roll -= weight(p)) <= 0) ?? pool[pool.length - 1]!;
     const ids = choose(cat);

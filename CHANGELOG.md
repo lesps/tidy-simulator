@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- A dealer that lays out a Kitchen from a deck of 74 scenes, from calm (about 60 things) to chaotic (about 175). It is built and tested but switched off: rooms are the same as before.
+- New runs play in a Kitchen dealt from a deck of 82 scenes, so no two are the same: another day, other scenes, and nothing where it was in the last few rooms. Runs already under way keep their room.
+- About half as much to put away in an ordinary run (about 134 things, from 274), with the shop open twice on the way. A first run is calm: about 60 things in one go. Three baskets show and the tray holds 5, as before, and an ordinary run is easy (97% in the sim).
+- House rules are where the challenge is. New: Bottom of the pile (baskets often ask for what lies under other things, 3 workload). Deep clean now deals a chaotic Kitchen, about a quarter more to put away with one more shop, for 2 workload. In the sim each rule alone wins 85 to 93%, all three hard ones together about 61%, and with Small tray too about half.
+- Quick tidy is a smaller Kitchen again, with three baskets on show. The charm drawer hangs a fourth row.
 
 ## 0.41.0 (2026-12-27)
 

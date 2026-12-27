@@ -34,6 +34,7 @@ const I={
  small_tray:charm('#ffc9b0','#f7a184',({R,lg})=>{R(9.6,13.8,12.8,9,3,lg(13,23,'#ffdcae','#f6bd86'),L,1);R(11.3,15.7,4.1,5.2,1.5,'#fffaf2',null);R(16.6,15.7,4.1,5.2,1.5,'#fffaf2',null)}),
  narrow_counter:charm('#ffb9c9','#f58fa8',({basket,C})=>{basket(16,16.8,10,6.8);C(16,13,1.7,'#ffd76a',L,1)}),
  deep_clean:charm('#bfe9e2','#8ad0c6',({P,C,R})=>{P('M11.600 17H20.400L19.400 23.200Q19.200 24.200 18.200 24.200H13.800Q12.800 24.200 12.600 23.200Z','#a7cdf5');C(13,15.6,2.3,'#fff',L,1);C(16.4,14.4,2.8,'#fff',L,1);C(19.4,15.9,1.9,'#fff',L,1);C(20.6,11.8,1.2,'#dff1fb',L,.9)}),
+ bottom_pile:charm('#ffe2a8','#f3bd6b',({P,C,R})=>{R(9.4,20.4,13.2,4,1.7,'#ff9f9f');R(10.8,16.8,10.4,3.5,1.5,'#f4ebe2');R(10,13.2,12,3.5,1.5,'#f4ebe2');C(16,10.8,2.4,'#f4ebe2')}),
  look_alikes:charm('#dccbf6','#b99fe6',({P,C,c})=>{P('M12 13.800C14 13.800 15.200 17 15.200 19A3.200 3.200 0 0 1 8.800 19C8.800 17 10 13.800 12 13.800Z','#fff1d8');P('M20 13.800C22 13.800 23.200 17 23.200 19A3.200 3.200 0 0 1 16.800 19C16.800 17 18 13.800 20 13.800Z','#fff1d8');P('M17.300 18.500Q20 20 22.700 18.500','none','#ff9fb8',1.6)}),
  bargain_hunter:charm('#c9ecb9','#97d18a',({P,C,heart})=>{P('M10.200 18L14.200 13.300Q14.700 12.800 15.400 12.800H21Q22.300 12.800 22.300 14.100V22Q22.300 23.300 21 23.300H15.400Q14.700 23.300 14.200 22.800Z','#ffb9c9');C(13.9,18,1.1,'#fffaf2',L,1);heart(18.6,18.4,.62,'#fff',null)}),
  cozy_blanket:charm('#ffd0dc','#f7a5ba',({R,P})=>{R(10.4,13.4,11.2,5.4,2.2,'#ffe2a3');R(10,17.6,12,5.6,2.2,'#a9dcd3');P('M12.800 17.800V23M16 17.800V23M19.200 17.800V23','none','#fff',1.1)}),
@@ -64,7 +65,7 @@ const I={
  ui_workload:({P,R,lg,G})=>{P('M9.500 24V9.500Q9.500 4 16 4T24 9.500V24Z',lg(4,24,'#ffcf9b','#f7b071'));P('M9.500 19Q4.500 18.500 4.500 14.500Q5 11 8.500 12.500L11 15.500',lg(4,24,'#ffcf9b','#f7b071'));P('M10.200 15V21','none','#f9bd84',2.400);R(8,22.500,17.500,6,3,'#ff9fb8');G(13.500,8.500,1.200,2.400,.3)},
  ui_workload_light:({P,R,lg,G})=>{P('M23 13Q30 11.500 29 17.500Q28 22.500 21.500 22',null,L,4);P('M23 13Q30 11.500 29 17.500Q28 22.500 21.500 22','none','#a9dcd3',1.900);P('M4 11H24V16Q24 25.500 14 25.500T4 16Z',lg(11,25,'#c2ebe4','#94d4c9'));R(5,25,18,3.400,1.700,'#f6c487');P('M10.500 8Q8.500 6 10.500 4M16.500 8Q14.500 6 16.500 4','none','#c9b3bb',1.500);G(8,16,1,2.400,.1)},
 };
-const CHARMS = ['long_lease', 'quick_tidy', 'small_tray', 'narrow_counter', 'deep_clean', 'look_alikes', 'bargain_hunter', 'cozy_blanket', 'second_wind'];
+const CHARMS = ['long_lease', 'quick_tidy', 'small_tray', 'narrow_counter', 'deep_clean', 'bottom_pile', 'look_alikes', 'bargain_hunter', 'cozy_blanket', 'second_wind'];
 
 const HD = 8;
 const draw = (id, px) => {

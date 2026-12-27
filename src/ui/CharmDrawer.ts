@@ -18,7 +18,9 @@ const W = 306;
 const CX = W / 2;
 const RAIL = 14;
 const HOOK = RAIL + 52;
-const PEGS = { y: 146, gx: 92, gy: 98 };
+/** Pegs, three across: a fourth row only fits closer together. */
+const ROWS = Math.ceil(TRINKETS.length / 3);
+const PEGS = { y: ROWS > 3 ? 134 : 146, gx: 92, gy: ROWS > 3 ? 79 : 98 };
 const SAY = 428;
 const BUY = { y: 443, h: 32 };
 const LOAD = 506;
@@ -102,7 +104,9 @@ export class CharmDrawer {
   }
 
   private peg(i: number): Point {
-    return { x: CX + ((i % 3) - 1) * PEGS.gx, y: PEGS.y + Math.floor(i / 3) * PEGS.gy };
+    // A row that isn't full hangs in the middle.
+    const across = Math.min(3, TRINKETS.length - Math.floor(i / 3) * 3);
+    return { x: CX + ((i % 3) - (across - 1) / 2) * PEGS.gx, y: PEGS.y + Math.floor(i / 3) * PEGS.gy };
   }
 
   private perkAt(i: number): Point {

@@ -5,6 +5,7 @@ import { TURNED_SET } from '../src/data/kitchenAngled';
 import { KITCHEN } from '../src/data/rooms';
 import { TOOLS } from '../src/data/tools';
 import { buildBigStop } from '../src/gen/BigStop';
+import { replay } from '../src/gen/RoomRules';
 import { Meta } from '../src/meta/Meta';
 import { MemoryStore } from '../src/meta/Store';
 import { MESS, Run, type RunSetup } from '../src/run/Run';
@@ -79,5 +80,61 @@ describe('what was dealt lately, in the save', () => {
     expect(new Meta(store).data.dealt).toEqual(recent);
     expect(Meta.clean({ dealt: { days: 3 } }).dealt).toBeUndefined();
     expect(Meta.clean({ dealt: { ...recent, days: ['rainy', 4] } }).dealt).toEqual(recent);
+  });
+});
+
+describe('house rules for a dealt Kitchen', () => {
+  const things = (r: Run) => Level.fromSpec(build(r).spec).pile.items().length;
+
+  it('Deep clean deals a chaotic one, long enough for one more shop', () => {
+    const r = run({ trinkets: ['deep_clean'] });
+    expect(r.messFor()).toBeGreaterThan(0.95);
+    expect(things(r)).toBeGreaterThan(things(run()) * 1.25);
+    expect(build(r).spec.parts!.length).toBeGreaterThan(build(run()).spec.parts!.length);
+  });
+
+  it('Quick tidy deals a smaller one, with three baskets still on show', () => {
+    const r = run({ trinkets: ['quick_tidy'] });
+    expect(things(r)).toBeLessThan(things(run()) * 0.92);
+    expect(build(r).spec.window).toBe(3);
+  });
+
+  it('Narrow counter shows two baskets', () => {
+    expect(build(run({ trinkets: ['narrow_counter'] })).spec.window).toBe(2);
+  });
+
+  it('Bottom of the pile asks for more that lies under other things, and can still be cleared', () => {
+    // How much of what a basket wants is covered when it opens, along the perfect run.
+    const covered = (r: Run) => {
+      const { spec, witness } = build(r);
+      const lv = Level.fromSpec(spec);
+      let hid = 0;
+      let all = 0;
+      const seen = new Set<unknown>();
+      const look = () => {
+        for (const b of lv.queue.visible()) {
+          if (seen.has(b)) continue;
+          seen.add(b);
+          const mine = lv.pile.items().filter((it) => spec.categories![it.kind] === b.category);
+          hid += mine.filter((it) => !lv.pile.isFree(it.id)).length;
+          all += mine.length;
+        }
+      };
+      look();
+      for (const id of witness) {
+        lv.tap(id);
+        look();
+      }
+      expect(lv.isComplete).toBe(true);
+      return hid / all;
+    };
+    const mean = (trinkets: string[]) => [1, 2, 3, 4].reduce((a, i) => a + covered(run({ seed: `deep${i}`, trinkets })), 0) / 4;
+    expect(mean(['bottom_pile'])).toBeGreaterThan(mean([]) + 0.05);
+  });
+
+  it('all of them at once can still be cleared', () => {
+    const { spec, witness, dealt } = build(run({ trinkets: ['bottom_pile', 'deep_clean', 'narrow_counter', 'small_tray', 'look_alikes'] }));
+    expect(dealt).toBeDefined();
+    expect(replay(spec, witness)).toBeTruthy();
   });
 });

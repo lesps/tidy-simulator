@@ -196,7 +196,7 @@ export const EYE_TRAY = 1;
  * How messy a dealt Kitchen is, 0 calm to 1 chaotic: a first run, an ordinary one, this much more for a
  * second Kitchen (Long lease), and this much more for each point of `hardness` house rules and spring cleaning add.
  */
-export const MESS = { first: 0.1, plain: 0.7, second: 0.15, perHardness: 1.5 };
+export const MESS = { first: 0.1, plain: 0.7, second: 0.15, perHardness: 0.8 };
 /** The grade a dealt Kitchen aims for before house rules: an ordinary run is easy, and house rules are where the challenge is. */
 export const DEALT_BAND: [number, number] = [0.55, 1];
 /** The stop count runs start from; house rules that add or take away stops are read against it. */
@@ -455,7 +455,7 @@ export class Run {
     const ramp = n > 1 ? Math.min(stop, n - 1) / (n - 1) : 0;
     const final = stop >= n;
     const raw = this.onlyBig
-      ? Math.min(1, Math.max(0, BIG_T + (this.state.turned ? TURNED_HARDER : 0) + BIG_STEP * stop + this.config.hardness + (this.state.small ? (this.state.sorting ? SORT_SMALL_HARDER : SMALL_HARDER) : 0) - (this.state.areas.length > 1 ? (this.state.sorting ? SORT_LONG_EASIER : LONG_EASIER) : 0) - (this.state.eye ? EYE_EASIER : 0)))
+      ? Math.min(1, Math.max(0, BIG_T + (this.state.turned ? TURNED_HARDER : 0) + BIG_STEP * stop + this.config.hardness + (this.state.small && !this.state.dealt ? (this.state.sorting ? SORT_SMALL_HARDER : SMALL_HARDER) : 0) - (this.state.areas.length > 1 ? (this.state.sorting ? SORT_LONG_EASIER : LONG_EASIER) : 0) - (this.state.eye ? EYE_EASIER : 0)))
       : Math.min(1, Math.max(0, 0.05 + 0.5 * ramp + this.config.hardness + this.tagAt(stop).hardness + (final ? 0.12 : 0)));
     // A first run stays easy all the way through: the same climb, at half the height.
     const t = this.state.gentle ? Math.max(0, raw * 0.5) : raw;

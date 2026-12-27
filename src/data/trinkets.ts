@@ -7,6 +7,10 @@ import { Modifier } from '../run/Modifier';
  */
 /** How much harder Deep clean makes a stop, on the difficulty curve. */
 export const DEEP_CLEAN_HARDER = 0.06;
+/** How much messier Deep clean makes a dealt Kitchen: from messy to chaotic. */
+export const DEEP_CLEAN_MESS = 0.25;
+/** How often baskets ask for buried things with Bottom of the pile. */
+export const BURIED_RULE = 0.6;
 /** How much more of a sorting stop Look-alikes turns into lookalikes. */
 export const LOOKALIKE_RULE = 0.03;
 /** How much messier Look-alikes makes the Kitchen. */
@@ -52,11 +56,20 @@ export const TRINKETS: readonly Modifier[] = [
     name: 'Deep clean',
     short: 'Piles go two layers deeper',
     blurb: 'Piles stack two layers deeper.',
-    bigBlurb: 'The Kitchen is messier: more to dig out of turn, less room to spare in the tray.',
-    heat: 1,
+    bigBlurb: 'A much messier Kitchen: about a quarter more to put away, and one more shop on the way.',
+    heat: 2,
     // The big Kitchen's heaps are drawn, so there it's a harder stop.
-    config: (c) => ({ ...c, hardness: c.hardness + DEEP_CLEAN_HARDER }),
+    config: (c) => ({ ...c, hardness: c.hardness + DEEP_CLEAN_HARDER, mess: c.mess + DEEP_CLEAN_MESS }),
     profile: (p) => ({ ...p, depthCap: p.depthCap + 2, stackMax: p.stackMax + 2, stackRate: Math.min(0.8, p.stackRate + 0.15) }),
+  },
+  {
+    id: 'bottom_pile',
+    name: 'Bottom of the pile',
+    short: 'Baskets ask for what lies underneath',
+    blurb: 'Baskets ask for things from deeper in the pile.',
+    bigBlurb: 'Baskets often ask for what lies under other things, so there is more to clear first.',
+    heat: 3,
+    profile: (p) => ({ ...p, outOfOrder: Math.min(0.9, p.outOfOrder + 0.2), buried: BURIED_RULE }),
   },
   {
     id: 'look_alikes',
