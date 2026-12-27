@@ -63,6 +63,8 @@ export function shadeCovered(r: number, g: number, b: number): [number, number, 
 /** Whether a thing in the room can be picked up; `far` is a free one with the whole room in view. */
 export type ItemState = 'free' | 'far' | 'covered';
 
+type EdgeName = 'on' | 'hint' | 'hintFar' | 'flat';
+
 /** A thing's picture with its state drawn into it, for one size. */
 interface Baked {
   c: HTMLCanvasElement;
@@ -225,10 +227,21 @@ export class Sprite {
     return { c, scale, pad };
   }
 
-  /** Draws only an edge round a thing, to go under its picture: the covered sign's or the hint's. */
-  drawEdge(ctx: CanvasRenderingContext2D, scale: number, name: 'on' | 'hint' | 'hintFar', layers: readonly Layer[], grown = 1): void {
+  /** Draws only an edge round a thing, to go under its picture: the covered sign's or the hint's, or a flat shadow. */
+  drawEdge(ctx: CanvasRenderingContext2D, scale: number, name: EdgeName, layers: readonly Layer[], grown = 1): void {
+    this.drawBaked(ctx, this.bakeEdge(scale, name, layers), scale * grown);
+  }
+
+  private bakeEdge(scale: number, name: EdgeName, layers: readonly Layer[]): Baked {
     const pad = Math.ceil(glowWidth(layers));
-    this.drawBaked(ctx, this.bake(name, scale, () => ({ c: this.under(scale, layers, pad, 5), scale, pad })), scale * grown);
+    return this.bake(name, scale, () => ({ c: this.under(scale, layers, pad, name === 'flat' ? SOFT_PX : 5), scale, pad }));
+  }
+
+  /** Bakes an edge ahead of time; false if it was there already. */
+  prepareEdge(scale: number, name: EdgeName, layers: readonly Layer[]): boolean {
+    const had = this.states.has(keyFor(name, scale));
+    this.bakeEdge(scale, name, layers);
+    return !had;
   }
 
   /** Draws the shape only, filled flat: unfound items in the recipe box. */

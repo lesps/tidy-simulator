@@ -287,4 +287,21 @@ describe('in the room', () => {
       expect(f.dy).toBeLessThan(r * 1.45);
     }
   });
+
+  it('a thing that lies flat has a shadow of its own shape, and one that stands has a pool no wider than its foot', async () => {
+    const g = await kitchen();
+    const it = { ...g.level.pile.items()[0], tilt: 0, squash: undefined, flip: false };
+    const sprite = g.board.assets.get(it.look ?? it.kind);
+    const foot = (id: number, rim: number[]) => {
+      sprite.outline = () => rim;
+      const f = g.board.footOf({ ...it, id });
+      delete sprite.outline;
+      return f;
+    };
+    // A tray seen from its corner, then a bowl on a narrow foot.
+    expect(foot(-1, [-1, -5, 1, -5, -20, 0, 20, 0, -1, 5, 1, 5]).flat).toBe(true);
+    const bowl = foot(-2, [-20, -14, 20, -14, -16, 0, 16, 0, -6, 13, 6, 13, -6, 15, 6, 15]);
+    expect(bowl.flat).toBe(false);
+    expect(bowl.half).toBeCloseTo(6 * g.board.itemScale(it), 5);
+  });
 });

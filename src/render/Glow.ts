@@ -37,6 +37,9 @@ export const HINT_EDGE: readonly Layer[] = [
   { grow: 2.4, blur: 0.15, rgb: [255, 253, 247], alpha: 1 },
 ];
 
+/** The shadow of a thing that lies flat: its own shape, soft, seen just past its lower edge. */
+export const FLAT_SHADOW: readonly Layer[] = [{ grow: 0.6, blur: 0.9, rgb: [74, 36, 64], alpha: 0.2 }];
+
 /** With the whole room in view the glow is drawn wider for its things, so it still shows. */
 export const FAR_VIEW = 0.75;
 export const FAR_GLOW = 1.42;
