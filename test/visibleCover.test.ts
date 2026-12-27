@@ -19,8 +19,8 @@ const art = (k: string) => man.items[k] ?? {};
 const PILE_X = 30;
 const PILE_Y = 150;
 const PILE_W = 300;
-/** Outlines are 32 cells a side, a blocky edge that can make a thin overlap read up to 4 points more or less than the pixels do. */
-const GRID_SLACK = 0.04;
+/** Outlines are 32 cells a side, a blocky edge that can make a thin overlap read up to 5 points more or less than the pixels do (a big cover over a small thing, such as a casserole on a wedge of cheese). */
+const GRID_SLACK = 0.05;
 
 type Pic = { w: number; h: number; a: Uint8Array; info: { w: number; h: number; anchor: [number, number]; footprintRadius?: number } };
 const pics = new Map<string, Pic | null>();

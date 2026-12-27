@@ -107,6 +107,8 @@ export const SORTING_WINDOW = 3;
 const SEARCH_TRAY_EXTRA = 2;
 /** Tries before a long stop settles for one just outside its band. */
 const SEARCH_ATTEMPTS = 6;
+/** Tries a stop by the eye's rule gets before it settles for the closest to its grade. */
+export const EYE_ATTEMPTS = 4;
 /** How far outside the band counts as within grading noise for a long stop. */
 const NEAR_BAND = 0.08;
 /** Share of the spare slots kept at the gentlest stop; the hardest keeps them all. */
@@ -236,6 +238,8 @@ export function buildSceneStop(
     if (inBand) return stop;
     // A long stop is slow to build: after a few tries, one within grading noise of the band will do.
     if (opts.search && attempt + 1 >= SEARCH_ATTEMPTS && miss(best.grade) <= NEAR_BAND) return best;
+    // A new-rule room is dearer to grade, and tries past these barely move it: the closest so far will do.
+    if (opts.cover && attempt + 1 >= EYE_ATTEMPTS) return best;
     // Too easy: more things wanted out of turn, then the perfect run allowed the whole tray, then fewer
     // baskets on show. Too hard: back the other way.
     if (grade.threeStarRate > hi) {

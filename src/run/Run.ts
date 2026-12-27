@@ -171,12 +171,17 @@ export const SORT_LONG_EASIER = 0.06;
  * and the generator makes it harder in ways a casual run feels more: it starts this much easier to match.
  * Kept small enough that the tray stays as it was (4 slots from workload 0.3).
  */
-export const EYE_EASIER = 0.04;
+export const EYE_EASIER = 0;
 /** The grade those stops aim for, this much easier: the room builder holds a stop to its grade, so the grade is what moves wins. */
 export const EYE_BAND = 0;
 /** Those stops' baskets ask for things more in the order they come free, and plan for a slot of slack in the tray. */
 export const EYE_ORDER = 1;
 export const EYE_SLACK = 0;
+/**
+ * Tray slots those runs add to the curve's (4 in an ordinary Kitchen run): clearing what stands in front of a
+ * wanted thing goes to the tray, which the old rule never asked. 0 switches back to 4. A first run keeps its 6.
+ */
+export const EYE_TRAY = 1;
 /** The stop count runs start from; house rules that add or take away stops are read against it. */
 const BASE_STOPS = 5;
 
@@ -413,7 +418,7 @@ export class Run {
     // Runs keep levels short, so a stop fits in a few spare minutes.
     // A big, deep heap: more baskets and a denser pile than the curve's own, still sized for a short stop.
     const band: [number, number] = this.state.eye ? [Math.min(1, p.targetBand[0] + EYE_BAND), Math.min(1, p.targetBand[1] + EYE_BAND)] : p.targetBand;
-    const eye = this.state.eye ? { outOfOrder: p.outOfOrder * EYE_ORDER, traySlack: p.traySlack + EYE_SLACK } : {};
+    const eye = this.state.eye ? { outOfOrder: p.outOfOrder * EYE_ORDER, traySlack: p.traySlack + EYE_SLACK, trayCapacity: p.trayCapacity + (this.state.gentle ? 0 : EYE_TRAY) } : {};
     return foldProfile(this.mods, { ...p, ...eye, targetBand: band, baskets: Math.round(10 + 16 * t), kinds: Math.min(p.kinds, Math.round(8 + 14 * t)), density: p.density * 1.25 });
   }
 

@@ -124,3 +124,33 @@ describe('the covering rule a run began with stays with it', () => {
     expect(Run.start(base).state.eye).toBeUndefined();
   });
 });
+
+describe('the tray in runs by the eye’s rule', () => {
+  const BIG = 'kitchen:counter';
+  const start = async (extra: Record<string, unknown>) => {
+    const { Run } = await import('../src/run/Run');
+    return Run.start({ seed: 'tray', trinkets: [], perk: null, areas: [{ id: BIG, name: 'Counter', background: 'bg_kitchen' }] as never, pool: [], big: BIG, only: true, plans: ['a'], turned: true, turnedSet: 4, sorting: true, singles: true, ...extra } as never);
+  };
+
+  it('an ordinary run opens with 5 slots, a first run with 6, and an old-rule run keeps its 4', async () => {
+    const { EYE_TRAY } = await import('../src/run/Run');
+    expect((await start({ eye: true })).profileFor().trayCapacity).toBe(4 + EYE_TRAY);
+    expect((await start({})).profileFor().trayCapacity).toBe(4);
+    // A first run's 5, plus the slot a gentle big room adds, is 6 either way.
+    expect((await start({ eye: true, gentle: true })).profileFor().trayCapacity).toBe(5);
+    expect((await start({ gentle: true })).profileFor().trayCapacity).toBe(5);
+  });
+
+  it('the room builder never adds slots to them on its own', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { buildBigStop } = await import('../src/gen/BigStop');
+    const man = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
+    const art = (k: string) => man.items[k] ?? {};
+    const run = await start({ eye: true });
+    const p = run.profileFor();
+    for (const seed of ['t1', 't2', 't3']) {
+      const stop = buildBigStop(seed, p, art, { plan: 'b', turned: true, set: 4, categories: true, singles: true, eye: true });
+      expect(stop.spec.trayCapacity).toBe(p.trayCapacity);
+    }
+  }, 120000);
+});
