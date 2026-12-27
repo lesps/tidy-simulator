@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A dealer that lays out a Kitchen from a deck of 74 scenes, from calm (about 60 things) to chaotic (about 175). It is built and tested but switched off: rooms are the same as before.
+
 ## 0.41.0 (2026-12-27)
 
 - Moving around the room is easy again: a drag moves the room wherever it starts, even on a free thing. A thing lifts only when a finger rests on it for a moment (0.15 s, `LIFT_PRESS`); it gives a little under the finger, then rises 24 points with a thin white edge and a ring, and follows the finger, drawn over the shelf and the tray. Let go over a basket or the tray, it goes there; over the room, it goes back; where it rose, it floats.

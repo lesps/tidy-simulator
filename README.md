@@ -83,6 +83,7 @@ Every push to `main` runs the tests, builds, and deploys to GitHub Pages (`.gith
 | --- | --- |
 | `src/core` | The rules, with no drawing: `Item`, `ItemCatalog`, `LayeredPile`, `Basket`, `BasketQueue`, `Tray`, `Level` |
 | `src/gen` | Level generation: `Rng`, `DifficultyCurve`, `LevelGenerator`, `PlayerModel`, `Grader` |
+| `src/gen/deal` | Dealing a room from a deck of scenes (built, not used by the game yet): `Dealer`, `Stager`, `Room`, `Tells` |
 | `src/meta` | `Room` and its `Area`s, `Meta` (house plan, trinkets, recipe box, keepsakes, records), `PlaySession` (undo, hints, Second chance), `Resume` (where the game was left), `Backup`, `Legacy` (old Kitchen stars into keepsakes), `Store` |
 | `src/run` | `Run` (a run as plain, saved state), `Modifier` (how trinkets and perks fold into the run and the level profile), `Route` (the branching route), `Deck`, `Shop`, `Scorer` (combos and coin tallies) |
 | `src/render` | `AssetLoader` (the only code that knows where art lives), `Layout`, `BoardView`, `Fx` (sparkles, floating text), `Sfx` (sounds made with Web Audio), `Icons` (UI icons, with drawn stand-ins for missing art), `Paint` (the shared look: colors, shadows, discs, paper, the wooden shelf and tray) |
