@@ -59,6 +59,19 @@ const cancel = (g: Any, id: number) => g.pointerMove({ x: -1e4, y: -1e4, id });
 
 /** A free thing in view, one a basket wants first, so a tap on it never fills the tray and ends the stop. */
 function freeThing(g: Any): { id: number; at: P } {
+  const thing = thingInView(g);
+  if (!thing) throw new Error('no free thing in view');
+  return thing;
+}
+
+/** Random swipes can leave the view over bare floor, which a room may have: then it goes back to the middle of the room. */
+function backToThings(g: Any): void {
+  if (thingInView(g)) return;
+  g.board.camX = g.board.maxCam / 2;
+  g.board.camY = 46;
+}
+
+function thingInView(g: Any): { id: number; at: P } | null {
   const free = g.level.pile.freeItems();
   const wanted = (it: Any) => g.level.queue.wants(it.kind, it.count ?? 1);
   for (const it of [...free.filter(wanted), ...free.filter((it: Any) => !wanted(it))]) {
@@ -67,12 +80,13 @@ function freeThing(g: Any): { id: number; at: P } {
     const t = g.board.targetAt(at);
     if (t?.type === 'item' && t.id === it.id) return { id: it.id, at };
   }
-  throw new Error('no free thing in view');
+  return null;
 }
 
 /** A fresh tap and a tap again sort a thing, a hold and drag carries one, and a pinch zooms: each starting from no finger down. */
 function stillWorks(g: Any, nextId: () => number): void {
   g.board.zoom.reset();
+  backToThings(g);
   const { id, at } = freeThing(g);
   const a = nextId();
   down(g, a, at, true);
@@ -83,6 +97,7 @@ function stillWorks(g: Any, nextId: () => number): void {
   up(g, a2, at);
   frame(g, 8);
   expect(g.level.pile.get(id), 'a tap and a tap again sorts').toBeUndefined();
+  backToThings(g);
   const t2 = freeThing(g);
   const b = nextId();
   down(g, b, t2.at, true);
