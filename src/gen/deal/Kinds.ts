@@ -50,7 +50,9 @@ export class Kinds {
     const [bw, bh] = [b[2]! - b[0]!, b[3]! - b[1]!];
     const long = Math.max(bw, bh);
     const pose = d?.pose ?? 'stand';
-    const w = d?.look ? px * (pose === 'stand' ? 0.7 : 1) : (px * bw) / long;
+    // Drawn again for the camera, it is as wide as that drawing shows.
+    const l = d?.look ? this.artOf(d.look).bbox : undefined;
+    const w = l ? ((d!.lookPx ?? px) * (l[2]! - l[0]!)) / Math.max(l[2]! - l[0]!, l[3]! - l[1]!) : (px * bw) / long;
     const k: Kind = { id, pose, px, w, h: (px * bh) / long, look: d?.look, lookPx: d?.lookPx, bears: BEARS[id], soft: SOFT.has(id) };
     this.made.set(id, k);
     return k;
