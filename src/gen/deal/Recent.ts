@@ -10,7 +10,7 @@ export interface Recent {
 }
 
 /** How many rooms a scene stays away for where another will do, how long a loud thing does, and where scenes were for about eight. */
-export const KEPT = { days: 5, rooms: 5, places: 300, loud: 2 };
+export const KEPT = { days: 5, rooms: 6, places: 300, loud: 2 };
 
 /** Reads it from a save: whatever isn't what it should be is dropped. */
 export function readRecent(x: unknown): Recent | undefined {

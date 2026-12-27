@@ -177,6 +177,13 @@ describe('runs in a row', () => {
     });
   });
 
+  it('never put the same pan on the hob twice in a row', () => {
+    for (const { mess, runs } of rows) {
+      const first = runs.map((d) => KITCHEN_DECK.scenes.find((s) => s.id === d.hands.find((h) => h.spot.includes('.hob'))?.scene)?.spec.beats[0][0]!.kind);
+      first.forEach((k, i) => i && expect(k, `run ${i} at ${mess}`).not.toBe(first[i - 1]));
+    }
+  });
+
   it('hold no group a player would know again, wherever it lies', () => {
     for (const { mess, runs } of rows) {
       let sum = 0;

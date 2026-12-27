@@ -47,8 +47,8 @@ export interface Ask {
 }
 export interface Dealt { ask: Ask; day: Day; hands: { scene: string; level: number; spot: string }[]; things: Thing[]; room: Room }
 
-/** The odds of a scene dealt one, two, three, four and five rooms ago against a fresh one's. */
-const AWAY = [1e-7, 1e-6, 1e-4, 0.02, 0.2];
+/** The odds of a scene dealt one to six rooms ago against a fresh one's. */
+const AWAY = [1e-7, 1e-6, 1e-5, 1e-3, 0.02, 0.15];
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -99,12 +99,19 @@ export class Dealer {
     const back = spot && ask.recent?.places.includes(`${spot.key}|${s.id}`) ? 0.002 : 1;
     const out = this.sitsOut(ask);
     const dull = s.spec.beats[0].some((q) => out.includes(q.kind) && !q.or) ? 1e-4 : 1;
-    return base * back * dull * (AWAY[this.ago(s, ask) - 1] ?? 1);
+    const stale = spot && this.stoodAt(spot, ask).includes(s.spec.beats[0][0]!.kind) ? 0.01 : 1;
+    return base * back * dull * stale * (AWAY[this.ago(s, ask) - 1] ?? 1);
   }
 
   /** How many rooms ago a scene was dealt: 1 for the last one, 0 for not lately. */
   private ago(s: Scene, ask: Ask): number {
     return [...(ask.recent?.rooms ?? [])].reverse().findIndex((r) => r.includes(s.id)) + 1;
+  }
+
+  /** What the last two scenes in a place began with: a saucepan on the hob three runs running is noticed, whatever is around it. */
+  private stoodAt(spot: Spot, ask: Ask): string[] {
+    const here = (ask.recent?.places ?? []).filter((q) => q.startsWith(`${spot.key}|`)).slice(-2).map((q) => q.split('|')[1]);
+    return this.from.scenes.filter((s) => here.includes(s.id)).map((s) => s.spec.beats[0][0]!.kind);
   }
 
   private sitsOut(ask: Ask): string[] {

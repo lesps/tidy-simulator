@@ -108,6 +108,30 @@ const S: SceneSpec[] = [
     [p('cherries', -34, -16), p('cherries', 4, -20)],
     [p('dish_towel', 34, -18, { rot: 8 }), p('jar', -4, 18)],
   ] },
+  { id: 'hobstew', thread: ['supper', 'everyday', 'washing'], on: ['hob'], when: 0.6, beats: [
+    [p('casserole', 16, 8)],
+    [p('wooden_spoon', -26, -8, { rot: 30 })],
+    [p('pepper_shaker', -38, 14), p('bowl', -12, -18)],
+    [p('oven_mitt', 38, -20, { rot: 30 }), p('salt_shaker', -20, 18)],
+  ] },
+  { id: 'hobfry', thread: ['supper', 'groceries', 'children'], on: ['hob'], when: 0.5, beats: [
+    [p('frying_pan', -10, 8)],
+    [p('egg', 40, 0, { rot: 40 })],
+    [p('tomato', 34, 18), p('salt_shaker', -42, -14)],
+    [p('ladle', 20, -22, { rot: 60 }), p('plate', 44, -16)],
+  ] },
+  { id: 'hobcool', thread: ['baking', 'party', 'everyday', 'tea'], on: ['hob'], when: 0.8, beats: [
+    [p('muffin_tin', -14, 6)],
+    [p('oven_mitt', 34, 0, { rot: 10 })],
+    [p('blueberry_muffin', 14, -20), p('timer', -42, -12)],
+    [p('bran_muffin', 42, 18), p('spoon', -20, 22, { rot: 60 })],
+  ] },
+  { id: 'hobjug', thread: ['children', 'washing', 'breakfast'], on: ['hob'], when: 0.6, beats: [
+    [p('measuring_cup', 12, 8), p('spoon', -20, 0, { rot: 30 })],
+    [p('milk_carton', -36, 12)],
+    [p('saucepan', 34, -14), p('blue_mug', -10, -18, { or: ['red_mug', 'yellow_mug'] })],
+    [p('sponge', 42, 16), p('choc_chip_cookie', -34, -16)],
+  ] },
   // Worktops, whatever the day
   { id: 'breadboard', thread: ['everyday', 'groceries', 'supper'], on: ['worktop'], when: 0.3, beats: [
     [p('cutting_board', 0, 0, { as: 'b' }), p('bread_boule', -4, 4, { in: 'b', up: 4, or: ['bread'] })],
@@ -440,7 +464,7 @@ const DAYS: readonly Day[] = [
 ];
 
 /** One kettle, a couple of whisks, plenty of apples. */
-const OWNED: Record<string, number> = { kettle: 1, honey_jar: 1, salt_shaker: 2, pepper_shaker: 2, casserole: 1, colander: 1, frying_pan: 1, stand_mixer: 1, cookie_jar: 1, timer: 1, rolling_pin: 1, watermelon: 1, pineapple: 1, cake_stand: 1, pie_dish: 1, grater: 1, ladle: 1, muffin_tin: 1, teapot: 1, honey_dipper: 1, baking_tray: 2, saucepan: 2, mixing_bowl: 2, oven_mitt: 2, whisk: 2, milk_carton: 2, measuring_cup: 1, cutting_board: 2, spatula: 2, wooden_spoon: 3, dish_towel: 3, bread_baguette: 2, bread_boule: 2, cabbage: 2, cheese: 2, grapes: 2, sponge: 2, carrots: 2 };
+const OWNED: Record<string, number> = { kettle: 1, honey_jar: 1, salt_shaker: 2, pepper_shaker: 2, casserole: 1, colander: 1, frying_pan: 1, stand_mixer: 1, cookie_jar: 1, timer: 1, rolling_pin: 1, watermelon: 1, pineapple: 1, cake_stand: 1, pie_dish: 1, grater: 1, ladle: 1, muffin_tin: 1, teapot: 1, honey_dipper: 1, baking_tray: 2, saucepan: 2, mixing_bowl: 2, oven_mitt: 2, whisk: 2, milk_carton: 2, measuring_cup: 1, cutting_board: 2, spatula: 2, wooden_spoon: 3, dish_towel: 3, bread_baguette: 2, bread_boule: 2, cabbage: 2, cheese: 2, grapes: 2, sponge: 2, carrots: 2, jar: 4 };
 
 /** What a player remembers a room by: big, bright or odd. Once in a room, it sits out the next two. */
 const LOUD: readonly string[] = ['carrots', 'watermelon', 'pineapple', 'cabbage', 'grapes', 'bread_baguette', 'cake_stand', 'pie_dish', 'mould_fish', 'party_hat', 'teapot', 'cookie_jar', 'pitcher_glass'];

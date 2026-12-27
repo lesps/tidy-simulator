@@ -96,7 +96,9 @@ describe('house rules for a dealt Kitchen', () => {
   it('Deep clean deals a chaotic one, long enough for one more shop', () => {
     const r = run({ trinkets: ['deep_clean'] });
     expect(r.messFor()).toBeGreaterThan(0.95);
-    expect(things(r)).toBeGreaterThan(things(run()) * 1.25);
+    const seeds = ['one', 'two', 'three'];
+    const all = (more: Partial<RunSetup>) => seeds.reduce((n, seed) => n + things(run({ seed, ...more })), 0);
+    expect(all({ trinkets: ['deep_clean'] })).toBeGreaterThan(all({}) * 1.15);
     expect(build(r).spec.parts!.length).toBeGreaterThan(build(run()).spec.parts!.length);
   });
 

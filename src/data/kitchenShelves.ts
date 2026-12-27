@@ -64,4 +64,10 @@ export const ROWS: SceneSpec[] = [
   row('orangerow', ['orange', 'peach', 'apple', 'orange'], [['strawberry', 10], ['egg_cup', -24], ['cookie_jar', 38]]),
   row('towels', ['dish_towel', 'dish_towel'], [['sponge', 0], ['timer', 36], ['glass', -34]]),
   row('pansmall', ['saucepan', 'pepper_shaker'], [['egg', 10], ['wooden_spoon', -10], ['plum', 40]]),
+  // Low things, for the boards with little room above them
+  row('cupsweets', ['teacup', 'yellow_macaron', 'teacup'], [['green_macaron', -16], ['plum', 18], ['sugar_cookie', 40]]),
+  row('eggcookies', ['egg', 'oatmeal_cookie', 'egg', 'choc_chip_cookie'], [['cherries', 0], ['lemon', 24], ['strawberry', -26]]),
+  row('croissants', ['croissant', 'croissant'], [['plum', 0], ['egg', 38], ['tomato', -36]]),
+  row('donutberries', ['chocolate_donut', 'strawberry', 'glazed_donut'], [['lemon', 18], ['pink_macaron', -20], ['egg', 40]]),
+  row('tomatoes', ['tomato', 'tomato', 'egg', 'tomato'], [['lemon', 10], ['saucer', -24], ['strawberry', 38]]),
 ];
