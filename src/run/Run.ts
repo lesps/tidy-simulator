@@ -166,6 +166,12 @@ export const LONG_EASIER = 0.14;
 /** The same two with sorting baskets, which leave more of a small room wanted at once and grade easier in a long one. */
 export const SORT_SMALL_HARDER = 0.14;
 export const SORT_LONG_EASIER = 0.06;
+/**
+ * Covered by the eye's rule (runs from 0.38) frees more things at the start, so the stop grades easier
+ * and the generator makes it harder in ways a casual run feels more: it starts this much easier to match.
+ * Kept small enough that the tray stays as it was (4 slots from workload 0.3).
+ */
+export const EYE_EASIER = 0.04;
 /** The stop count runs start from; house rules that add or take away stops are read against it. */
 const BASE_STOPS = 5;
 
@@ -394,7 +400,7 @@ export class Run {
     const ramp = n > 1 ? Math.min(stop, n - 1) / (n - 1) : 0;
     const final = stop >= n;
     const raw = this.onlyBig
-      ? Math.min(1, Math.max(0, BIG_T + (this.state.turned ? TURNED_HARDER : 0) + BIG_STEP * stop + this.config.hardness + (this.state.small ? (this.state.sorting ? SORT_SMALL_HARDER : SMALL_HARDER) : 0) - (this.state.areas.length > 1 ? (this.state.sorting ? SORT_LONG_EASIER : LONG_EASIER) : 0)))
+      ? Math.min(1, Math.max(0, BIG_T + (this.state.turned ? TURNED_HARDER : 0) + BIG_STEP * stop + this.config.hardness + (this.state.small ? (this.state.sorting ? SORT_SMALL_HARDER : SMALL_HARDER) : 0) - (this.state.areas.length > 1 ? (this.state.sorting ? SORT_LONG_EASIER : LONG_EASIER) : 0) - (this.state.eye ? EYE_EASIER : 0)))
       : Math.min(1, Math.max(0, 0.05 + 0.5 * ramp + this.config.hardness + this.tagAt(stop).hardness + (final ? 0.12 : 0)));
     // A first run stays easy all the way through: the same climb, at half the height.
     const t = this.state.gentle ? Math.max(0, raw * 0.5) : raw;
