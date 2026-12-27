@@ -1,4 +1,5 @@
 import { Item } from './Item';
+import { CoverTable } from './Cover';
 
 /** The cluttered heap. An item is free when no higher item overlaps it. */
 export class LayeredPile {
@@ -143,5 +144,46 @@ export class FlatPile extends LayeredPile {
 
   override clone(): FlatPile {
     return new FlatPile(this.cloneItems(), this.cloneNeighbors());
+  }
+}
+
+/**
+ * A pile by the eye's rule (new runs from 0.38, `LevelLayout.cover` 'eye'): a thing is covered when what
+ * is drawn over it, on any surface, hides enough of its picture (`CoverTable`), and what is on it is what
+ * hides it. Draw order is the pile's z, one total order, so covering never runs in a ring: whatever is
+ * drawn last is always free.
+ */
+export class SeenPile extends LayeredPile {
+  constructor(
+    items: Iterable<Item>,
+    readonly table: CoverTable = CoverTable.build([...items]),
+    neighbors?: Map<number, Item[]>,
+  ) {
+    super(items, neighbors);
+  }
+
+  override blockersOf(id: number): Item[] {
+    const target = this.byId.get(id);
+    if (!target) return [];
+    if (!this.table.measured(id)) return super.blockersOf(id);
+    const over = (by: number) => {
+      const it = this.byId.get(by);
+      return it !== undefined && !it.hidden && it.z > target.z;
+    };
+    return this.table.onIt(id, over).map((by) => this.byId.get(by)!);
+  }
+
+  override covering(id: number): boolean {
+    const it = this.byId.get(id);
+    if (!it) return false;
+    if (!this.table.measured(id)) return super.covering(id);
+    return this.table.hidesSome(id).some((t) => {
+      const o = this.byId.get(t);
+      return o !== undefined && o.z < it.z && this.blockersOf(t).includes(it);
+    });
+  }
+
+  override clone(): SeenPile {
+    return new SeenPile(this.cloneItems(), this.table, this.cloneNeighbors());
   }
 }
