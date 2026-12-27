@@ -31,6 +31,23 @@ const FOUND_TIME = 1.5;
 const LEARNING_RUNS = 2;
 const CLOSE_DELAY = 0.75;
 const DRAG_START = 12;
+/**
+ * A free thing is picked up once the finger has moved this far (points) and been down this long
+ * (seconds); 0 means at once: free things lift, everything else moves the room. Only the distance
+ * tells a carry from a tap that slid a little.
+ */
+const CARRY_START = 8;
+const CARRY_SETTLE = 0;
+/** How far above the finger a carried thing rides. */
+const CARRY_LIFT = 28;
+/** A carry let go this near where it began, over nothing it could go to, was a tap that slid. */
+const TAP_SLOP = 18;
+/**
+ * A carry let go over the tray or a basket goes there only if the finger was this slow (points a
+ * second) or had rested over it this long (seconds): a flick that passes over puts the thing back.
+ */
+const DROP_SPEED = 700;
+const DROP_REST = 0.12;
 /** How far down a big room opens: past the bare wall above its top shelf. */
 const OPEN_AT = 46;
 
@@ -44,6 +61,8 @@ interface Press {
   pan?: { from: number; lastX: number; lastT: number; v: number; fromY: number; vertical: boolean; lastY: number; vy: number; px: number; py: number };
   /** The finger it belongs to. */
   id: number;
+  /** While carrying: the finger's last place and time, its speed, and since when it's been over the drop target. */
+  carry?: { lastAt: Point; lastT: number; speed: number; overSince: number };
 }
 
 /**
@@ -330,16 +349,15 @@ export class GameScreen implements Screen {
       this.press = null;
       return;
     }
-    if (press.dragging) {
-      this.board.drag!.at = p;
-      return;
-    }
+    if (press.dragging) return this.carryTo(press, p);
     if (press.pan) return this.panTo(press, p);
     const dx = p.x - press.at.x;
     const dy = p.y - press.at.y;
-    if (Math.hypot(dx, dy) <= DRAG_START) return;
     const t = press.target;
     const carry = (t?.type === 'item' && this.level.pile.isFree(t.id)) || t?.type === 'tray';
+    // A free thing (or one in the tray) goes with the finger after a few points: no hold.
+    if (carry && Math.hypot(dx, dy) > CARRY_START && this.now - press.t >= CARRY_SETTLE) return this.startDrag(press, t, p);
+    if (Math.hypot(dx, dy) <= DRAG_START) return;
     // In a wide room a sideways drag in the room pans it, even from an item: baskets are above and the
     // tray below, so carrying something goes up or down. Off an item, any drag in the room pans.
     const inRoom = press.at.y > ROOM_WINDOW.top && press.at.y < ROOM_WINDOW.bottom && t?.type !== 'tray';
@@ -361,6 +379,8 @@ export class GameScreen implements Screen {
       press.shown = true;
       press.pan = { from: this.board.camX, lastX: p.x, lastT: outside.clock(), v: 0, fromY: this.board.camY, vertical: (search || !carry) && this.board.maxCamY > 0, lastY: p.y, vy: 0, px: press.at.x, py: press.at.y };
       this.panned = true;
+      // Begun on a thing that can't be picked up yet: the covered sign says why it didn't lift.
+      if (t?.type === 'item' && !this.level.pile.isFree(t.id)) this.onCovered?.(t.id);
       return this.panTo(press, p);
     }
     if (carry) this.startDrag(press, t, p);
@@ -388,7 +408,7 @@ export class GameScreen implements Screen {
     if (this.label?.basket !== undefined) this.label = null;
     if (!press) return;
     if (press.dragging) {
-      this.endDrag(press.target as Movable, p);
+      this.endDrag(press.target as Movable, p, press);
       return;
     }
     if (press.pan) {
@@ -448,6 +468,8 @@ export class GameScreen implements Screen {
     this.animate(events, '', { x: 0, y: 0 }, 0, new Map());
   }
 
+  /** Called when a drag that moves the room began on a covered thing: the covered sign's hook (UX). */
+  onCovered: ((itemId: number) => void) | null = null;
   /** Where each finger on the screen is, by its id. */
   private readonly touches = new Map<number, Point>();
   /** The two fingers pinching the room, while they are. */
@@ -592,33 +614,75 @@ export class GameScreen implements Screen {
     press.shown = true;
     const item = t.type === 'item' ? this.level.pile.get(t.id)! : null;
     b.hide(this.keyOf(t));
-    b.drag = { kind: t.kind, at: p, size: item ? b.itemSize(item) : b.layout.trayItemSize };
+    b.drag = { kind: t.kind, at: { x: p.x, y: p.y }, size: item ? b.itemSize(item) * this.board.zoom.z : b.layout.trayItemSize, lift: CARRY_LIFT };
+    press.carry = { lastAt: p, lastT: outside.clock(), speed: 0, overSince: this.now };
+    b.dropTarget = this.dropAt(t, p);
     // Sorting: no basket lights up for what's carried, or a look-alike would give itself away.
     b.choices = b.sorting ? new Set() : new Set(this.level.destinations(t.id));
   }
 
-  private endDrag(t: Movable, p: Point): void {
+  /** Moves a carried thing with the finger, keeps its speed, and lights what it would go to. */
+  private carryTo(press: Press, p: Point): void {
+    const b = this.board;
+    b.drag!.at = { x: p.x, y: p.y };
+    const c = press.carry!;
+    const now = outside.clock();
+    const dt = now - c.lastT;
+    if (dt > 0.004) {
+      c.speed = 0.5 * c.speed + 0.5 * (Math.hypot(p.x - c.lastAt.x, p.y - c.lastAt.y) / dt);
+      c.lastAt = p;
+      c.lastT = now;
+    } else if (dt <= 0 && Math.hypot(p.x - c.lastAt.x, p.y - c.lastAt.y) > 0) c.lastAt = p;
+    const target = this.dropAt(press.target as Movable, p);
+    if (target !== b.dropTarget) c.overSince = this.now;
+    b.dropTarget = target;
+  }
+
+  /**
+   * What a carried thing would go to, from where it is drawn (above the finger): anywhere over the shelf
+   * is the nearest basket across, the whole tray strip is the tray, and near a basket is that basket.
+   */
+  private dropAt(t: Movable, finger: Point): number | 'tray' | null {
+    const b = this.board;
+    const q = { x: finger.x, y: finger.y - CARRY_LIFT };
+    if (t.type === 'item' && q.y > TRAY_TOP - 16) return 'tray';
+    if (q.y < ROOM_WINDOW.top + 16) return b.nearestBasket(q.x);
+    return b.basketAt(q);
+  }
+
+  private endDrag(t: Movable, p: Point, press?: Press): void {
     const b = this.board;
     b.show(this.keyOf(t));
     b.clearChoice();
-    const basket = b.basketAt(p);
-    if (basket !== null) {
-      const events = this.send(t.id, () => this.session.place(t.id, { basket }), p);
-      if (events.length === 0) {
-        // Sorting: a wrong guess costs a tray slot, as a tap would, rather than coming back free to try again.
-        if (b.sorting && t.type === 'item') this.send(t.id, () => this.session.place(t.id, 'tray'), p);
-        else {
-          this.dropBack(t, p);
-          if (!b.sorting) this.say("That basket doesn't want it.");
-        }
+    const target = this.dropAt(t, p);
+    b.dropTarget = null;
+    const c = press?.carry;
+    // A flick that only passed over a basket or the tray doesn't count: only a slow or resting finger does.
+    const meant = !c || c.speed < DROP_SPEED || outside.clock() - c.lastT > DROP_REST || this.now - c.overSince >= DROP_REST;
+    if (target === null || !meant) {
+      if (target === null && press && Math.hypot(p.x - press.at.x, p.y - press.at.y) < TAP_SLOP) {
+        // Barely moved: a tap that slid, so it does what a tap does.
+        b.drag = null;
+        if (t.type === 'item') return this.tapItem(t.id);
+        return this.tapTray(t.id);
       }
+      return this.dropBack(t, p);
+    }
+    if (target === 'tray') {
+      if (t.type === 'item') this.send(t.id, () => this.session.place(t.id, 'tray'), p);
+      else this.dropBack(t, p);
       return;
     }
-    if (t.type === 'item' && b.overTray(p)) {
-      this.send(t.id, () => this.session.place(t.id, 'tray'), p);
-      return;
+    const basket = target;
+    const events = this.send(t.id, () => this.session.place(t.id, { basket }), p);
+    if (events.length === 0) {
+      // Sorting: a wrong guess costs a tray slot, as a tap would, rather than coming back free to try again.
+      if (b.sorting && t.type === 'item') this.send(t.id, () => this.session.place(t.id, 'tray'), p);
+      else {
+        this.dropBack(t, p);
+        if (!b.sorting) this.say("That basket doesn't want it.");
+      }
     }
-    this.dropBack(t, p);
   }
 
   /** Floats a dragged item back to where it was picked up. */
