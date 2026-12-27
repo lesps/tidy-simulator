@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased (branch feature/lookalikes)
+## Unreleased (branch feature/lookalikes-2)
 
-- Lookalikes in sorting runs: things that pass for a kind of another basket at a glance. Ten (tomato pincushion, big button, ball of yarn, ping-pong ball, yo-yo, bouncy ball, felt toy cupcake, cheese sponge, party blower, and the coloured pencil that passes for a birthday candle), drawn as their twin until their own art is in, with their own name when held. The pencil and the birthday candles turn up once the art gives candles places in the room; the release waits for that pair. Three new categories hold them: Crafts & sewing, Toys & games and Party things; the cheese sponge goes with Cloths & sponges. A wrong guess goes to the tray, as any wrong pick does.
-- About 3% of a sorting stop's things at workload 0, 1% more a point of workload, at most 12%; deeper things are picked more often. The new categories' baskets ask for two at a time and come through the room from 8% on, kept off the shelf while their lookalikes' twins' baskets are up (so a guess by looks still goes to the tray) and coming soon after. Look-alikes adds 3% more, makes the room a little messier, and costs its point of workload again.
-- A lookalike wears its twin's face at the same odds. When one lands in the tray, the basket it passed for glances at it and shakes its sign.
-- The art's `face` anchor is read as `{x, y, size, tilt, calm}` in picture px; each kind's odds stay in the game's table.
+- Lookalikes in sorting runs: things that pass for a kind of another basket at a glance, each with one giveaway and its own name when held. Ten, drawn by the art side: the coloured pencil among the birthday candles, a tomato pincushion, a big button, a ball of yarn, a ping-pong ball, a yo-yo, a bouncy ball, a felt toy cupcake, a cheese sponge and a party blower. Three new categories hold them with plain members of their own: Crafts & sewing (with a thimble and a cotton reel), Toys & games, and Party things (birthday candles, party hats); the cheese sponge goes with Cloths & sponges. A wrong guess goes to the tray, as any wrong pick does.
+- New runs use the art side's lookalike plans (the fourth set of turned plans): party things and pencils in places of their own, plan b's two floor pans moved off the jar and peach. Other lookalikes take a twin's place as the room is built: about 3% of a stop at workload 0, 1% more a point, at most 12%, counting the ones the plans place. The new categories come as baskets of two from 8% of the room on, kept off the shelf while their twins' baskets are up. Look-alikes adds 3% more, a little mess, and its point of workload again.
+- A lookalike wears its twin's face at the twin's odds, where the art drew one on its own picture. When one lands in the tray, the basket it passed for glances at it and shakes its sign.
+- Pictures load in two goes: the title and a new run's Kitchen first (11.6 MB, was 24.6 MB), the other rooms, earlier plans and square-on Kitchen behind; a run that needs those waits for them. The offline copy starts once the first screen is up.
+- Runs saved by 0.32 and 0.33 keep their own rooms (replayed from saves made by each version).
 
 ## 0.33.0 (2026-12-26)
 
