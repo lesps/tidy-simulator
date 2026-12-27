@@ -220,7 +220,7 @@ describe('screens', () => {
     app.playStop();
     await settle();
     frame(app, 2);
-    expect(screenOf(app).toast?.text).toMatch(/Tap an item/);
+    expect(screenOf(app).toast?.text).toMatch(/Tap a thing to pick it up/);
   });
 
   for (const version of ['0.3.0', '0.10.1']) {

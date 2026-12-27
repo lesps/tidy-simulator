@@ -293,7 +293,7 @@ export class GameScreen implements Screen {
       } else if (fresh && this.board.maxCam > 0 && !this.panned && this.app.meta.data.records.runs < LEARNING_RUNS) {
         // A room wider than the screen says so once, at the start.
         this.tipsShown = 1;
-        this.toast = { text: this.level.search ? 'Drag to look around. Tap a thing to put it away.' : 'Swipe sideways to see the rest of the room.', until: now + 4 };
+        this.toast = { text: this.level.search ? 'Drag to look around. Tap a thing twice to put it away.' : 'Swipe sideways to see the rest of the room.', until: now + 4 };
       }
     }
     this.liftByRest(now);
@@ -394,12 +394,12 @@ export class GameScreen implements Screen {
       this.board.sign.clear();
       return;
     }
-    if (press.dragging) return this.carryTo(press, p);
-    if (press.pan) return this.panTo(press, p);
     const dx = p.x - press.at.x;
     const dy = p.y - press.at.y;
     press.last = p;
     press.moved = Math.max(press.moved ?? 0, Math.hypot(dx, dy));
+    if (press.dragging) return this.carryTo(press, p);
+    if (press.pan) return this.panTo(press, p);
     const t = press.target;
     // Only a thing in the tray goes with the finger straight away: a drag from there can only be a carry.
     // One in the room lifts by resting the finger on it (liftByRest); moving first moves the room.

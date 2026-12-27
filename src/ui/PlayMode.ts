@@ -141,7 +141,7 @@ export class RunMode implements PlayMode {
 
   get tips(): readonly string[] {
     if (!this.idleHints) return [];
-    return ['Tap an item to put it in a basket that wants it.', 'No basket wants it yet, so it waits in the tray. Three spills end the stop.'];
+    return ['Tap a thing to pick it up, then tap it again to put it away.', 'No basket wants it yet, so it waits in the tray. Three spills end the stop.'];
   }
 
   constructor(

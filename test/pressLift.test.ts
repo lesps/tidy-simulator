@@ -155,6 +155,22 @@ describe('a short press lifts a free thing; moving first moves the room', () => 
     expect(state(g)).toEqual(before);
   });
 
+  it('lifted, carried about and let go over the room, it goes back down; its name never shows once it has moved', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    const { at } = freeThing(g);
+    down(g, 1, at);
+    hold(g, 0.2);
+    for (let k = 1; k <= 6; k++) move(g, 1, { x: at.x + 10 * k, y: at.y + 5 * k });
+    hold(g, 0.6);
+    expect(g.label).toBeFalsy();
+    up(g, 1, { x: at.x + 60, y: at.y + 30 });
+    frame(g, 6);
+    expect(g.board.lifted).toBeNull();
+    expect(g.board.lift.id).toBeNull();
+    expect(state(g)).toEqual(before);
+  });
+
   it('lifted, then carried to the tray, it goes in the tray', async () => {
     const { g } = await kitchen();
     const { id, at } = freeThing(g);
