@@ -23,6 +23,8 @@ import { Text } from './Text';
 import { isMatchingSet } from '../run/Scorer';
 import { Faces, movementFor, thingFacesOn } from '../render/Faces';
 
+/** Between the two words of a thing that fits two baskets. */
+const TAG_GAP = 5;
 const LONG_PRESS = 0.45;
 const IDLE_HINT = 20;
 /** With no move for this long and nothing wanted on screen, an arrow shows the way to something that is. */
@@ -135,7 +137,7 @@ export class GameScreen implements Screen {
   /** How a floating thing is sent: waits for a tap on it, or goes by itself after this many seconds. */
   confirm: 'tap' | number = TAP_CONFIRM;
   /** A name shown while something is held: a thing (with its basket's word when sorting) or a sorting basket's panel. */
-  private label: { text: string; at: Point; until: number; kind?: string; sign?: string; basket?: number } | null = null;
+  private label: { text: string; at: Point; until: number; kind?: string; signs?: readonly string[]; basket?: number } | null = null;
   private toast: { text: string; until: number } | null = null;
   private now = 0;
   private lastAction = 0;
@@ -604,7 +606,13 @@ export class GameScreen implements Screen {
           : this.app.catalog.nameOf(t.kind);
     // Sorting: the thing big, with the word of the basket it goes in.
     const cat = (t.type === 'item' || t.type === 'tray') && this.board.sorting ? this.level.queue.baskets[0]!.categories[t.kind] : undefined;
-    this.label = { text: name, at, until: this.now + 1.6, ...(cat && t.type !== 'container' && t.type !== 'slot' ? { kind: t.kind, sign: this.board.signOf(cat) } : {}) };
+    this.label = { text: name, at, until: this.now + 1.6, ...(cat && t.type !== 'container' && t.type !== 'slot' ? { kind: t.kind, signs: [cat, ...this.alsoOf(t.kind)].map((c) => this.board.signOf(c)) } : {}) };
+  }
+
+  /** A thing's second category, in a run whose baskets take both (new runs from 0.42): its usual one comes first. */
+  private alsoOf(kind: string): string[] {
+    const also = this.level.queue.baskets[0]?.also[kind];
+    return also ? [also] : [];
   }
 
   // ---- choosing where an item goes ----
@@ -621,7 +629,8 @@ export class GameScreen implements Screen {
 
   /** Sends the floating pile thing where a tap would: its one basket on show, or the tray. Two baskets wait for a card. */
   private sendFloat(id: number): void {
-    if (this.level.destinations(id).length >= 2) return;
+    // Two baskets on show: sorting sends it where the room keeps finishable (`Level.tap`); otherwise a card is picked.
+    if (this.level.destinations(id).length >= 2 && !this.board.sorting) return;
     const from = this.board.floatPoint() ?? undefined;
     this.board.lift.clear();
     this.board.clearChoice();
@@ -633,7 +642,7 @@ export class GameScreen implements Screen {
     const id = this.board.lifted;
     if (typeof this.confirm !== 'number' || id === null || this.press || this.pinch) return;
     if (this.level.pile.get(id) === undefined || now - this.board.liftedAt < this.confirm) return;
-    if (this.level.destinations(id).length < 2) this.sendFloat(id);
+    if (this.level.destinations(id).length < 2 || this.board.sorting) this.sendFloat(id);
   }
 
   /**
@@ -931,6 +940,10 @@ export class GameScreen implements Screen {
             this.tipsShown = 2;
             this.toast = { text: tip, until: this.now + 4.5 };
           }
+          break;
+        }
+        case 'reshaped': {
+          if (ev.shown) this.later(delay + 0.3, () => ev.basketIds.forEach((id) => b.hopCount(id)));
           break;
         }
         case 'basketClosed': {
@@ -1274,7 +1287,7 @@ export class GameScreen implements Screen {
     }
     if (this.label && this.now < this.label.until) {
       if (this.label.basket !== undefined) this.drawBasketPanel(ctx, this.label.basket);
-      else if (this.label.kind && this.label.sign) this.drawThingBubble(ctx, this.label.kind, this.label.text, this.label.sign, this.label.at);
+      else if (this.label.kind && this.label.signs) this.drawThingBubble(ctx, this.label.kind, this.label.text, this.label.signs, this.label.at);
       else this.drawLabel(ctx, this.label.text, this.label.at);
     }
     if (this.toast && this.now < this.toast.until) this.drawToast(ctx, this.toast.text);
@@ -1383,10 +1396,13 @@ export class GameScreen implements Screen {
   }
 
   /** A held thing when sorting: drawn big in a bubble, with its name and its basket's word on a tag. */
-  private drawThingBubble(ctx: CanvasRenderingContext2D, kind: string, name: string, sign: string, at: Point): void {
+  private drawThingBubble(ctx: CanvasRenderingContext2D, kind: string, name: string, signs: readonly string[], at: Point): void {
     ctx.font = `900 17px ${FONT}`;
     const nameW = ctx.measureText(name).width;
-    const w = Math.min(VIEW_W - 12, 62 + 30 + Math.max(nameW, 60));
+    ctx.font = `800 13px ${FONT}`;
+    // One tag, or two side by side for a thing that fits two baskets.
+    const tags = signs.map((sign) => ctx.measureText(sign).width + 16);
+    const w = Math.min(VIEW_W - 12, 62 + 42 + Math.max(nameW, 60, tags.reduce((sum, tag) => sum + tag + TAG_GAP, -TAG_GAP)));
     const h = 86;
     const x = Math.min(VIEW_W - w - 6, Math.max(6, at.x - w / 2));
     const above = at.y - 60 - h > ROOM_WINDOW.top;
@@ -1411,20 +1427,25 @@ export class GameScreen implements Screen {
     ctx.fill();
     this.app.assets.get(kind).drawIcon(ctx, x + 14 + 31, y + h / 2, 62);
     const tx = x + 14 + 62 + 14;
+    ctx.font = `900 17px ${FONT}`;
     ctx.fillStyle = INK;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(name, tx, y + h / 2 - 13, w - (tx - x) - 10);
     ctx.font = `800 13px ${FONT}`;
-    const tw = ctx.measureText(sign).width + 16;
-    ctx.fillStyle = '#efe5d4';
-    ctx.beginPath();
-    ctx.roundRect(tx, y + h / 2 + 2, tw, 24, 7);
-    ctx.fill();
-    ctx.fillStyle = INK;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(sign, tx + tw / 2, y + h / 2 + 14.5);
+    let left = tx;
+    signs.forEach((sign, i) => {
+      const tw = tags[i]!;
+      ctx.fillStyle = '#efe5d4';
+      ctx.beginPath();
+      ctx.roundRect(left, y + h / 2 + 2, tw, 24, 7);
+      ctx.fill();
+      ctx.fillStyle = INK;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sign, left + tw / 2, y + h / 2 + 14.5);
+      left += tw + TAG_GAP;
+    });
   }
 
   private drawLabel(ctx: CanvasRenderingContext2D, text: string, at: Point): void {

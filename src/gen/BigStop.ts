@@ -4,7 +4,7 @@ import { KITCHEN_SET, PLAN_SIZES, TURNED_SIZES, turnedSet } from '../data/kitche
 import { BIG_ROOM, buildTargetStop, planArea, planFor, QUICK_ROOM, TURNED_QUICK, TURNED_ROOM } from './AngledStop';
 import type { DifficultyProfile } from './DifficultyCurve';
 import type { CategoryBaskets, SceneStop } from './SceneStop';
-import { kitchenCategoryOf } from '../data/categories';
+import { ALSO_FITS, kitchenCategoryOf } from '../data/categories';
 import { singlesOf } from './AngledStop';
 import { LOOKALIKE_CATEGORIES, lookalikesFor } from '../data/lookalikes';
 import type { SpriteArt } from './SceneStop';
@@ -23,6 +23,8 @@ export interface BigStopShape {
   singles?: boolean;
   /** Covered is what the eye sees (runs from 0.38 on), not only what's heaped on it. */
   eye?: boolean;
+  /** Some things fit two baskets (runs from 0.42 on, `ALSO_FITS`). */
+  two?: boolean;
 }
 
 /** The smallest category basket, and the largest by the end of the room at the gentlest and hardest stops. */
@@ -60,7 +62,7 @@ export function buildBigStop(seed: string, profile: DifficultyProfile, artOf: (k
   const frame: readonly [number, number, number, { zoom: number; bottom: number; below: number; search: boolean; top?: number; leastShown?: number; floor?: number }] = shape.turned ? (shape.small ? TURNED_QUICK : TURNED_ROOM) : shape.small ? QUICK_ROOM : BIG_ROOM;
   const area = planArea(set, plan, ...frame);
   const { target, art } = shape.singles ? singlesOf(area.target, area.art) : area;
-  return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: shape.eye ? EYE_PLAYOUTS : 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k], ...(shape.categories ? { categories: shape.eye ? eyeCategories(profile.t) : kitchenCategories(profile.t), lookalikes: lookalikesFor(true, profile.lookalikes ?? 0) } : {}), ...(shape.eye ? { cover: 'eye' as const } : {}) });
+  return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: shape.eye ? EYE_PLAYOUTS : 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k], ...(shape.categories ? { categories: { ...(shape.eye ? eyeCategories(profile.t) : kitchenCategories(profile.t)), ...(shape.two ? { also: ALSO_FITS } : {}) }, lookalikes: lookalikesFor(true, profile.lookalikes ?? 0) } : {}), ...(shape.eye ? { cover: 'eye' as const } : {}) });
 }
 
 /** What the page sends the worker that builds a big stop, and what comes back. */

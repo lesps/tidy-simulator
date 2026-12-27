@@ -35,6 +35,8 @@ export class PlayerModel {
     const itemId = this.choose(level, rng);
     const options = level.destinations(itemId);
     if (options.length === 0) return { itemId, dest: 'tray' };
+    // A thing that fits two baskets on show: a player taps it again, and the tap picks (`Level.bestOf`).
+    if (options.length > 1 && level.hasAlso && level.pile.has(itemId)) return { itemId, dest: { basket: level.bestOf(itemId, options) } };
     if (options.length === 1 || !rng.chance(this.closestFirst)) return { itemId, dest: { basket: rng.pick(options) } };
     const open = (id: number) => level.queue.baskets[id]!.openKinds().length;
     return { itemId, dest: { basket: options.reduce((a, b) => (open(b) < open(a) ? b : a)) } };
