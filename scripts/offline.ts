@@ -3,11 +3,11 @@ export const OFFLINE_GLOBS = [
   '**/*.{js,css,html,svg,json,webmanifest}',
   'icons/*.png',
   'fonts/*.woff2',
-  // Sharp copies of the sprites, which is what the game draws (lossless WebP, made by the build).
-  'art/**/*@*x.webp',
+  // Sharp copies of the sprites, which is what the game draws.
+  'art/**/*@*x.png',
   // Big rooms' backdrops and furniture layers, drawn at their own resolution.
-  'art/angled/*.webp',
-  'art/turned*/*.webp',
+  'art/angled/*.png',
+  'art/turned*/*.png',
 ];
 
 type Pic = { file: string; fileHD?: string; room?: string };

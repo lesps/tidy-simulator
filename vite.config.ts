@@ -3,28 +3,29 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json' with { type: 'json' };
 
-// The rooms on hold's pictures stay out of the offline download (as the build ships them, in WebP).
-const onHold = packFiles(JSON.parse(readFileSync('public/art/manifest.json', 'utf8'))).map((f) => `art/${f.replace(/\.png$/, '.webp')}`);
 import { readFileSync } from 'node:fs';
 import { OFFLINE_GLOBS, packFiles } from './scripts/offline';
-import { convertTree } from './scripts/webp';
+import { squeezeTree } from './scripts/squeeze';
 
-export default defineConfig(({ command }) => ({
+// The rooms on hold's pictures stay out of the offline download.
+const onHold = packFiles(JSON.parse(readFileSync('public/art/manifest.json', 'utf8'))).map((f) => `art/${f}`);
+
+export default defineConfig(() => ({
   // GitHub Pages serves the site under /<repo>/.
   base: process.env.BASE_PATH ?? '/tidy-simulator/',
-  define: { __APP_VERSION__: JSON.stringify(pkg.version), __ART_WEBP__: JSON.stringify(command === 'build') },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     {
-      // Every picture as lossless WebP (about 40% of the PNG), made from the art's PNGs once they're copied
-      // into the built site and before the offline list is written from it.
-      name: 'tidy-webp-art',
+      // Every picture squeezed losslessly (about a third smaller, same pixels, as quick to decode), once
+      // they're copied into the built site and before the offline list is written from it.
+      name: 'tidy-squeeze-art',
       apply: 'build',
       closeBundle: {
         sequential: true,
         order: 'pre',
         async handler() {
-          const r = await convertTree('dist/art');
-          console.log(`WebP: ${r.files} pictures, ${(r.png / 1e6).toFixed(1)} MB as PNG, ${(r.webp / 1e6).toFixed(1)} MB as WebP`);
+          const r = await squeezeTree('dist/art');
+          console.log(`Squeezed ${r.files} pictures: ${(r.before / 1e6).toFixed(1)} MB to ${(r.after / 1e6).toFixed(1)} MB`);
         },
       },
     },
@@ -37,9 +38,9 @@ export default defineConfig(({ command }) => ({
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Zoom tiles stay out of the offline download; each is kept once it has been seen.
         runtimeCaching: [
-          { urlPattern: /\/art\/[^/]+\/zoom\/[^/]+\.(png|webp)$/, handler: 'CacheFirst', options: { cacheName: 'zoom-tiles', expiration: { maxEntries: 400 } } },
+          { urlPattern: /\/art\/[^/]+\/zoom\/[^/]+\.png$/, handler: 'CacheFirst', options: { cacheName: 'zoom-tiles', expiration: { maxEntries: 400 } } },
           // A room on hold's pack, kept once a run there has fetched it (the offline download serves the rest first).
-          { urlPattern: /\/art\/(items|rooms|furniture)\/[^/]+\.webp$/, handler: 'CacheFirst', options: { cacheName: 'room-packs' } },
+          { urlPattern: /\/art\/(items|rooms|furniture)\/[^/]+\.png$/, handler: 'CacheFirst', options: { cacheName: 'room-packs' } },
         ],
       },
       manifest: {
