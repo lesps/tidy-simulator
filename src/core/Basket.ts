@@ -15,6 +15,8 @@ export class Basket {
     /** Kind -> category, for the level's category slots. */
     readonly categories: Readonly<Record<string, string>> = {},
     got?: (string | null)[],
+    /** Kind -> a second category it fits as honestly as its own (new runs from 0.42). */
+    readonly also: Readonly<Record<string, string>> = {},
   ) {
     this.filled = filled ? [...filled] : wants.map(() => false);
     this.got = got ? [...got] : wants.map(() => null);
@@ -27,7 +29,10 @@ export class Basket {
   }
 
   private takes(want: string, kind: string): boolean {
-    return want === kind || (want.startsWith(CATEGORY) && this.categories[kind] === want.slice(CATEGORY.length));
+    if (want === kind) return true;
+    if (!want.startsWith(CATEGORY)) return false;
+    const cat = want.slice(CATEGORY.length);
+    return this.categories[kind] === cat || (this.categories[kind] !== undefined && this.also[kind] === cat);
   }
 
   slotFor(kind: string): number {
@@ -73,6 +78,11 @@ export class Basket {
   }
 
   clone(): Basket {
-    return new Basket(this.id, this.wants, this.filled, this.box, this.categories, this.got);
+    return new Basket(this.id, this.wants, this.filled, this.box, this.categories, this.got, this.also);
+  }
+
+  /** The same basket asking for `wants` instead, keeping what's in it (slots line up from the start). */
+  reshaped(wants: readonly string[], filled: boolean[], got: (string | null)[]): Basket {
+    return new Basket(this.id, wants, filled, this.box, this.categories, got, this.also);
   }
 }

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Level } from '../src/core/Level';
+import { finishable } from '../src/core/TwoBaskets';
 import { TURNED_SET } from '../src/data/kitchenAngled';
 import { KITCHEN } from '../src/data/rooms';
 import { TOOLS } from '../src/data/tools';
 import { buildBigStop, stopArt } from '../src/gen/BigStop';
+import { PlayerModel } from '../src/gen/PlayerModel';
+import { Rng } from '../src/gen/Rng';
 import { replay } from '../src/gen/RoomRules';
 import { Meta } from '../src/meta/Meta';
 import { MemoryStore } from '../src/meta/Store';
@@ -12,7 +15,7 @@ import { MESS, Run, type RunSetup } from '../src/run/Run';
 
 const man = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
 const art = (k: string) => man.items[k] ?? {};
-const setup: RunSetup = { seed: 'dealt', trinkets: [], perk: null, areas: KITCHEN.areas, pool: TOOLS.map((t) => t.id), big: 'kitchen:counter', only: true, plans: ['a', 'b', 'c'], turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, dealt: true };
+const setup: RunSetup = { seed: 'dealt', trinkets: [], perk: null, areas: KITCHEN.areas, pool: TOOLS.map((t) => t.id), big: 'kitchen:counter', only: true, plans: ['a', 'b', 'c'], turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, two: true, dealt: true };
 const run = (more: Partial<RunSetup> = {}) => Run.start({ ...setup, ...more });
 const build = (r: Run) => buildBigStop(r.seedFor(), r.profileFor(), art, r.bigShape());
 const known = new Set(KITCHEN.areas.map((a) => a.id));
@@ -76,6 +79,30 @@ describe('a run in a dealt Kitchen', () => {
   });
 });
 
+describe('things that fit two baskets, in a dealt Kitchen', () => {
+  it('are there, and leave the room finishable whichever basket they go in', () => {
+    let twice = 0;
+    for (const [n, trinkets] of [[], ['narrow_counter'], ['deep_clean', 'bottom_pile']].entries()) {
+      const { spec } = build(run({ seed: `two${n}`, trinkets }));
+      for (let p = 0; p < 3; p++) {
+        const lv = Level.fromSpec(spec);
+        const rng = Rng.fromString(`two:${n}:${p}`);
+        const player = new PlayerModel(0.7, 0.02, 0.004, 0.5, 0.2);
+        for (let i = 0; i < 2000 && !lv.isOver; i++) {
+          const m = player.move(lv, rng);
+          const to = lv.destinations(m.itemId);
+          if (to.length > 1) twice++;
+          // Not the basket the game would pick, but any: the worst a drag can do.
+          lv.place(m.itemId, m.dest !== 'tray' && to.length > 1 ? { basket: rng.pick(to) } : m.dest);
+          expect(finishable(lv), `${trinkets} play ${p} move ${i}`).toBe(true);
+        }
+        expect(lv.isOver).toBe(true);
+      }
+    }
+    expect(twice).toBeGreaterThan(0);
+  });
+});
+
 describe('what was dealt lately, in the save', () => {
   const recent = { days: ['rainy'], rooms: [['den']], places: ['floor.rug.1.2|den'], loud: [[]] };
   it('lasts between runs and cleans up what it can’t read', () => {
@@ -115,7 +142,8 @@ describe('house rules for a dealt Kitchen', () => {
   it('Bottom of the pile asks for more that lies under other things, and can still be cleared', () => {
     // How much of what a basket asks for isn't free to take when it opens, along the perfect run.
     const under = (r: Run) => {
-      const { spec, witness } = build(r);
+      // The perfect run is planned as if each thing had one basket, as rooms are graded.
+      const { spec: { also: _also, ...spec }, witness } = build(r);
       const lv = Level.fromSpec(spec);
       let hid = 0;
       let all = 0;

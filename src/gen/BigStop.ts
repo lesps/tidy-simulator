@@ -7,7 +7,7 @@ import { type Ask, DEALT, Dealer } from './deal/Dealer';
 import { Kinds } from './deal/Kinds';
 import type { DifficultyProfile } from './DifficultyCurve';
 import type { CategoryBaskets, SceneStop } from './SceneStop';
-import { kitchenCategoryOf } from '../data/categories';
+import { ALSO_FITS, kitchenCategoryOf } from '../data/categories';
 import { singlesOf } from './AngledStop';
 import { LOOKALIKE_CATEGORIES, lookalikesFor } from '../data/lookalikes';
 import type { SpriteArt } from './SceneStop';
@@ -28,6 +28,8 @@ export interface BigStopShape {
   eye?: boolean;
   /** The room is dealt from the deck of scenes, on the turned plan named by `layout`, not one of the art side's own plans. */
   deal?: Ask;
+  /** Some things fit two baskets (runs from 0.42 on, `ALSO_FITS`). */
+  two?: boolean;
 }
 
 /** The smallest category basket, and the largest by the end of the room at the gentlest and hardest stops. */
@@ -98,7 +100,7 @@ function buildFrom(set: AngledSet, plan: string, seed: string, profile: Difficul
   const frame: readonly [number, number, number, { zoom: number; bottom: number; below: number; search: boolean; top?: number; leastShown?: number; floor?: number }] = shape.turned ? (shape.small ? TURNED_QUICK : TURNED_ROOM) : shape.small ? QUICK_ROOM : BIG_ROOM;
   const area = planArea(set, plan, ...frame);
   const { target, art } = shape.singles ? singlesOf(area.target, area.art) : area;
-  return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: shape.eye ? EYE_PLAYOUTS : 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k], ...(shape.categories ? { categories: shape.eye ? eyeCategories(profile.t) : kitchenCategories(profile.t), lookalikes: lookalikesFor(true, profile.lookalikes ?? 0) } : {}), ...(shape.eye ? { cover: 'eye' as const } : {}) });
+  return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: shape.eye ? EYE_PLAYOUTS : 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k], ...(shape.categories ? { categories: { ...(shape.eye ? eyeCategories(profile.t) : kitchenCategories(profile.t)), ...(shape.two ? { also: ALSO_FITS } : {}) }, lookalikes: lookalikesFor(true, profile.lookalikes ?? 0) } : {}), ...(shape.eye ? { cover: 'eye' as const } : {}) });
 }
 
 /** Every picture a big stop is worked out from: all the kinds, and those drawn again for the turned camera. */

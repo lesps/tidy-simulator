@@ -345,7 +345,7 @@ export class App {
     const s = this.run?.state;
     const m = this.meta.data;
     const next = this.nextSetup();
-    const own = (r: { turned?: boolean; turnedSet?: number; sorting?: boolean; singles?: boolean; eye?: boolean; dealt?: boolean }) => [!!r.turned, r.turned ? (r.turnedSet ?? 1) : 0, !!r.sorting, !!r.singles, !!r.eye, !!r.dealt];
+    const own = (r: { turned?: boolean; turnedSet?: number; sorting?: boolean; singles?: boolean; eye?: boolean; two?: boolean; dealt?: boolean }) => [!!r.turned, r.turned ? (r.turnedSet ?? 1) : 0, !!r.sorting, !!r.singles, !!r.eye, !!r.two, !!r.dealt];
     const changed =
       !!s?.fresh &&
       (JSON.stringify([s.trinkets, s.perk, s.spring ?? 0]) !== JSON.stringify([m.equipped, m.perk, s.gentle ? 0 : m.springOn]) ||
@@ -436,7 +436,7 @@ export class App {
       pool: meta.tools,
       gentle,
       spring: gentle ? 0 : meta.data.springOn,
-      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, dealt: true, recent: meta.data.dealt } : {}),
+      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, two: true, dealt: true, recent: meta.data.dealt } : {}),
     };
   }
 

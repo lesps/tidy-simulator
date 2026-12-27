@@ -33,7 +33,7 @@ export const KITCHEN_KINDS: ItemKind[] = [
   { id: 'wooden_spoon', name: 'Wooden spoon', size: 'M', group: 'utensils' },
   { id: 'fork', name: 'Fork', size: 'S', group: 'cutlery' },
   { id: 'spoon', name: 'Spoon', size: 'S', group: 'cutlery' },
-  { id: 'knife', name: 'Butter knife', size: 'S', group: 'cutlery' },
+  { id: 'knife', name: 'Kitchen knife', size: 'S', group: 'cutlery' },
   { id: 'red_mug', name: 'Red mug', size: 'M', group: 'mugs' },
   { id: 'blue_mug', name: 'Blue mug', size: 'M', group: 'mugs' },
   { id: 'teacup', name: 'Teacup', size: 'S' },
