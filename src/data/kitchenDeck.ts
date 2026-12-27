@@ -131,6 +131,55 @@ const S: SceneSpec[] = [
     [p('lemon', 2, -16), p('blue_mug', -44, -8, { or: ['red_mug', 'yellow_mug'] })],
     [p('glass', 24, 24, { fell: true }), p('sponge', 34, -16)],
   ] },
+  // The floor, whatever the day
+  { id: 'mugsdown', thread: ['everyday', 'washing', 'tea'], on: ['floor'], by: ['chair', 'rug', 'table'], when: 0.6, beats: [
+    [p('red_mug', -10, 6, { or: ['blue_mug', 'yellow_mug'] }), p('saucer', 22, -2)],
+    [p('yellow_mug', 38, 14, { or: ['teacup', 'red_mug'] })],
+    [p('spoon', -34, -12, { rot: 30 }), p('bread_bagel', 6, -22)],
+    [p('blue_mug', -44, 16), p('dish_towel', 44, -20, { rot: 6 })],
+  ] },
+  { id: 'cutlerysort', thread: ['washing', 'supper', 'everyday'], on: ['floor'], by: ['rug', 'table', 'counter'], when: 0.8, beats: [
+    [p('dish_towel', 0, 0, { as: 't', rot: 4 }), p('fork', -10, 6, { rot: 10 }), p('spoon', 12, -2, { rot: 14 })],
+    [p('knife', 40, 8, { rot: 30 })],
+    [p('spoon', -40, -8, { rot: 60 }), p('sponge', 34, -22)],
+    [p('fork', -30, 22, { rot: -30 }), p('ladle', 58, -10, { rot: 70 })],
+  ] },
+  { id: 'snackplate', thread: ['everyday', 'children', 'breakfast'], on: ['floor'], by: ['chair', 'rug', 'door'], when: 0.7, beats: [
+    [p('plate', 0, 0, { as: 'pl' }), p('bread', -2, 3, { in: 'pl', up: 4, or: ['croissant', 'bread_pretzel'] })],
+    [p('milk_carton', 38, 12)],
+    [p('apple', -34, 10), p('oatmeal_cookie', 24, -20)],
+    [p('strawberry', -20, -24), p('strawberry', -42, -12), p('glass', 56, -6)],
+  ] },
+  { id: 'jarsout', thread: ['supper', 'baking', 'everyday'], on: ['floor'], by: ['counter', 'dresser', 'table'], when: 0.3, beats: [
+    [p('jar', -14, 8), p('green_tea_tin', 14, 10)],
+    [p('honey_jar', 40, 4)],
+    [p('paprika_jar', -38, -4), p('turmeric_jar', 2, -18)],
+    [p('jar', 58, -14, { rot: 80 }), p('honey_dipper', 26, -28, { rot: 20 })],
+  ] },
+  { id: 'cabbages', thread: ['groceries', 'supper'], on: ['floor'], by: ['door', 'counter', 'table'], when: 0.6, beats: [
+    [p('cabbage', 0, 6), p('tomato', 32, -4)],
+    [p('tomato', 46, 8)],
+    [p('grater', -40, 6), p('cheese', 16, -24)],
+    [p('tomato', -24, -20), p('knife', 58, -16, { rot: 40 })],
+  ] },
+  { id: 'cakeonfloor', thread: ['party', 'baking'], on: ['floor'], by: ['rug', 'table', 'chair'], when: 0.9, beats: [
+    [p('baking_tray', 0, 0, { as: 't' }), p('pink_cupcake', -12, 4, { in: 't', up: 3 }), p('vanilla_cupcake', 12, -4, { in: 't', up: 3 })],
+    [p('chocolate_cupcake', 44, 6)],
+    [p('cherries', -42, 0), p('spatula', 32, -26, { rot: 70 })],
+    [p('party_hat', -36, 26), p('strawberry', 50, -18)],
+  ] },
+  { id: 'panbox', thread: ['washing', 'supper', 'everyday'], on: ['floor'], prop: 'box', by: ['counter', 'dresser', 'door'], when: 0.2, beats: [
+    [p('saucepan', -14, 4, { packed: true }), p('measuring_cup', 18, 6, { packed: true })],
+    [p('whisk', 6, -8, { packed: true })],
+    [p('frying_pan', 60, -16), p('mould_ring', -56, -8)],
+    [p('wooden_spoon', 30, -40, { rot: 30 }), p('bowl', -34, -38)],
+  ] },
+  { id: 'toastonrug', thread: ['breakfast', 'tea'], on: ['floor'], by: ['rug', 'chair'], when: 0.5, beats: [
+    [p('cutting_board', 0, 0, { as: 'b' }), p('bread', -4, 3, { in: 'b', up: 4 })],
+    [p('jar', 38, 10)],
+    [p('egg_cup', -38, 8), p('egg', -30, -16, { rot: 60 })],
+    [p('teacup', 52, -10), p('knife', 14, -26, { rot: 40 })],
+  ] },
   // Seats
   { id: 'mugonseat', thread: ['everyday', 'supper'], on: ['seat'], when: 0.7, beats: [
     [p('red_mug', 0, 0, { or: ['blue_mug', 'yellow_mug'] })], [], [p('spoon', -10, 18, { fell: true, rot: 30 })], [p('chocolate_donut', 16, 24, { fell: true })],
