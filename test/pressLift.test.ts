@@ -1,0 +1,344 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { TRAY_TOP } from '../src/render/Layout';
+import { ROOM_WINDOW } from '../src/render/Layout';
+
+const ctx: Record<string | symbol, unknown> = new Proxy(
+  {},
+  {
+    get(t: Record<string | symbol, unknown>, k) {
+      if (k in t) return t[k];
+      if (k === 'measureText') return (s: string) => ({ width: String(s).length * 7 });
+      if (k === 'getImageData') return (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) });
+      if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => ({ addColorStop() {} });
+      return () => {};
+    },
+    set: (t, k, v) => ((t[k] = v), true),
+  },
+);
+
+beforeAll(() => {
+  const el = () => ({ style: {}, width: 0, height: 0, getContext: () => ctx, click() {}, remove() {}, addEventListener() {} });
+  Object.assign(globalThis, {
+    document: { createElement: el, addEventListener() {}, visibilityState: 'visible', body: { append() {} } },
+    matchMedia: () => ({ matches: false }),
+    location: { search: '' },
+  });
+  (globalThis as Record<string, unknown>).window ??= {};
+});
+
+type Any = Record<string, any>;
+type P = { x: number; y: number };
+let clock = 1;
+const settle = () => new Promise((r) => setTimeout(r, 60));
+
+/** The big Kitchen, open and settled, as a player gets it. */
+async function kitchen(): Promise<{ app: Any; g: Any }> {
+  const { CATALOG } = await import('../src/data/catalog');
+  const { MemoryStore } = await import('../src/meta/Store');
+  const { AssetLoader } = await import('../src/render/AssetLoader');
+  const { App } = await import('../src/ui/App');
+  const app = new App({ getContext: () => ctx } as unknown as HTMLCanvasElement, new AssetLoader('/', CATALOG), CATALOG, new MemoryStore()) as unknown as Any;
+  app.startRun();
+  for (let i = 0; i < 200 && !app.screen?.level; i++) await settle();
+  const g = app.screen;
+  frame(g, 30);
+  return { app, g };
+}
+
+function frame(g: Any, n = 1, step = 0.1): void {
+  for (let i = 0; i < n; i++) {
+    clock += step;
+    g.update(clock);
+    g.draw(ctx);
+  }
+}
+
+const down = (g: Any, id: number, p: P) => g.pointerDown({ ...p, id });
+const move = (g: Any, id: number, p: P) => g.pointerMove({ ...p, id });
+const up = (g: Any, id: number, p: P) => g.pointerUp({ ...p, id });
+
+/** A free thing in the middle of the view that a finger on its middle picks. */
+function freeThing(g: Any): { id: number; at: P } {
+  const b = g.board;
+  for (const it of g.level.pile.freeItems()) {
+    const at = b.itemPoint(it);
+    if (at.x < 60 || at.x > 300 || at.y < ROOM_WINDOW.top + 40 || at.y > 500) continue;
+    const t = b.targetAt(at);
+    if (t?.type === 'item' && t.id === it.id) return { id: it.id, at };
+  }
+  throw new Error('no free thing in view');
+}
+
+
+/** A covered thing a finger lands on: the room under the finger says so. */
+function coveredThing(g: Any): { id: number; at: P } {
+  for (let y = ROOM_WINDOW.top + 30; y < 520; y += 4)
+    for (let x = 30; x < 330; x += 4) {
+      const t = g.board.targetAt({ x, y });
+      if (t?.type === 'item' && !g.level.pile.isFree(t.id)) return { id: t.id, at: { x, y } };
+    }
+  throw new Error('no covered thing in view');
+}
+
+const state = (g: Any) => ({ pile: g.level.pile.size, tray: g.level.tray.contents().length });
+
+/** Holds the finger still for this long (seconds, in frames of 0.05). */
+function hold(g: Any, seconds: number): void {
+  frame(g, Math.round(seconds / 0.05), 0.05);
+}
+
+describe('a short press lifts a free thing; moving first moves the room', () => {
+  it('a still press of LIFT_PRESS lifts the thing and it follows the finger', async () => {
+    const { LIFT_PRESS } = await import('../src/ui/GameScreen');
+    expect(LIFT_PRESS).toBeGreaterThanOrEqual(0.1);
+    expect(LIFT_PRESS).toBeLessThanOrEqual(0.3);
+    const { g } = await kitchen();
+    const { at } = freeThing(g);
+    down(g, 1, at);
+    frame(g, 1, 0.05);
+    expect(g.board.drag).toBeFalsy();
+    hold(g, LIFT_PRESS + 0.05);
+    expect(g.board.drag).toBeTruthy();
+    expect(g.board.drag.since).toBeTypeOf('number');
+    move(g, 1, { x: at.x + 60, y: at.y - 80 });
+    expect(g.board.drag.at).toEqual({ x: at.x + 60, y: at.y - 80 });
+  });
+
+  it('moving before the lift moves the room, even from a free thing, and nothing lifts later', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    const { at } = freeThing(g);
+    const was = { x: g.board.camX, y: g.board.camY };
+    down(g, 1, at);
+    for (let k = 1; k <= 5; k++) move(g, 1, { x: at.x - 12 * k, y: at.y - 6 * k });
+    hold(g, 0.5);
+    expect(g.board.drag).toBeFalsy();
+    up(g, 1, { x: at.x - 60, y: at.y - 30 });
+    frame(g, 8);
+    expect(g.board.camX !== was.x || g.board.camY !== was.y).toBe(true);
+    expect(state(g)).toEqual(before);
+  });
+
+  it('a little jitter during the press still lifts', async () => {
+    const { g } = await kitchen();
+    const { at } = freeThing(g);
+    down(g, 1, at);
+    move(g, 1, { x: at.x + 3, y: at.y + 2 });
+    hold(g, 0.3);
+    expect(g.board.drag).toBeTruthy();
+  });
+
+  it('lifted and let go where it was, quickly, it counts as a tap and floats', async () => {
+    const { LIFT_PRESS } = await import('../src/ui/GameScreen');
+    const { g } = await kitchen();
+    const { id, at } = freeThing(g);
+    down(g, 1, at);
+    hold(g, LIFT_PRESS + 0.05);
+    up(g, 1, at);
+    frame(g, 2);
+    expect(g.board.lifted).toBe(id);
+    expect(g.level.pile.get(id)).toBeTruthy();
+  });
+
+  it('held until its name shows, then let go in place, it goes back with nothing sorted', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    const { at } = freeThing(g);
+    down(g, 1, at);
+    hold(g, 0.7);
+    expect(g.label?.text).toBeTruthy();
+    up(g, 1, at);
+    frame(g, 8);
+    expect(g.board.lifted).toBeNull();
+    expect(state(g)).toEqual(before);
+  });
+
+  it('lifted, then carried to the tray, it goes in the tray', async () => {
+    const { g } = await kitchen();
+    const { id, at } = freeThing(g);
+    down(g, 1, at);
+    hold(g, 0.3);
+    move(g, 1, { x: at.x, y: at.y + 40 });
+    const strip = { x: 340, y: TRAY_TOP + 30 };
+    move(g, 1, strip);
+    up(g, 1, strip);
+    frame(g, 10);
+    expect(g.level.tray.contents().some((e: Any) => e.itemId === id)).toBe(true);
+  });
+
+  it('a covered thing never lifts, however long it is held', async () => {
+    const { g } = await kitchen();
+    const { at } = coveredThing(g);
+    down(g, 1, at);
+    hold(g, 1);
+    expect(g.board.drag).toBeFalsy();
+    up(g, 1, at);
+  });
+
+  it('a second finger during the press makes a pinch and nothing lifts', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    const { at } = freeThing(g);
+    down(g, 1, at);
+    frame(g, 1, 0.05);
+    down(g, 2, { x: at.x + 60, y: at.y });
+    hold(g, 0.4);
+    expect(g.board.drag).toBeFalsy();
+    move(g, 1, { x: at.x - 40, y: at.y });
+    move(g, 2, { x: at.x + 110, y: at.y });
+    up(g, 1, { x: at.x - 40, y: at.y });
+    up(g, 2, { x: at.x + 110, y: at.y });
+    frame(g, 8);
+    expect(g.board.zoom.on).toBe(true);
+    expect(state(g)).toEqual(before);
+  });
+
+  it('a press the browser cancels never lifts afterwards', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    const { at } = freeThing(g);
+    down(g, 1, at);
+    frame(g, 1, 0.05);
+    g.pointerMove({ x: -1e4, y: -1e4, id: 1 });
+    hold(g, 0.5);
+    expect(g.board.drag).toBeFalsy();
+    expect(state(g)).toEqual(before);
+  });
+});
+
+describe('a tap floats a thing until it is confirmed', () => {
+  const tap = (g: Any, at: P) => {
+    down(g, 1, at);
+    frame(g, 1, 0.05);
+    up(g, 1, at);
+    frame(g, 1, 0.05);
+  };
+
+  it('a tap floats the thing and sorts nothing', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    const { id, at } = freeThing(g);
+    tap(g, at);
+    expect(g.board.lifted).toBe(id);
+    hold(g, 2);
+    expect(g.board.lifted).toBe(id);
+    expect(state(g)).toEqual(before);
+  });
+
+  it('tapping it again sends it', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    const { id, at } = freeThing(g);
+    tap(g, at);
+    tap(g, g.board.floatPoint());
+    frame(g, 10);
+    expect(g.level.pile.get(id)).toBeUndefined();
+    expect(g.board.lifted).toBeNull();
+    expect(state(g).pile).toBe(before.pile - 1);
+  });
+
+  it('tapping the room elsewhere puts it back for free', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    const { at } = freeThing(g);
+    tap(g, at);
+    let empty: P | null = null;
+    for (let y = ROOM_WINDOW.top + 30; y < TRAY_TOP - 30 && !empty; y += 6) for (let x = 20; x < 340 && !empty; x += 6) if (!g.board.targetAt({ x, y }) && !g.board.onFloat({ x, y })) empty = { x, y };
+    tap(g, empty!);
+    frame(g, 5);
+    expect(g.board.lifted).toBeNull();
+    expect(state(g)).toEqual(before);
+  });
+
+  it('tapping another free thing floats that one instead', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    const { id, at } = freeThing(g);
+    tap(g, at);
+    let other: { id: number; at: P } | null = null;
+    for (const it of g.level.pile.freeItems()) {
+      if (it.id === id) continue;
+      const p = g.board.itemPoint(it);
+      const t = g.board.targetAt(p);
+      if (p.y > ROOM_WINDOW.top + 30 && p.y < 520 && p.x > 20 && p.x < 340 && t?.type === 'item' && t.id === it.id) {
+        other = { id: it.id, at: p };
+        break;
+      }
+    }
+    tap(g, other!.at);
+    expect(g.board.lifted).toBe(other!.id);
+    expect(state(g)).toEqual(before);
+  });
+
+  it('two fingers move and zoom the room while it floats, and it still floats after', async () => {
+    const { g } = await kitchen();
+    const { id, at } = freeThing(g);
+    tap(g, at);
+    down(g, 1, { x: 120, y: 300 });
+    down(g, 2, { x: 200, y: 300 });
+    move(g, 1, { x: 90, y: 300 });
+    move(g, 2, { x: 240, y: 300 });
+    up(g, 1, { x: 90, y: 300 });
+    up(g, 2, { x: 240, y: 300 });
+    frame(g, 4);
+    expect(g.board.zoom.on).toBe(true);
+    expect(g.board.lifted).toBe(id);
+  });
+
+  it('a floating or carried thing is still in the room after the game is closed and opened again', async () => {
+    const { CATALOG } = await import('../src/data/catalog');
+    const { MemoryStore } = await import('../src/meta/Store');
+    const { AssetLoader } = await import('../src/render/AssetLoader');
+    const { App } = await import('../src/ui/App');
+    const { app, g } = await kitchen();
+    const a = freeThing(g);
+    tap(g, a.at);
+    expect(g.board.lifted).toBe(a.id);
+    let b: { id: number; at: P } | null = null;
+    for (const it of g.level.pile.freeItems()) {
+      if (it.id === a.id) continue;
+      const p = g.board.itemPoint(it);
+      const t = g.board.targetAt(p);
+      if (p.y > ROOM_WINDOW.top + 30 && p.y < 520 && p.x > 20 && p.x < 340 && t?.type === 'item' && t.id === it.id && !g.board.onFloat(p)) {
+        b = { id: it.id, at: p };
+        break;
+      }
+    }
+    down(g, 1, b!.at);
+    hold(g, 0.3);
+    move(g, 1, { x: b!.at.x + 30, y: b!.at.y - 50 });
+    expect(g.board.drag).toBeTruthy();
+    g.persist();
+    const raw = app.store.load('run');
+    const store = new MemoryStore();
+    store.save('run', raw);
+    for (const k of ['meta', 'settings']) if (app.store.load(k)) store.save(k, app.store.load(k));
+    const again = new App({ getContext: () => ctx } as unknown as HTMLCanvasElement, new AssetLoader('/', CATALOG), CATALOG, store) as unknown as Any;
+    again.enter({ x: 0, y: 0 });
+    for (let i = 0; i < 200 && !again.screen?.level; i++) await settle();
+    const h = again.screen;
+    expect(h.level.pile.get(a.id)).toBeTruthy();
+    expect(h.level.pile.get(b!.id)).toBeTruthy();
+    expect(h.level.pile.size).toBe(g.level.pile.size);
+    expect(h.board.lifted).toBeNull();
+  });
+
+  it('with the switch set to a time, it sends itself after that time, and a tap on it puts it back', async () => {
+    const mod = await import('../src/ui/GameScreen');
+    const { g } = await kitchen();
+    g.confirm = 0.4;
+    const before = state(g);
+    const a = freeThing(g);
+    tap(g, a.at);
+    hold(g, 0.5);
+    expect(g.level.pile.get(a.id)).toBeUndefined();
+    frame(g, 10);
+    const b = freeThing(g);
+    tap(g, b.at);
+    tap(g, g.board.floatPoint());
+    hold(g, 0.6);
+    expect(g.level.pile.get(b.id)).toBeTruthy();
+    expect(state(g).pile).toBe(before.pile - 1);
+    expect(mod.TAP_CONFIRM).toBe('tap');
+  });
+});

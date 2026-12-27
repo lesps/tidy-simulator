@@ -75,7 +75,7 @@ export function shadeCovered(r: number, g: number, b: number): [number, number, 
 /** Whether a thing in the room can be picked up; `far` is a free one with the whole room in view. */
 export type ItemState = 'free' | 'far' | 'covered';
 
-type EdgeName = 'on' | 'hint' | 'hintFar' | 'flat';
+type EdgeName = 'on' | 'hint' | 'hintFar' | 'flat' | 'held' | 'left';
 
 /** A thing's picture with its state drawn into it, for one size. */
 interface Baked {

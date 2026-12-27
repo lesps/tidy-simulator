@@ -40,6 +40,14 @@ export const HINT_EDGE: readonly Layer[] = [
 /** The shadow of a thing that lies flat: its own shape, soft, seen just past its lower edge. */
 export const FLAT_SHADOW: readonly Layer[] = [{ grow: 0.6, blur: 0.9, rgb: [74, 36, 64], alpha: 0.2 }];
 
+/** A thing that's in the hand: a crisp white edge over the shadow it throws on the room below. */
+export const HELD: readonly Layer[] = [
+  { grow: 3.4, blur: 2.2, rgb: [74, 36, 64], alpha: 0.32 },
+  { grow: 1.5, blur: 0.15, rgb: [255, 255, 255], alpha: 1 },
+];
+/** What it leaves on its spot. */
+export const LEFT_BEHIND: readonly Layer[] = [{ grow: 0.4, blur: 0.9, rgb: [74, 36, 64], alpha: 0.42 }];
+
 /** With the whole room in view the glow is drawn wider for its things, so it still shows. */
 export const FAR_VIEW = 0.75;
 export const FAR_GLOW = 1.42;
