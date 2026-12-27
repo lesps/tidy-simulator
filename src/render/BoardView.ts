@@ -126,6 +126,8 @@ export interface Drag {
   size: number;
   /** How far above the finger the thing rides, so the finger never hides it. */
   lift?: number;
+  /** A pile thing, drawn by `lift` (over its left-behind shadow), not here. */
+  lifted?: boolean;
 }
 
 /**
@@ -146,9 +148,9 @@ export class BoardView {
   readonly sign = new CoverSign();
   /** The thing that's picked up. */
   readonly lift = new Lift();
-  /** Lab only: a badge on what floats. */
-  badge = 'arrow';
-  rim = true;
+  /** A floating thing carries an arrow (a tick would say "right" to a look-alike), and a lifted one a white edge. */
+  private readonly badge: 'arrow' | 'tick' = 'arrow';
+  private readonly rim = true;
   /** Movement set to None: the sign shows its edges and nothing moves. */
   still = false;
   /** Which things were covered at the last frame, and when each of those came free. */
@@ -397,10 +399,12 @@ export class BoardView {
     }
   }
 
-  clearChoice(): void {
+  /** Lets go of a choice: a floating thing goes back down to its spot, unless `keepLift`. */
+  clearChoice(keepLift = false): void {
     this.lifted = null;
     this.choices.clear();
     this.drag = null;
+    if (!keepLift && this.lift.id !== null && !this.lift.held) this.lift.drop(this.now);
   }
 
   /** How far the shelf and the tray have slid out of sight, 0 to 1, leaving the room to itself. */
@@ -630,6 +634,37 @@ export class BoardView {
     return this.zoom.toScreen(this.roomPoint(item));
   }
 
+  /** Whether the room is still drifting on from a fling, faster than a finger would mean to stop. */
+  gliding(): boolean {
+    return Math.hypot(this.camSpeed, this.camSpeedY) > 40;
+  }
+
+  /** Where the floating thing is drawn, on screen, or null when nothing floats. */
+  floatPoint(): Point | null {
+    const item = this.lift.id === null || this.lift.held ? undefined : this.level.pile.get(this.lift.id);
+    if (!item) return null;
+    const p = this.itemPoint(item);
+    return { x: p.x, y: p.y - this.lift.pose(item.id, this.now).up };
+  }
+
+  /** Whether a tap is on the floating thing: within 22 of where it's drawn or of its spot, or on its picture. */
+  onFloat(p: Point): boolean {
+    const at = this.floatPoint();
+    const item = at ? this.level.pile.get(this.lift.id!) : undefined;
+    if (!at || !item) return false;
+    const home = this.itemPoint(item);
+    const r = Math.max(22, (this.itemSize(item) * this.zoom.z * LIFT.size) / 2);
+    return Math.hypot(p.x - at.x, p.y - at.y) <= r || Math.hypot(p.x - home.x, p.y - home.y) <= 22;
+  }
+
+  /** Whether the floating thing's spot is off screen (it lands then). */
+  floatGone(): boolean {
+    const item = this.lift.id === null || this.lift.held ? undefined : this.level.pile.get(this.lift.id);
+    if (!item) return false;
+    const p = this.itemPoint(item);
+    return p.x < 0 || p.x > VIEW_W || p.y < ROOM_WINDOW.top || p.y > TRAY_TOP;
+  }
+
   // ---- effects ----
 
   hide(key: string): void {
@@ -690,6 +725,10 @@ export class BoardView {
   }
 
   // ---- hit testing ----
+
+  targetOf(it: Item): BoardTarget {
+    return { type: 'item', id: it.id, kind: it.kind };
+  }
 
   targetAt(screen: Point): BoardTarget | null {
     // The room is tested in today's view of it, the baskets and tray on screen as they are.
@@ -877,9 +916,10 @@ export class BoardView {
     this.drawPicker(ctx);
     ctx.save();
     this.zoom.apply(ctx);
+    this.lift.still = this.still || this.calm;
     for (const id of this.lift.up(this.now)) this.drawLifted(ctx, this.level.pile.get(id));
     ctx.restore();
-    if (this.drag) {
+    if (this.drag && !this.drag.lifted) {
       const d = this.drag;
       const s = this.assets.get(d.kind);
       const y = d.at.y - (d.lift ?? 0);

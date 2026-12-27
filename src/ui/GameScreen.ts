@@ -1,3 +1,4 @@
+import { LIFT } from '../render/Lift';
 import { ZoomTiles } from '../render/ZoomTiles';
 import { outside } from '../core/outside';
 import { Destination, Level, MAX_OVERFLOWS, TapEvent } from '../core/Level';
@@ -38,7 +39,21 @@ const DRAG_START = 12;
  * tells a carry from a tap that slid a little.
  */
 const CARRY_START = 8;
-const CARRY_SETTLE = 0;
+/**
+ * A free thing in the room lifts only once the finger has rested on it this long (seconds) without moving
+ * more than CARRY_START: moving sooner moves the room, wherever the finger began. Things in the tray lift
+ * at once, since a drag there can only be a carry.
+ */
+export const LIFT_PRESS = LIFT.press;
+/** Moved further than this (points) before LIFT_PRESS, a touch is a pan, for good. */
+const PRESS_SLOP = LIFT.slop;
+/** Held still on a lifted thing this long from the touch, its name shows. */
+const NAME_HELD = 0.6;
+/**
+ * What makes a tapped, floating thing go to its basket: 'tap' waits for a second tap on it; a number
+ * sends it on its own after that many seconds, unless it's tapped again first (which puts it back).
+ */
+export const TAP_CONFIRM: 'tap' | number = 'tap';
 /** How far above the finger a carried thing rides. */
 const CARRY_LIFT = 28;
 /** A carry let go this near where it began, over nothing it could go to, was a tap that slid. */
@@ -58,6 +73,15 @@ interface Press {
   target: BoardTarget | null;
   shown: boolean;
   dragging: boolean;
+  /** Where the finger is now, and the furthest it has been from where it went down. */
+  last?: Point;
+  moved?: number;
+  /** Its name has shown while it was held up. */
+  named?: boolean;
+  /** Began on the floating thing: it's already up, so moving carries it at once. */
+  onFloat?: boolean;
+  /** Only stopped a room that was still gliding: no lift, no tap. */
+  stopper?: boolean;
   /** Set once the press turned into a sideways pan of a wide room: where the view started, and the finger's speed. */
   pan?: { from: number; lastX: number; lastT: number; v: number; fromY: number; vertical: boolean; lastY: number; vy: number; px: number; py: number };
   /** The finger it belongs to. */
@@ -108,6 +132,8 @@ export class GameScreen implements Screen {
   private end: EndView | null = null;
   private ending: Ending | null = null;
   private press: Press | null = null;
+  /** How a floating thing is sent: waits for a tap on it, or goes by itself after this many seconds. */
+  confirm: 'tap' | number = TAP_CONFIRM;
   /** A name shown while something is held: a thing (with its basket's word when sorting) or a sorting basket's panel. */
   private label: { text: string; at: Point; until: number; kind?: string; sign?: string; basket?: number } | null = null;
   private toast: { text: string; until: number } | null = null;
@@ -270,7 +296,10 @@ export class GameScreen implements Screen {
         this.toast = { text: this.level.search ? 'Drag to look around. Tap a thing to put it away.' : 'Swipe sideways to see the rest of the room.', until: now + 4 };
       }
     }
+    this.liftByRest(now);
+    if (!this.press && !this.pinch && this.board.floatGone()) this.board.clearChoice();
     if (this.press && !this.press.shown && now - this.press.t > LONG_PRESS) this.showName(this.press);
+    this.sendFloatOnTime(now);
     this.fx.update(now);
     if (this.mode.idleHints && this.board.hintId === null && !this.doneAt && now - this.lastAction > IDLE_HINT) this.showHint(false);
     if (this.autoplay && !this.doneAt && now > this.nextAuto) this.autoTap();
@@ -328,9 +357,13 @@ export class GameScreen implements Screen {
       return;
     }
     // A press on a choice card beside a lifted item is only that choice, never a drag of what's under it.
-    const target = this.board.pickerAt(p) !== null ? null : this.board.targetAt(p);
-    this.press = { at: p, t: this.now, target, shown: false, dragging: false, id };
+    const floating = this.board.lift.id !== null && !this.board.lift.held && this.board.onFloat(p) ? this.level.pile.get(this.board.lift.id) : undefined;
+    const target = floating ? this.board.targetOf(floating) : this.board.pickerAt(p) !== null ? null : this.board.targetAt(p);
+    const stopper = this.board.gliding();
+    if (stopper) this.board.fling(0, 0);
+    this.press = { at: p, t: this.now, target, shown: false, dragging: false, id, ...(floating ? { onFloat: true } : {}), ...(stopper ? { stopper } : {}) };
     this.board.pressedId = target?.type === 'item' && this.level.pile.isFree(target.id) ? target.id : null;
+    if (this.board.pressedId !== null && !floating && !stopper) this.board.lift.press(this.board.pressedId, this.now);
     const on = target?.type === 'item' ? this.level.pile.blockersOf(target.id) : [];
     if (on.length) this.board.sign.press((target as { id: number }).id, on.map((o) => o.id), this.now);
     else this.board.sign.clear();
@@ -365,39 +398,30 @@ export class GameScreen implements Screen {
     if (press.pan) return this.panTo(press, p);
     const dx = p.x - press.at.x;
     const dy = p.y - press.at.y;
+    press.last = p;
+    press.moved = Math.max(press.moved ?? 0, Math.hypot(dx, dy));
     const t = press.target;
-    const overview = this.board.zoom.z < TAP_SORTS_FROM && t?.type !== 'tray';
-    const carry = ((t?.type === 'item' && this.level.pile.isFree(t.id)) || t?.type === 'tray') && !overview;
-    // A free thing (or one in the tray) goes with the finger after a few points: no hold.
-    if (carry && Math.hypot(dx, dy) > CARRY_START && this.now - press.t >= CARRY_SETTLE) return this.startDrag(press, t, p);
-    if (Math.hypot(dx, dy) <= DRAG_START) return;
-    // In a wide room a sideways drag in the room pans it, even from an item: baskets are above and the
-    // tray below, so carrying something goes up or down. Off an item, any drag in the room pans.
-    const inRoom = press.at.y > ROOM_WINDOW.top && press.at.y < ROOM_WINDOW.bottom && t?.type !== 'tray';
-    // A room that runs on under the tray also drags up and down, but only off a free item: up or down
-    // from one carries it to a basket or the tray.
-    // In a room for searching every drag in the room moves the view, any way, and a tap picks things up:
-    // looking around never lifts something by accident.
-    // Held until its name showed, a free thing is picked up and carried, even where a drag looks around.
-    if (press.shown && carry && t?.type === 'item' && !overview) {
-      this.label = null;
-      return this.startDrag(press, t, p);
-    }
-    // Zoomed in, every room is looked around like one for searching: a drag moves the view.
-    const search = (this.level.search || this.board.zoom.on) && inRoom;
-    if (search || ((this.board.maxCam > 0 || (this.board.maxCamY > 0 && !carry)) && inRoom && (Math.abs(dx) > Math.abs(dy) * 1.1 || !carry))) {
-      this.board.clearChoice();
+    // Only a thing in the tray goes with the finger straight away: a drag from there can only be a carry.
+    // One in the room lifts by resting the finger on it (liftByRest); moving first moves the room.
+    const carry = t?.type === 'tray' || (press.onFloat === true && t?.type === 'item');
+    if (carry && Math.hypot(dx, dy) > CARRY_START) return this.startDrag(press, t, p);
+    if (Math.hypot(dx, dy) <= (t?.type === 'item' ? PRESS_SLOP : DRAG_START)) return;
+    this.board.lift.unpress();
+    // Any drag in the room moves it, wherever it began, when the room can move.
+    const inRoom = press.at.y > ROOM_WINDOW.top && press.at.y < ROOM_WINDOW.bottom && !carry;
+    if (inRoom && (this.level.search || this.board.zoom.on || this.board.maxCam > 0 || this.board.maxCamY > 0)) {
       this.board.pressedId = null;
       this.toast = null;
       press.shown = true;
-      press.pan = { from: this.board.camX, lastX: p.x, lastT: outside.clock(), v: 0, fromY: this.board.camY, vertical: (search || !carry) && this.board.maxCamY > 0, lastY: p.y, vy: 0, px: press.at.x, py: press.at.y };
+      // From where the finger is now, so the room doesn't jump by the slop.
+      press.pan = { from: this.board.camX, lastX: p.x, lastT: outside.clock(), v: 0, fromY: this.board.camY, vertical: this.board.maxCamY > 0, lastY: p.y, vy: 0, px: p.x, py: p.y };
       this.panned = true;
       // Begun on a thing that can't be picked up yet: the covered sign says why it didn't lift.
       if (t?.type === 'item' && !this.level.pile.isFree(t.id)) this.onCovered(t.id);
       return this.panTo(press, p);
     }
-    if (carry) this.startDrag(press, t, p);
-    else this.press = null;
+    this.board.pressedId = null;
+    this.press = null;
   }
 
   pointerUp(p: Touch): void {
@@ -418,8 +442,11 @@ export class GameScreen implements Screen {
     if (this.shopping) return this.stall!.up(p);
     const press = this.press;
     this.press = null;
+    this.board.lift.unpress();
     if (this.label?.basket !== undefined) this.label = null;
     if (!press) return;
+    // It only stopped a gliding room.
+    if (press.stopper && !press.pan && !press.dragging) return;
     if (press.dragging) {
       this.endDrag(press.target as Movable, p, press);
       return;
@@ -516,7 +543,6 @@ export class GameScreen implements Screen {
     this.label = null;
     this.board.pressedId = null;
     this.board.sign.clear();
-    this.board.clearChoice();
     const ids = [...this.touches.keys()].slice(0, 2) as [number, number];
     this.pinch = ids;
     this.pinchAt = [this.touches.get(ids[0])!, this.touches.get(ids[1])!];
@@ -589,10 +615,51 @@ export class GameScreen implements Screen {
       this.send(id, () => this.session.tap(id));
       return;
     }
-    const dests = this.level.destinations(id);
-    if (dests.length >= 2) this.lift(id, dests);
-    else this.send(id, () => this.session.tap(id));
+    // Picked up to float: a second tap on it sends it (or, with `confirm` a time, it goes by itself).
+    this.lift(id, this.level.destinations(id));
   }
+
+  /** Sends the floating pile thing where a tap would: its one basket on show, or the tray. Two baskets wait for a card. */
+  private sendFloat(id: number): void {
+    if (this.level.destinations(id).length >= 2) return;
+    const from = this.board.floatPoint() ?? undefined;
+    this.board.lift.clear();
+    this.board.clearChoice();
+    this.send(id, () => this.session.tap(id), from);
+  }
+
+  /** With `confirm` a time, a floating thing with one place to go goes there once it has floated that long. */
+  private sendFloatOnTime(now: number): void {
+    const id = this.board.lifted;
+    if (typeof this.confirm !== 'number' || id === null || this.press || this.pinch) return;
+    if (this.level.pile.get(id) === undefined || now - this.board.liftedAt < this.confirm) return;
+    if (this.level.destinations(id).length < 2) this.sendFloat(id);
+  }
+
+  /**
+   * A finger resting on a free thing in the room, unmoved, picks it up once LIFT_PRESS has passed; held on
+   * until its name shows, it says what it is, and let go there it only goes back.
+   */
+  private liftByRest(now: number): void {
+    const press = this.press;
+    if (!press || press.pan || press.stopper || this.pinch || this.touches.size > 1) return;
+    const t = press.target;
+    if (t?.type !== 'item') return;
+    const last = press.last ?? press.at;
+    if (press.dragging) {
+      if (!press.named && now - press.t > NAME_HELD && Math.hypot(last.x - press.at.x, last.y - press.at.y) <= PRESS_SLOP && this.board.drag) {
+        const drag = this.board.drag;
+        this.showName({ ...press, shown: false });
+        press.named = true;
+        this.board.drag = drag;
+      }
+      return;
+    }
+    if (press.onFloat || (press.moved ?? 0) > PRESS_SLOP || now - press.t < LIFT_PRESS || press.shown) return;
+    if (!this.level.pile.isFree(t.id) || this.board.zoom.z < TAP_SORTS_FROM) return;
+    this.startDrag(press, t, last);
+  }
+
 
   private tapTray(id: number): void {
     const dests = this.level.destinations(id);
@@ -605,19 +672,48 @@ export class GameScreen implements Screen {
 
   /** Picks an item up and shows, right beside it, a card for each basket that wants it. */
   private lift(id: number, baskets: number[]): void {
-    this.board.lifted = id;
-    this.board.liftedAt = this.now;
-    this.board.choices = new Set(baskets);
+    const b = this.board;
+    b.lifted = id;
+    b.liftedAt = this.now;
+    // Sorting: no basket lights up for what's lifted, or a look-alike would give itself away.
+    b.choices = b.sorting ? new Set() : new Set(baskets);
     this.toast = null;
+    const item = this.level.pile.get(id);
+    if (!item) return;
+    if (b.lift.id === id) b.lift.float();
+    else b.lift.take(id, b.itemPoint(item), this.now);
   }
 
   /** The tap after a lift. Returns true when it was used up choosing. */
   private chooseFor(id: number, t: BoardTarget | null, p: Point): boolean {
     const basket = this.board.pickerAt(p) ?? this.board.basketAt(p);
     const fromPile = this.level.pile.get(id) !== undefined;
-    const sameItem = t !== null && (t.type === 'item' || t.type === 'tray') && t.id === id;
-    this.board.clearChoice();
+    const sameItem = (t !== null && (t.type === 'item' || t.type === 'tray') && t.id === id) || this.board.onFloat(p);
     this.toast = null;
+    this.emptyTap = null;
+    if (sameItem && fromPile) {
+      // The floating thing tapped again: sent, or with `confirm` a time, put back. Two cards wait for a pick.
+      if (this.confirm === 'tap') this.sendFloat(id);
+      else this.board.clearChoice();
+      return true;
+    }
+    if (fromPile && basket !== null) {
+      // A basket tapped while it floats: as if it were dropped there.
+      const from = this.board.floatPoint() ?? undefined;
+      this.board.lift.clear();
+      this.board.clearChoice();
+      const events = this.send(id, () => this.session.place(id, { basket }), from);
+      if (events.length === 0 && this.board.sorting) this.send(id, () => this.session.place(id, 'tray'), from);
+      return true;
+    }
+    if (fromPile && t?.type !== 'tray' && this.board.overTray(p)) {
+      const from = this.board.floatPoint() ?? undefined;
+      this.board.lift.clear();
+      this.board.clearChoice();
+      this.send(id, () => this.session.place(id, 'tray'), from);
+      return true;
+    }
+    this.board.clearChoice();
     if (sameItem) return true;
     if (basket !== null && this.level.destinations(id).includes(basket)) {
       this.send(id, () => this.session.place(id, { basket }));
@@ -632,14 +728,16 @@ export class GameScreen implements Screen {
 
   private startDrag(press: Press, t: Movable, p: Point): void {
     const b = this.board;
-    b.clearChoice();
+    const item = t.type === 'item' ? this.level.pile.get(t.id)! : null;
+    b.clearChoice(item !== null && b.lift.id === t.id);
     this.toast = null;
     press.dragging = true;
     b.pressedId = null;
     press.shown = true;
-    const item = t.type === 'item' ? this.level.pile.get(t.id)! : null;
-    b.hide(this.keyOf(t));
-    b.drag = { kind: t.kind, at: { x: p.x, y: p.y }, size: item ? b.itemSize(item) * this.board.zoom.z : b.layout.trayItemSize, lift: CARRY_LIFT };
+    // A pile thing is drawn by the lift, over the shadow it leaves on its spot; a tray thing is hidden and drawn as carried.
+    if (item) b.lift.take(t.id, b.itemPoint(item), this.now, p);
+    else b.hide(this.keyOf(t));
+    b.drag = { kind: t.kind, at: { x: p.x, y: p.y }, size: item ? b.itemSize(item) * this.board.zoom.z : b.layout.trayItemSize, lift: CARRY_LIFT, ...(item ? { lifted: true } : {}) };
     press.carry = { lastAt: p, lastT: outside.clock(), speed: 0, overSince: this.now };
     b.dropTarget = this.dropAt(t, p);
     // Sorting: no basket lights up for what's carried, or a look-alike would give itself away.
@@ -650,6 +748,7 @@ export class GameScreen implements Screen {
   private carryTo(press: Press, p: Point): void {
     const b = this.board;
     b.drag!.at = { x: p.x, y: p.y };
+    if (b.drag!.lifted) b.lift.finger = p;
     const c = press.carry!;
     const now = outside.clock();
     const dt = now - c.lastT;
@@ -678,6 +777,7 @@ export class GameScreen implements Screen {
   private endDrag(t: Movable, p: Point, press?: Press): void {
     const b = this.board;
     b.show(this.keyOf(t));
+    const held = t.type === 'item' && b.lift.id === t.id ? b.lift.heldAt(this.now) : null;
     b.clearChoice();
     const target = this.dropAt(t, p);
     b.dropTarget = null;
@@ -685,13 +785,23 @@ export class GameScreen implements Screen {
     // A flick that only passed over a basket or the tray doesn't count: only a slow or resting finger does.
     const meant = !c || c.speed < DROP_SPEED || outside.clock() - c.lastT > DROP_REST || this.now - c.overSince >= DROP_REST;
     if (target === null || !meant) {
-      if (target === null && press && Math.hypot(p.x - press.at.x, p.y - press.at.y) < TAP_SLOP) {
+      if (target === null && press && t.type === 'item' && !press.onFloat && (press.moved ?? 0) <= PRESS_SLOP) {
+        // Lifted by a press and let go without moving: it stays up, floating, as a tap leaves it.
+        b.drag = null;
+        b.lift.float();
+        return this.lift(t.id, this.level.destinations(t.id));
+      }
+      if (target === null && press && t.type === 'tray' && Math.hypot(p.x - press.at.x, p.y - press.at.y) < TAP_SLOP) {
         // Barely moved: a tap that slid, so it does what a tap does.
         b.drag = null;
-        if (t.type === 'item') return this.tapItem(t.id);
         return this.tapTray(t.id);
       }
       return this.dropBack(t, p);
+    }
+    if (held) {
+      // Off to the tray or a basket from where it's drawn, above the finger.
+      b.lift.clear();
+      p = held;
     }
     if (target === 'tray') {
       if (t.type === 'item') this.send(t.id, () => this.session.place(t.id, 'tray'), p);
@@ -716,6 +826,12 @@ export class GameScreen implements Screen {
     b.clearChoice();
     const item = t.type === 'item' ? this.level.pile.get(t.id) : undefined;
     if (t.type === 'item' && !item) return;
+    if (t.type === 'item' && b.lift.id === t.id) {
+      // Back down on its spot, from where it was held.
+      b.lift.drop(this.now);
+      b.drag = null;
+      return;
+    }
     const key = this.keyOf(t);
     b.hide(key);
     const size = item ? b.itemSize(item) : b.layout.trayItemSize;
@@ -741,6 +857,7 @@ export class GameScreen implements Screen {
     const item = this.level.pile.get(id);
     const inTray = this.level.tray.contents().find((e) => e.itemId === id);
     if (!item && !inTray) return [];
+    if (b.lift.id === id) b.lift.clear();
     const kind = item ? item.kind : inTray!.kind;
     const start = from ?? (item ? b.itemPoint(item) : b.trayPoint(id));
     const size = item ? b.itemSize(item) : b.layout.trayItemSize;

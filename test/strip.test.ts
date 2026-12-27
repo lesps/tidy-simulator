@@ -62,19 +62,21 @@ describe('dragging a room that runs on under the tray', () => {
     const app = new App({ getContext: () => ctx } as unknown as HTMLCanvasElement, new AssetLoader('/', CATALOG), CATALOG, new MemoryStore());
     const g = new GameScreen(app, new DemoMode(app, RUN_ROOMS[0]!), new PlaySession(level()));
     for (let t = 1; t < 3; t += 0.1) g.update(t);
-    return g as unknown as { board: { camY: number; drag: unknown }; pointerDown(p: object): void; pointerMove(p: object): void; pointerUp(p: object): void };
+    return g as unknown as { board: { camY: number; drag: unknown }; pointerDown(p: object): void; pointerMove(p: object): void; pointerUp(p: object): void; update(t: number): void };
   }
 
-  it('drags up and down from an empty spot, and carries a free thing dragged up from it instead', async () => {
+  it('drags up and down from an empty spot, and carries a free thing pressed and then dragged up', async () => {
     const g = await game();
     g.pointerDown({ x: 300, y: 420 });
     g.pointerMove({ x: 300, y: 360 });
     g.pointerMove({ x: 300, y: 320 });
-    expect(g.board.camY).toBe(100);
+    // From where the finger was once it was clearly a drag (420 to 360), so the room moves 40.
+    expect(g.board.camY).toBe(40);
     g.pointerUp({ x: 300, y: 320 });
     g.board.camY = 0;
-    // The apple, free in the middle: up carries it toward the baskets, and the room stays put.
+    // The apple, free in the middle: pressed, it lifts; then up carries it toward the baskets, and the room stays put.
     g.pointerDown({ x: 180, y: 300 });
+    for (let k = 0, t = 3; k < 4; k++) g.update((t += 0.05));
     g.pointerMove({ x: 180, y: 250 });
     expect(g.board.camY).toBe(0);
     expect(g.board.drag).not.toBeNull();

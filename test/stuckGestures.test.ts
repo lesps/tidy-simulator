@@ -70,15 +70,19 @@ function freeThing(g: Any): { id: number; at: P } {
   throw new Error('no free thing in view');
 }
 
-/** A fresh tap sorts a thing, a hold and drag carries one, and a pinch zooms: each starting from no finger down. */
+/** A fresh tap and a tap again sort a thing, a hold and drag carries one, and a pinch zooms: each starting from no finger down. */
 function stillWorks(g: Any, nextId: () => number): void {
   g.board.zoom.reset();
   const { id, at } = freeThing(g);
   const a = nextId();
   down(g, a, at, true);
   up(g, a, at);
+  frame(g, 1);
+  const a2 = nextId();
+  down(g, a2, at, true);
+  up(g, a2, at);
   frame(g, 8);
-  expect(g.level.pile.get(id), 'a tap sorts').toBeUndefined();
+  expect(g.level.pile.get(id), 'a tap and a tap again sorts').toBeUndefined();
   const t2 = freeThing(g);
   const b = nextId();
   down(g, b, t2.at, true);
@@ -107,8 +111,44 @@ describe('drag and zoom never stop answering', () => {
     cancel(g, 1);
     down(g, 2, at, true);
     up(g, 2, at);
+    frame(g, 1);
+    down(g, 3, at, true);
+    up(g, 3, at);
     frame(g, 8);
     expect(g.level.pile.get(id)).toBeUndefined();
+  });
+
+  it('a touch taken away during the press, while carrying or while something floats leaves nothing lost and the next touches work', async () => {
+    const g = await kitchen();
+    const size = g.level.pile.size;
+    const a = freeThing(g);
+    // During the press.
+    down(g, 1, a.at, true);
+    frame(g, 1);
+    cancel(g, 1);
+    frame(g, 6);
+    expect(g.board.lift.id).toBeNull();
+    // While carrying: it goes back to its spot.
+    down(g, 2, a.at, true);
+    frame(g, 4);
+    move(g, 2, { x: a.at.x + 30, y: a.at.y - 40 });
+    expect(g.board.drag).toBeTruthy();
+    cancel(g, 2);
+    frame(g, 6);
+    expect(g.board.drag).toBeFalsy();
+    expect(g.level.pile.get(a.id)).toBeTruthy();
+    // While it floats, a touch elsewhere that is taken away.
+    down(g, 3, a.at, true);
+    up(g, 3, a.at);
+    frame(g, 1);
+    expect(g.board.lifted).toBe(a.id);
+    down(g, 4, { x: 60, y: 300 }, true);
+    cancel(g, 4);
+    frame(g, 4);
+    expect(g.level.pile.size).toBe(size);
+    expect(g.level.tray.size).toBe(0);
+    let n = 10;
+    stillWorks(g, () => n++);
   });
 
   it('after a pinch where one finger was taken away, the next drag and pinch still work', async () => {

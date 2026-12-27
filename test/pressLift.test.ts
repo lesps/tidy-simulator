@@ -93,13 +93,14 @@ describe('a short press lifts a free thing; moving first moves the room', () => 
     expect(LIFT_PRESS).toBeGreaterThanOrEqual(0.1);
     expect(LIFT_PRESS).toBeLessThanOrEqual(0.3);
     const { g } = await kitchen();
-    const { at } = freeThing(g);
+    const { id, at } = freeThing(g);
     down(g, 1, at);
     frame(g, 1, 0.05);
     expect(g.board.drag).toBeFalsy();
     hold(g, LIFT_PRESS + 0.05);
     expect(g.board.drag).toBeTruthy();
-    expect(g.board.drag.since).toBeTypeOf('number');
+    expect(g.board.lift.id).toBe(id);
+    expect(g.board.lift.held).toBe(true);
     move(g, 1, { x: at.x + 60, y: at.y - 80 });
     expect(g.board.drag.at).toEqual({ x: at.x + 60, y: at.y - 80 });
   });
@@ -140,16 +141,17 @@ describe('a short press lifts a free thing; moving first moves the room', () => 
     expect(g.level.pile.get(id)).toBeTruthy();
   });
 
-  it('held until its name shows, then let go in place, it goes back with nothing sorted', async () => {
+  it('held until its name shows, then let go in place, it stays up floating with nothing sorted', async () => {
     const { g } = await kitchen();
     const before = state(g);
-    const { at } = freeThing(g);
+    const { id, at } = freeThing(g);
     down(g, 1, at);
     hold(g, 0.7);
     expect(g.label?.text).toBeTruthy();
     up(g, 1, at);
-    frame(g, 8);
-    expect(g.board.lifted).toBeNull();
+    frame(g, 4);
+    expect(g.board.lifted).toBe(id);
+    expect(g.board.lift.held).toBe(false);
     expect(state(g)).toEqual(before);
   });
 
@@ -274,12 +276,15 @@ describe('a tap floats a thing until it is confirmed', () => {
     const { g } = await kitchen();
     const { id, at } = freeThing(g);
     tap(g, at);
-    down(g, 1, { x: 120, y: 300 });
-    down(g, 2, { x: 200, y: 300 });
-    move(g, 1, { x: 90, y: 300 });
-    move(g, 2, { x: 240, y: 300 });
-    up(g, 1, { x: 90, y: 300 });
-    up(g, 2, { x: 240, y: 300 });
+    const c = g.board.floatPoint();
+    const l = { x: c.x - 30, y: c.y + 50 };
+    const r = { x: c.x + 30, y: c.y + 50 };
+    down(g, 1, l);
+    down(g, 2, r);
+    move(g, 1, { x: l.x - 15, y: l.y });
+    move(g, 2, { x: r.x + 15, y: r.y });
+    up(g, 1, { x: l.x - 15, y: l.y });
+    up(g, 2, { x: r.x + 15, y: r.y });
     frame(g, 4);
     expect(g.board.zoom.on).toBe(true);
     expect(g.board.lifted).toBe(id);
@@ -341,4 +346,88 @@ describe('a tap floats a thing until it is confirmed', () => {
     expect(state(g).pile).toBe(before.pile - 1);
     expect(mod.TAP_CONFIRM).toBe('tap');
   });
+
+  it('tap-tap sends exactly the thing tapped, never what lies under it, even tapped again while still rising', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    // A free thing lying on another: the one under it must stay.
+    let pick: { id: number; at: P; under: number } | null = null;
+    for (const it of g.level.pile.freeItems()) {
+      const under = g.level.pile.items().find((o: Any) => o.id !== it.id && g.level.pile.blockersOf(o.id).some((b: Any) => b.id === it.id));
+      if (!under) continue;
+      const at = g.board.itemPoint(it);
+      const t = g.board.targetAt(at);
+      if (at.y > ROOM_WINDOW.top + 30 && at.y < 520 && at.x > 20 && at.x < 340 && t?.type === 'item' && t.id === it.id) {
+        pick = { id: it.id, at, under: under.id };
+        break;
+      }
+    }
+    expect(pick).not.toBeNull();
+    down(g, 1, pick!.at);
+    up(g, 1, pick!.at);
+    frame(g, 1, 0.02);
+    // Still rising: the second tap on its spot sends it.
+    down(g, 1, pick!.at);
+    up(g, 1, pick!.at);
+    frame(g, 12);
+    expect(g.level.pile.get(pick!.id)).toBeUndefined();
+    expect(g.level.pile.get(pick!.under)).toBeTruthy();
+    expect(state(g).pile).toBe(before.pile - 1);
+    expect(g.board.lifted).toBeNull();
+  });
+
+  it('a pan that starts on a free thing never lifts it, however long the finger rests after', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    const { at } = freeThing(g);
+    down(g, 1, at);
+    frame(g, 1, 0.05);
+    move(g, 1, { x: at.x + 11, y: at.y + 2 });
+    hold(g, 1);
+    move(g, 1, { x: at.x + 40, y: at.y + 10 });
+    hold(g, 1);
+    expect(g.board.drag).toBeFalsy();
+    expect(g.board.lift.id).toBeNull();
+    up(g, 1, { x: at.x + 40, y: at.y + 10 });
+    frame(g, 6);
+    expect(g.board.lifted).toBeNull();
+    expect(state(g)).toEqual(before);
+  });
+
+  it('a touch that only stops a gliding room neither lifts nor taps', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    const { at } = freeThing(g);
+    g.board.fling(900, 0);
+    down(g, 1, at);
+    hold(g, 0.4);
+    up(g, 1, at);
+    frame(g, 4);
+    expect(g.board.lift.id).toBeNull();
+    expect(g.board.lifted).toBeNull();
+    expect(state(g)).toEqual(before);
+  });
+
+  it('once its spot is moved off screen, a floating thing lands', async () => {
+    const { g } = await kitchen();
+    const { at } = freeThing(g);
+    tap(g, at);
+    g.board.camX = g.board.camX + 2000;
+    frame(g, 2);
+    expect(g.board.lift.id).toBeNull();
+    expect(g.board.lifted).toBeNull();
+  });
+
+  it('movement None: a floating thing is simply up, with no bob', async () => {
+    const { g } = await kitchen();
+    g.board.still = true;
+    const { at } = freeThing(g);
+    tap(g, at);
+    const a = g.board.floatPoint();
+    hold(g, 0.9);
+    const b = g.board.floatPoint();
+    expect(a).toEqual(b);
+    expect(at.y - a.y).toBeCloseTo(24, 0);
+  });
 });
+
