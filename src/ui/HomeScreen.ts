@@ -13,6 +13,9 @@ import { Text } from './Text';
 import { Yard } from './Yard';
 
 const LOGO = { y: 12, s: 0.7 };
+/** The new version's notice: over the letterbox on the title, between the signs at the top of the house. */
+const NEWS = { x: 177, y: 510, tail: 250 };
+const NEWS_IN = { x: 94, y: 20 };
 const GEAR = { x: VIEW_W - 30, y: 20 };
 const BOX = { x: VIEW_W - 78, y: 20 };
 /** How far from the middle of a sign a tap still counts: 44 points across on the smallest phone. */
@@ -41,6 +44,8 @@ export class HomeScreen implements Screen {
   private view: HomeView;
   private movedAt = -9;
   private now = 0;
+  /** A finger is down. */
+  private touched = false;
   private pressed: 'gear' | 'box' | 'house' | 'doors' | 'yard' | 'sheet' | null = null;
 
   constructor(
@@ -86,6 +91,10 @@ export class HomeScreen implements Screen {
     return this.view === 'house' ? e : 1 - e;
   }
 
+  get busy(): boolean {
+    return this.sheet !== null || this.doors.drawer !== null || this.touched;
+  }
+
   /** Where the camera stands now. */
   private get camera(): CottageView {
     return between(TITLE_VIEW, YARD_VIEW, this.near);
@@ -126,6 +135,8 @@ export class HomeScreen implements Screen {
       ctx.restore();
     }
     if (k > 0) this.yard.draw(ctx, k);
+    if (k === 0) this.app.notice.draw(ctx, NEWS.x, NEWS.y, { tail: NEWS.tail });
+    else if (k === 1) this.app.notice.draw(ctx, NEWS_IN.x, NEWS_IN.y);
     a.get('ui_settings').drawIcon(ctx, GEAR.x, GEAR.y + (this.pressed === 'gear' ? 1.5 : 0), 25);
     const box = this.app.angled ? k : 1;
     if (box > 0) a.get('ui_recipe_box').drawIcon(ctx, BOX.x, BOX.y + (this.pressed === 'box' ? 1.5 : 0), 29, box);
@@ -142,6 +153,7 @@ export class HomeScreen implements Screen {
   }
 
   pointerDown(p: Point): void {
+    this.touched = true;
     this.app.sfx.unlock();
     this.faces.watch(p);
     if (this.sheet) {
@@ -158,6 +170,8 @@ export class HomeScreen implements Screen {
   }
 
   pointerMove(p: Point): void {
+    // A press the phone takes away is reported far off the screen.
+    if (p.x < -1000) this.touched = false;
     this.faces.watch(p);
     if (this.pressed === 'sheet') return this.sheet?.pointerMove(p);
     if (this.pressed === 'doors') return this.doors.move(p);
@@ -166,6 +180,7 @@ export class HomeScreen implements Screen {
   }
 
   pointerUp(p: Point): void {
+    this.touched = false;
     this.faces.watch(null);
     const was = this.pressed;
     this.pressed = null;

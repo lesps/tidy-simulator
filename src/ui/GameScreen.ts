@@ -129,6 +129,8 @@ export class GameScreen implements Screen {
       sound: () => app.sfx.enabled,
       toggleSound: () => (app.sfx.enabled = app.meta.toggleSound()),
       gear: () => mode.gear?.() ?? [],
+      notice: () => app.notice,
+      update: () => app.updateNow(),
     });
     // A level picked up already lost or won goes straight to its ending card.
     if (this.level.isFailed) this.lose();

@@ -7,6 +7,7 @@ import { Doors, Extra } from './Doors';
 import type { Ending } from './PlayMode';
 import { veil } from './RoomControls';
 import { Text } from './Text';
+import { UpdateNotice } from './UpdateNotice';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -82,6 +83,8 @@ export class EndView {
     const k = Motion.reduced ? 1 : Math.min(1, t / 0.25);
     if (this.host.lost) this.drawLost(ctx, k, bleed);
     else this.drawTidy(ctx, t, k, bleed);
+    // A new version loads by itself on the way into the next run or home, so here it only says it's coming.
+    if (t > 0.6) this.host.app.notice.draw(ctx, (VIEW_W - UpdateNotice.width(false)) / 2, this.host.lost ? 334 : 176);
     if (this.doors) this.doors.draw(ctx);
     else {
       const dy = this.pressed ? 2 : 0;

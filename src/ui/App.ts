@@ -27,11 +27,13 @@ import { oldStars } from '../meta/Legacy';
 import { Meta } from '../meta/Meta';
 import { PlaySession } from '../meta/PlaySession';
 import { Resume, ResumePoint } from '../meta/Resume';
+import { UpdateNotice } from './UpdateNotice';
 import { Updates, updates } from './Updates';
 import { Area, Room } from '../meta/Room';
 import { readJson, Store } from '../meta/Store';
 import { AssetLoader } from '../render/AssetLoader';
 import { bleedOf, fitView, FRAME_H, frameOffset, Insets, Point, VIEW_H, VIEW_W } from '../render/Layout';
+import { movementFor } from '../render/Faces';
 import { Motion } from '../render/Motion';
 import { shade } from '../render/Paint';
 import { Sfx } from '../render/Sfx';
@@ -222,10 +224,13 @@ export class App {
   }
 
   private updates: Updates | null = null;
+  /** What tells of a new version, on whatever screen is up. */
+  notice = new UpdateNotice(new Updates());
 
   /** Reloads into a new version of the game at the first calm moment. */
   watchUpdates(u: Updates): void {
     this.updates = u;
+    this.notice = new UpdateNotice(u);
     u.listen(() => this.calmMoment());
   }
 
@@ -235,11 +240,26 @@ export class App {
     this.updates?.applyNow();
   }
 
-  /** A waiting update loads unless a stop is on screen; then it waits for the stop to end or the app to be put away. */
-  private calmMoment(): void {
-    if (!this.updates?.waiting || this.screen instanceof GameScreen) return;
+  /** Loads a waiting update now, at a tap on its notice. */
+  updateNow(): void {
     this.screen?.persist?.();
-    this.updates.applyNow();
+    this.updates?.applyNow();
+  }
+
+  /**
+   * A waiting update loads by itself unless a stop is on screen; then it waits for the run to end, a new
+   * one to open or the app to be put away. It also waits for its bar to be seen full, and for a sheet,
+   * the charms or a finger to be out of the way.
+   */
+  private calmMoment(): void {
+    if (!this.updates?.waiting || this.screen instanceof GameScreen || this.screen?.busy || this.loading !== null || !this.notice.done) return;
+    this.updateNow();
+  }
+
+  /** Once a frame, before the screen moves on. */
+  tick(now: number): void {
+    this.notice.tick(now, movementFor(this.meta.data.movement, Motion.reduced));
+    this.calmMoment();
   }
 
   /** When the current screen first drew: screens fade in over a moment. */
@@ -630,6 +650,8 @@ export class App {
     run.beginStop(session.toState(), GENERATOR_VERSION);
     this.saveRun();
     this.resume.save({ screen: 'run' });
+    // Nothing in it has been touched yet: a waiting update opens it.
+    this.updates?.applyNow();
     return new GameScreen(this, new RunMode(this, run), session);
   }
 
@@ -742,6 +764,7 @@ export class App {
       ctx.arc(open.at.x, open.at.y, t < 0 ? 0 : 24 + (1 - (1 - k) ** 2) * 860, 0, Math.PI * 2);
       ctx.clip();
     }
+    this.tick(now);
     this.screen?.update(now);
     this.screen?.draw(ctx);
     this.shownAt ??= now;

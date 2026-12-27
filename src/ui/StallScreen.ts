@@ -52,6 +52,8 @@ export class StallScreen implements Screen {
       sound: () => app.sfx.enabled,
       toggleSound: () => (app.sfx.enabled = app.meta.toggleSound()),
       gear: () => mode.gear(),
+      notice: () => app.notice,
+      update: () => app.updateNow(),
     });
     this.controls.barY = STALL_BAR;
   }

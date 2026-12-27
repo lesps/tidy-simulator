@@ -5,6 +5,7 @@ import { Motion } from '../render/Motion';
 import { CORAL, disc, INK, line, paper, pill } from '../render/Paint';
 import type { Gear, ToolId } from './PlayMode';
 import { Text } from './Text';
+import { TAG_BOX, UpdateNotice } from './UpdateNotice';
 
 /** Held this long, the pause button starts a new run: a ring fills while it's held. */
 export const HOLD = 0.75;
@@ -33,9 +34,12 @@ export interface RoomActions {
   sound(): boolean;
   toggleSound(): void;
   gear(): Gear[];
+  /** What tells of a new version of the game, and takes it. */
+  notice(): UpdateNotice;
+  update(): void;
 }
 
-type Hit = 'pause' | 'new' | 'home' | 'sound' | 'back' | 'away' | ToolId;
+type Hit = 'pause' | 'update' | 'new' | 'home' | 'sound' | 'back' | 'away' | ToolId;
 
 const near = (p: Point, c: { x: number; y: number; r: number }, slack = 6) => Math.hypot(p.x - c.x, p.y - c.y) <= c.r + slack;
 const inside = (p: Point, b: { x: number; y: number; w: number; h: number }) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
@@ -52,6 +56,8 @@ export class RoomControls {
   private pressed: Hit | null = null;
   private heldFrom: number | null = null;
   private now = 0;
+  /** Only the pause button is up: the shop is open, or the room is being finished. */
+  private quiet = false;
 
   constructor(
     private readonly assets: AssetLoader,
@@ -84,6 +90,8 @@ export class RoomControls {
 
   private hit(p: Point): Hit | null {
     if (near(p, this.pause)) return 'pause';
+    const news = this.room.notice();
+    if ((this.paused || (news.open && !this.quiet)) && news.offers(p, TAG_BOX.x, this.barY)) return 'update';
     if (this.paused) {
       if (this.room.newRun && inside(p, NEW_RUN)) return 'new';
       if (near(p, HOME, 4)) return 'home';
@@ -131,6 +139,9 @@ export class RoomControls {
         this.paused = false;
         this.room.home();
         break;
+      case 'update':
+        this.room.update();
+        break;
       case 'sound':
         this.room.toggleSound();
         break;
@@ -145,6 +156,7 @@ export class RoomControls {
 
   /** The row under the tray, and the way back to the last room above it. */
   draw(ctx: CanvasRenderingContext2D, quiet = false): void {
+    this.quiet = quiet;
     if (!quiet && !this.paused) {
       const tools = this.room.tools();
       tools.forEach((t, i) => {
@@ -162,6 +174,7 @@ export class RoomControls {
       }
     }
     if (!this.paused) this.drawPause(ctx);
+    if (!this.paused && this.ring === 0) this.room.notice().drawByPause(ctx, this.pause, false, quiet);
   }
 
   private drawPause(ctx: CanvasRenderingContext2D): void {
@@ -215,6 +228,7 @@ export class RoomControls {
     disc(ctx, SOUND.x, SOUND.y, SOUND.r);
     speaker(ctx, SOUND.x, SOUND.y, this.room.sound());
     this.drawPause(ctx);
+    this.room.notice().drawByPause(ctx, this.pause, true, false);
   }
 }
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.0 (2026-12-27)
+
+- A notice when a new version is on its way: a small parcel with a bar. It stands by the cottage's letterbox on the title, at the top of the house, on the last line of the settings and on a run's ending. In a run it stands beside the pause button for three seconds, then becomes a ring round it, and pausing shows it again. It takes no taps from the room while it downloads.
+- The bar is true: it counts the files this phone lacks as they are stored, and never runs ahead of them. A download that fails or stands still for 20 seconds goes away without a word. It is looked for again after five minutes or once the phone is back online, and carries on from the files it kept.
+- In a run, once it's in, the parcel wakes and offers "Update" for a few seconds; one tap loads it and the room comes back as it was. Left alone it waits on the pause button and loads by itself when the run is left, when the next one opens or when the app is put away.
+- On the title it loads once the bar has been seen full, and waits for a sheet, the charms or a finger to be out of the way. Before, it could reload under an open sheet.
+- Fixed: runs started one after another from the ending never took a waiting update until the app was put away.
+
 ## 0.34.0 (2026-12-27)
 
 - Lookalikes in sorting runs: things that pass for a kind of another basket at a glance, each with one giveaway and its own name when held. Ten, drawn by the art side: the coloured pencil among the birthday candles, a tomato pincushion, a big button, a ball of yarn, a ping-pong ball, a yo-yo, a bouncy ball, a felt toy cupcake, a cheese sponge and a party blower. Three new categories hold them with plain members of their own: Crafts & sewing (with a thimble and a cotton reel), Toys & games, and Party things (birthday candles, party hats); the cheese sponge goes with Cloths & sponges. A wrong guess goes to the tray, as any wrong pick does.
