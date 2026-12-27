@@ -1,12 +1,12 @@
 # Changelog
 
-## Unreleased (branch feature/smaller-download, after the zoom tiles)
+## 0.40.0 (2026-12-27)
 
 - A first download about half the size: 15.3 MB to fetch where 0.37.0 fetched 29.4 (20.2 MB kept offline, from 35.2). Opening the game is no slower.
 - The pictures are squeezed losslessly when the site is built (`scripts/squeeze.ts`): a third smaller, every pixel identical (every file is checked), and as quick to decode. Updating from an earlier version fetches the pictures once more, about 15 MB.
 - The seven rooms on hold aren't in the offline download. Nothing in the game uses them today: the house and the yard show them closed until their pictures are in. An old run in one of them fetches that room's pictures before it opens, and offline goes Home with the run kept.
 
-## Unreleased (branch feature/zoom-tiles)
+## 0.39.0 (2026-12-27)
 
 - A sharper room and furniture when zoomed in: the turned Kitchen's room and furniture pictures have 8x tiles (299, 5.3 MB), and only the ones in view load, the first time the room is zoomed in (about 0.6 to 0.7 MB for one spot at 2x); each is drawn over today's picture once it's in, so nothing goes blank, and they're kept for offline play once loaded. Edges that stepped at 2x are smooth. Tiles are used only where today's picture would be drawn at 1.5 times its own size or more (from about 1.8x zoom on a phone), up to 48 are held while zoomed in (`ZOOM_TILES_MOST`; the busiest 2x view would take about 60), the middle of the screen gets them first, a tile in view gives way only to one much nearer the middle, so a still view never changes (before, a busy view went past the 32 held and tiles loaded over and over), and all are let go of about 2 s after returning to today's view or when the app goes to the background. If a tile fails to load, or the page last closed while tiles were held (it may have run out of memory), tiles stay off for the session. Neighbouring tiles meet on whole screen pixels, and a part is drawn from its tile or from today's picture, never both.
 - The furniture pictures are a sharper export (first download 34.4 to 35.2 MB). The rooms don't change: the furniture outlines that decide what hides what are kept where they still fit the new pictures (all do, to within a pixel), so runs saved before open exactly as they were. The art copy (`npm run art`) now keeps an outline that still fits its picture, and `test/furnitureMasks.test.ts` checks every outline against what's drawn.
