@@ -3,9 +3,15 @@
 ## Unreleased: free and covered
 
 - It's plain at a glance what can be picked up: a free thing has a slight, warm glow round it, and a covered one fades, greyer and paler, whatever its own colour. The glow doesn't pulse. `GLOW` in `src/render/Glow.ts` is its one strength.
-- Touch a covered thing and what lies on it gets a yellow edge; tap it and those things hop. A flick to look around shows nothing, and at Movement None nothing hops. Yellow now only means "this lies on it": a hint's edge is green.
+- Touch a covered thing and what lies on it gets a yellow edge; tap it and those things hop. A flick to look around shows nothing, and at Movement None nothing hops. Yellow now only means "this lies on it": a hint gets a broad green ring and swells a little.
 - A thing brightens over a moment as it comes free, and every shadow lies under the foot of the picture drawn.
 - Each picture is baked once with its glow or fading in it, a few ahead of time each frame, so a thing is still one picture a frame.
+## 0.37.0 (2026-12-27)
+
+- Pinch out to see the whole Kitchen at once, between the shelf and the tray (about half today's size on the big Kitchen). Zoomed in or out, the view now goes anywhere in the room's picture, not only today's view, and never shows blank past its edge.
+- Zoomed out below three quarters of today's size, a tap in the room goes back to today's size there instead of putting a thing away, and a drag moves the view; the tray still works. Two taps on an empty spot switch between today's view and the whole room, and a pinch let go close to today's size settles on it.
+- Zoomed out, every thing in the room is drawn, not only those in today's view, and the floor carries on under the tray to the bottom of the screen.
+- Faces are left off things drawn smaller than 24 points, where they can't be read. A frame of the whole room costs about 3 ms on a computer, less than today's view.
 
 ## 0.36.2 (2026-12-27)
 
