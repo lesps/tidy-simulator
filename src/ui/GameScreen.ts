@@ -1,3 +1,4 @@
+import { ZoomTiles } from '../render/ZoomTiles';
 import { outside } from '../core/outside';
 import { Destination, Level, MAX_OVERFLOWS, TapEvent } from '../core/Level';
 import { PlaySession } from '../meta/PlaySession';
@@ -1122,7 +1123,9 @@ export class GameScreen implements Screen {
     this.board.quiet = this.controls.paused || this.end !== null || this.shopping;
     ctx.save();
     this.board.zoom.apply(ctx);
+    ZoomTiles.on = this.board.zoom.on;
     this.drawRoom(ctx);
+    ZoomTiles.on = false;
     ctx.restore();
     const shake = this.now < this.shakeUntil && !Motion.reduced ? Math.sin(this.now * 70) * 3 * ((this.shakeUntil - this.now) / 0.3) : 0;
     ctx.save();

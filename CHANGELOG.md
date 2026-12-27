@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (branch feature/zoom-tiles)
+
+- Ready for a sharper room and furniture when zoomed in: where the art has 8x tiles of a picture, they load the first time the room is zoomed in, only those in view, and each is drawn over today's picture once it's in, so nothing goes blank. No art for it yet, so nothing changes in play.
+
 ## 0.38.0 (2026-12-27)
 
 - Covered is what the eye sees, in new runs: a thing is covered when the things drawn over it, on any surface, hide a tenth or more of its picture, and what lies on it is each of those that hides at least 3% of it. Furniture never counts. Before, a thing standing in front of another never covered it, so some things looked covered and were free, and the other way round. Runs already under way keep their rule.
