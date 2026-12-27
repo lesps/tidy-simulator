@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (branch feature/two-baskets, release 2)
+
+- Ten Kitchen things fit two baskets in new runs, as honestly as their own (Spencer's list): the tomato (Veggies or Fruit), the cookie jar (Jars or Cookies), the mixing bowl (Bowls or Baking), the muffin tin and the baking tray (Baking or Pans), the kitchen knife, the rolling pin and the measuring jug (their own or Tools), the whisk (Tools or Baking) and the oven mitt (Cloths or Baking). Held, such a thing shows both words. A tap again sends it, with both baskets on the shelf, to the one that keeps the room finishable, then the fuller one, then the left one; a drag or a tap on a basket chooses by hand. No look-alike has two, and nothing gives one away before it's sent.
+- The room can always be finished: when such a thing goes in the basket the room wasn't planned with, one place moves between the two categories, in baskets still to come where it can (no one sees it); where only a basket on the shelf can change, its number hops; an empty basket of one place turns to the other category. The butter knife is called a Kitchen knife, as it's drawn.
+- Rooms are graded as if each thing had one basket, so they're no harder than before.
+
 ## 0.41.1 (2026-12-27)
 
 - Things drawn again for the turned camera (oven mitts, towels, aprons, trays, boards, cutters, graters, cheese, milk, the sponge and the spice row) show at their real size: they had been sized by their plain picture's footprint and came out at a quarter to a half of it (the mitt was 2.3 times too small). Covering measures them as drawn, so what's faded still matches the picture (`test/visibleCover.test.ts`). The rooms themselves don't move; runs in progress open with these things full size, and a few may change between free and covered. In 300 simulated plain runs, wins went from 42% to 50%.
