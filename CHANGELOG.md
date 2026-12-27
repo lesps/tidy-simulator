@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.36.0 (2026-12-27)
+
+- Pinch to zoom in the room, up to twice today's view, around the fingers. One finger moves the zoomed view, and past its edge the room itself; a quick tap still puts away the thing under it, hold then drag still carries, and two taps on an empty spot go back to today's view. The baskets, the tray, the buttons and the update notice don't zoom. A pinch never taps, lifts or puts away anything: a second finger puts back whatever the first was carrying. The page itself never zooms. At today's view on a phone with 3 screen pixels to a point the pictures are already near their full detail, so twice in is drawn smooth, about as sharp as on an older phone; a frame costs no more zoomed in.
+- No more ×3 stacks in new runs: each stack of plates, bowls, boards or bananas the plans draw is one ordinary plate, bowl, board or banana in its place, posed as the plan's own. Runs already saved keep theirs. Sim: 47% of plain runs won (49% with stacks).
+
 ## 0.35.0 (2026-12-27)
 
 - A notice when a new version is on its way: a small parcel with a bar. It stands by the cottage's letterbox on the title, at the top of the house, on the last line of the settings and on a run's ending. In a run it stands beside the pause button for three seconds, then becomes a ring round it, and pausing shows it again. It takes no taps from the room while it downloads.

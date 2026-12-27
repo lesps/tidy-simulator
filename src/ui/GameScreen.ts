@@ -41,8 +41,16 @@ interface Press {
   shown: boolean;
   dragging: boolean;
   /** Set once the press turned into a sideways pan of a wide room: where the view started, and the finger's speed. */
-  pan?: { from: number; lastX: number; lastT: number; v: number; fromY: number; vertical: boolean; lastY: number; vy: number };
+  pan?: { from: number; lastX: number; lastT: number; v: number; fromY: number; vertical: boolean; lastY: number; vy: number; px: number; py: number };
+  /** The finger it belongs to. */
+  id: number;
 }
+
+/** A point from the screen, with the finger it came from (0 where only one is told apart). */
+type Touch = Point & { id?: number };
+
+/** Two taps on an empty spot within this long and this far apart go back to today's view. */
+const DOUBLE_TAP = { time: 0.35, far: 30 };
 
 type Movable = Extract<BoardTarget, { id: number }>;
 
@@ -260,8 +268,16 @@ export class GameScreen implements Screen {
 
   // ---- input ----
 
-  pointerDown(p: Point): void {
+  pointerDown(p: Touch): void {
     this.app.sfx.unlock();
+    const id = p.id ?? 0;
+    this.touches.set(id, p);
+    // A second finger in the room is a pinch: whatever the first was doing is let go, as if it never happened.
+    if (this.pinch || (this.touches.size === 2 && this.canZoom(p) && [...this.touches.values()].every((q) => this.inRoom(q)))) {
+      if (!this.pinch) this.startPinch();
+      return;
+    }
+    if (this.touches.size > 1) return;
     if (this.end) {
       this.end.down(p);
       return;
@@ -280,11 +296,18 @@ export class GameScreen implements Screen {
     }
     // A press on a choice card beside a lifted item is only that choice, never a drag of what's under it.
     const target = this.board.pickerAt(p) !== null ? null : this.board.targetAt(p);
-    this.press = { at: p, t: this.now, target, shown: false, dragging: false };
+    this.press = { at: p, t: this.now, target, shown: false, dragging: false, id };
     this.board.pressedId = target?.type === 'item' && this.level.pile.isFree(target.id) ? target.id : null;
   }
 
-  pointerMove(p: Point): void {
+  pointerMove(p: Touch): void {
+    const id = p.id ?? 0;
+    if (this.touches.has(id) && p.x > -1000) this.touches.set(id, p);
+    if (this.pinch) {
+      if (p.x < -1000) return this.endPinch();
+      return this.movePinch();
+    }
+    if (this.press && this.press.id !== id) return;
     if (this.end) return this.end.move(p);
     this.controls.move(p);
     if (this.shopping) return this.stall!.move(p);
@@ -318,13 +341,14 @@ export class GameScreen implements Screen {
       this.label = null;
       return this.startDrag(press, t, p);
     }
-    const search = this.level.search && inRoom;
+    // Zoomed in, every room is looked around like one for searching: a drag moves the view.
+    const search = (this.level.search || this.board.zoom.on) && inRoom;
     if (search || ((this.board.maxCam > 0 || (this.board.maxCamY > 0 && !carry)) && inRoom && (Math.abs(dx) > Math.abs(dy) * 1.1 || !carry))) {
       this.board.clearChoice();
       this.board.pressedId = null;
       this.toast = null;
       press.shown = true;
-      press.pan = { from: this.board.camX, lastX: p.x, lastT: outside.clock(), v: 0, fromY: this.board.camY, vertical: (search || !carry) && this.board.maxCamY > 0, lastY: p.y, vy: 0 };
+      press.pan = { from: this.board.camX, lastX: p.x, lastT: outside.clock(), v: 0, fromY: this.board.camY, vertical: (search || !carry) && this.board.maxCamY > 0, lastY: p.y, vy: 0, px: press.at.x, py: press.at.y };
       this.panned = true;
       return this.panTo(press, p);
     }
@@ -332,7 +356,15 @@ export class GameScreen implements Screen {
     else this.press = null;
   }
 
-  pointerUp(p: Point): void {
+  pointerUp(p: Touch): void {
+    const id = p.id ?? 0;
+    this.touches.delete(id);
+    if (this.pinch) {
+      if (this.pinch.includes(id)) this.pinch = this.pinch.filter((f) => f !== id) as [number, number];
+      if (!this.touches.size) this.endPinch();
+      return;
+    }
+    if (this.press && this.press.id !== id) return;
     this.board.pressedId = null;
     if (this.end) {
       this.end.up(p);
@@ -350,12 +382,22 @@ export class GameScreen implements Screen {
     }
     if (press.pan) {
       this.panTo(press, p);
-      this.board.fling(-press.pan.v, press.pan.vertical ? -press.pan.vy : 0);
+      if (!this.board.zoom.on) this.board.fling(-press.pan.v, press.pan.vertical ? -press.pan.vy : 0);
       this.persist();
       return;
     }
     if (press.shown) return;
     const t = press.target;
+    if (!t && this.board.lifted === null && this.inRoom(press.at)) {
+      // Two taps on an empty spot, zoomed in: back to today's view.
+      const last = this.emptyTap;
+      this.emptyTap = { t: this.now, at: p };
+      if (last && this.board.zoom.on && this.now - last.t < DOUBLE_TAP.time && Math.hypot(p.x - last.at.x, p.y - last.at.y) < DOUBLE_TAP.far) {
+        this.emptyTap = null;
+        this.board.zoom.reset();
+      }
+      return;
+    }
     if (this.board.lifted !== null && this.chooseFor(this.board.lifted, t, p)) return;
     if (t?.type === 'item') this.tapItem(t.id);
     else if (t?.type === 'tray') this.tapTray(t.id);
@@ -365,8 +407,12 @@ export class GameScreen implements Screen {
   /** Moves a wide room's view with the finger, and keeps track of how fast it's going for a fling. */
   private panTo(press: Press, p: Point): void {
     const pan = press.pan!;
-    this.board.camX = pan.from - (p.x - press.at.x);
-    if (pan.vertical) this.board.camY = pan.fromY - (p.y - press.at.y);
+    // Zoomed in, the zoomed view moves first, and the room itself only once it reaches today's view's edge.
+    const over = this.board.zoom.pan(p.x - pan.px, pan.vertical || this.board.zoom.on ? p.y - pan.py : 0);
+    pan.px = p.x;
+    pan.py = p.y;
+    this.board.camX += over.x;
+    if (pan.vertical) this.board.camY += over.y;
     // Not the frames' time: frames can lag behind a quick flick.
     const t = outside.clock();
     const dt = t - pan.lastT;
@@ -389,6 +435,57 @@ export class GameScreen implements Screen {
       this.persist();
     }
     this.animate(events, '', { x: 0, y: 0 }, 0, new Map());
+  }
+
+  /** Where each finger on the screen is, by its id. */
+  private readonly touches = new Map<number, Point>();
+  /** The two fingers pinching the room, while they are. */
+  private pinch: [number, number] | number[] | null = null;
+  private pinchAt: [Point, Point] | null = null;
+  /** The last tap on an empty spot in the room, for a double tap. */
+  private emptyTap: { t: number; at: Point } | null = null;
+
+  private inRoom(p: Point): boolean {
+    return p.y > ROOM_WINDOW.top && p.y < ROOM_WINDOW.bottom;
+  }
+
+  /** The room can be zoomed: it's the play screen, with nothing over it. */
+  private canZoom(_p: Point): boolean {
+    return !this.end && !this.shopping && !this.controls.paused && this.earned === null && this.revealAt === null;
+  }
+
+  private startPinch(): void {
+    const press = this.press;
+    // Whatever the first finger began is undone: a carried thing goes back, a held name goes, nothing is tapped.
+    if (press?.dragging) this.dropBack(press.target as Movable, press.at);
+    this.press = null;
+    this.label = null;
+    this.board.pressedId = null;
+    this.board.clearChoice();
+    const ids = [...this.touches.keys()].slice(0, 2) as [number, number];
+    this.pinch = ids;
+    this.pinchAt = [this.touches.get(ids[0])!, this.touches.get(ids[1])!];
+    this.emptyTap = null;
+  }
+
+  private movePinch(): void {
+    const ids = this.pinch!;
+    if (ids.length < 2 || !this.pinchAt) return;
+    const now: [Point, Point] = [this.touches.get(ids[0]!)!, this.touches.get(ids[1]!)!];
+    if (!now[0] || !now[1]) return;
+    const over = this.board.zoom.pinch(this.pinchAt, now);
+    this.board.camX += over.x;
+    if (this.board.maxCamY > 0) this.board.camY += over.y;
+    this.pinchAt = now;
+    this.lastAction = this.now;
+  }
+
+  private endPinch(): void {
+    this.pinch = null;
+    this.pinchAt = null;
+    this.touches.clear();
+    this.press = null;
+    this.persist();
   }
 
   private showName(press: Press): void {
@@ -912,7 +1009,10 @@ export class GameScreen implements Screen {
     this.runTimers();
     if (this.bleed) this.board.bleed = this.bleed;
     this.board.quiet = this.controls.paused || this.end !== null || this.shopping;
+    ctx.save();
+    this.board.zoom.apply(ctx);
     this.drawRoom(ctx);
+    ctx.restore();
     const shake = this.now < this.shakeUntil && !Motion.reduced ? Math.sin(this.now * 70) * 3 * ((this.shakeUntil - this.now) / 0.3) : 0;
     ctx.save();
     ctx.translate(shake, 0);

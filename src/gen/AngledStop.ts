@@ -245,6 +245,31 @@ export interface AngledTarget {
 /** A stack drawn as one sprite, picked up as one thing that counts as `count` of its base kind. */
 export type Bundles = Record<string, { base: string; count: number }>;
 
+/**
+ * The area with each drawn stack's place holding one ordinary thing of its base kind: posed, sized and
+ * drawn as the plan's own slots of that kind are (one on the same surface if there is one), where the
+ * stack stood. The art keeps no bundles, so nothing is counted as more than one.
+ */
+export function singlesOf(target: AngledTarget, art: AngledArt): { target: AngledTarget; art: AngledArt } {
+  const bundles = art.bundles;
+  if (!bundles) return { target, art };
+  const slots = target.slots.map((s) => {
+    const b = bundles[s.id];
+    if (!b) return s;
+    const like = target.slots.filter((o) => o.id === b.base);
+    const t = like.find((o) => o.surface === s.surface) ?? like[0];
+    const { look: _look, lookPx: _lookPx, ...rest } = s;
+    return {
+      ...rest,
+      id: b.base,
+      accepts: [b.base],
+      ...(t ? { pose: t.pose, lean: 0, px: t.px, ...(t.look ? { look: t.look, lookPx: t.lookPx } : {}) } : {}),
+    };
+  });
+  const { bundles: _b, ...plain } = art;
+  return { target: { ...target, slots }, art: plain };
+}
+
 export interface AngledArt {
   /** The room's backdrop: a file wider and taller than the room by its bleed (left, top). */
   background?: { id: string; bleed: [number, number]; scale?: number; floor?: number };

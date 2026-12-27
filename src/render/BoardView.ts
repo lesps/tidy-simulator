@@ -17,6 +17,7 @@ import { CATALOG } from '../data/catalog';
 import { shownShare } from '../core/Occlusion';
 import { categoryName } from '../data/catalog';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
+import { Zoom } from './Zoom';
 
 const CLOSE_HOLD = 0.45;
 const CLOSE_LEAVE = 0.3;
@@ -123,6 +124,8 @@ export class BoardView {
   private faceShown = new Map<number, boolean>();
   private faceShownFor = -1;
   drag: Drag | null = null;
+  /** The room's pinch zoom: the room, its furniture and its things draw through it; the shelf and tray don't. */
+  readonly zoom = new Zoom({ left: 0, top: BAND_TOP, right: VIEW_W, bottom: BAND_BOTTOM });
   /** Until this time the top layer is see-through (the Peek tool). */
   peekUntil = 0;
   /** Until this time the tray shows a no-entry mark (a fragile item bounced). */
@@ -177,6 +180,7 @@ export class BoardView {
     this.puffs = [];
     this.pressedId = null;
     this.layout.fit(level.queue.window);
+    this.zoom.reset();
     this.animator.clear();
     this.hidden.clear();
     this.departing.clear();
@@ -526,10 +530,15 @@ export class BoardView {
     return { x: this.glide.peek(`t${itemId}`, this.trayTargetX(itemId)), y: this.layout.trayY };
   }
 
-  /** Where a pile item is on screen: its place in the room, less how far the view has moved. */
-  itemPoint(item: { x: number; y: number }): Point {
+  /** Where a pile item is in today's view of the room: its place in the room, less how far the view has moved. */
+  roomPoint(item: { x: number; y: number }): Point {
     const p = this.layout.pileToScreen(item.x, item.y);
     return { x: p.x - this.cam, y: p.y - this.camV };
+  }
+
+  /** Where a pile item is on screen, zoomed in or not. */
+  itemPoint(item: { x: number; y: number }): Point {
+    return this.zoom.toScreen(this.roomPoint(item));
   }
 
   // ---- effects ----
@@ -593,19 +602,24 @@ export class BoardView {
 
   // ---- hit testing ----
 
-  targetAt(p: Point): BoardTarget | null {
+  targetAt(screen: Point): BoardTarget | null {
+    // The room is tested in today's view of it, the baskets and tray on screen as they are.
+    const p = this.zoom.toRoom(screen);
+    const z = this.zoom.z;
+    // Zoomed in, the room shows only between the shelf and the tray: anywhere else is the shelf's or tray's.
+    if (this.zoom.on && (screen.y < BAND_TOP || screen.y > BAND_BOTTOM)) return this.shelfOrTrayAt(screen);
     const items = this.level.pile.items().filter((it) => !it.hidden && !this.hidden.has(`p${it.id}`));
     const pile = this.level.pile;
     const item = (it: Item): BoardTarget => ({ type: 'item', id: it.id, kind: it.kind });
     // A finger's reach from an item's middle: at least about 44 points across, however small the item.
-    const reach = (it: Item) => Math.max(this.layout.radiusPx(it.r) * 0.6, FINGER);
+    const reach = (it: Item) => Math.max(this.layout.radiusPx(it.r) * 0.6, FINGER / z);
     // Nearest uncovered item whose reach the tap is in: what a finger landing in a crowd most likely meant.
     const nearestFree = (): Item | null => {
       let best: Item | null = null;
       let bestD = Infinity;
       for (const it of items) {
         if (!pile.isFree(it.id)) continue;
-        const c = this.itemPoint(it);
+        const c = this.roomPoint(it);
         if (furnitureOver(this.level.furniture, c.x + this.cam, c.y + this.camV, it.z)) continue;
         const d = Math.hypot(p.x - c.x, p.y - c.y) / reach(it);
         if (d < 1 && d < bestD) {
@@ -620,7 +634,7 @@ export class BoardView {
       const it = items[i]!;
       // An angled piece's front or shelf board drawn over this thing takes the tap: nothing under it is reached.
       if (furnitureOver(this.level.furniture, p.x + this.cam, p.y + this.camV, it.z)) break;
-      const c = this.itemPoint(it);
+      const c = this.roomPoint(it);
       const scale = this.itemScale(it);
       // Undo the item's lean (and its mirror) to test the tap against the art.
       const t = -(it.tilt ?? 0);
@@ -638,14 +652,19 @@ export class BoardView {
     if (near) return item(near);
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]!;
-      const c = this.itemPoint(it);
+      const c = this.roomPoint(it);
       if (Math.hypot(p.x - c.x, p.y - c.y) < this.layout.radiusPx(it.r) * 0.6) return item(it);
     }
     for (const c of this.level.containers.values()) {
       if (c.open) continue;
-      const at = this.itemPoint(c);
-      if (Math.abs(p.x - at.x) < 34 * CONTAINER_SCALE && Math.abs(p.y - at.y) < 26 * CONTAINER_SCALE) return { type: 'container', id: c.id, at };
+      const at = this.roomPoint(c);
+      if (Math.abs(p.x - at.x) < 34 * CONTAINER_SCALE && Math.abs(p.y - at.y) < 26 * CONTAINER_SCALE) return { type: 'container', id: c.id, at: this.zoom.toScreen(at) };
     }
+    return this.shelfOrTrayAt(screen);
+  }
+
+  /** A basket, a wanted thing's slot or a thing in the tray under a point on screen. */
+  private shelfOrTrayAt(p: Point): BoardTarget | null {
     for (const b of this.rowBaskets()) {
       if (b.isFull) continue;
       if (this.signed(b) !== undefined) {
@@ -715,7 +734,10 @@ export class BoardView {
 
   draw(ctx: CanvasRenderingContext2D): void {
     // A room that's dragged up slides its top under the basket row, so the baskets go over it.
+    ctx.save();
+    this.zoom.apply(ctx);
     this.drawPile(ctx);
+    ctx.restore();
     if (this.away < 1) {
       ctx.save();
       ctx.translate(0, -this.away * (ROOM_WINDOW.top + this.bleed.top + 24));
@@ -767,7 +789,7 @@ export class BoardView {
     ctx.restore();
     // Drawers and the chest sit under the pile, where the things in them lie.
     for (const c of this.level.containers.values()) {
-      const at = this.itemPoint(c);
+      const at = this.roomPoint(c);
       const id = c.kind === 'drawer' ? (c.open ? 'ui_drawer_open' : 'ui_drawer_closed') : c.open ? 'ui_chest_open' : 'ui_chest_closed';
       this.drawShadow(ctx, at.x, at.y + 4, 30);
       const since = this.now - (this.opened.get(c.id) ?? -9);
@@ -797,7 +819,7 @@ export class BoardView {
     all.forEach((it, rank) => {
       frontsUpTo(it.z);
       if (it.hidden || this.hidden.has(`p${it.id}`)) return;
-      const base = this.itemPoint(it);
+      const base = this.roomPoint(it);
       const reach = this.layout.radiusPx(it.r) * 1.6;
       // Only what's on screen is drawn: a big room has hundreds of things off it.
       if (base.x + reach < 0 || base.x - reach > VIEW_W || base.y + reach < 0 || base.y - reach * 1.5 > FRAME_H) return;
@@ -864,7 +886,7 @@ export class BoardView {
     const tipped = Math.abs(it.tilt ?? 0) > 0.8;
     const half = tipped ? r * TIPPED_HALF : info?.bbox && info.footprintRadius ? (r * (info.bbox[3] - info.bbox[1])) / 2 / info.footprintRadius : r * 0.75;
     const bottom = y + half;
-    const ground = this.itemPoint({ x: it.x, y: it.ground }).y;
+    const ground = this.roomPoint({ x: it.x, y: it.ground }).y;
     const standing = Math.abs(bottom - ground) < 5;
     const at = standing ? ground : bottom;
     ctx.fillStyle = standing ? 'rgba(42, 29, 44, 0.22)' : 'rgba(42, 29, 44, 0.12)';

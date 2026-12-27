@@ -258,3 +258,39 @@ describe('with movement off', () => {
     expect(app.notice.still).toBe(true);
   });
 });
+
+describe('a new version while the room is zoomed in', () => {
+  /** Two fingers spreading in the room. */
+  const zoomIn = (g: Any) => {
+    g.pointerDown({ x: 160, y: 340, id: 1 });
+    g.pointerDown({ x: 200, y: 340, id: 2 });
+    g.pointerMove({ x: 100, y: 340, id: 1 });
+    g.pointerMove({ x: 260, y: 340, id: 2 });
+    g.pointerUp({ x: 100, y: 340, id: 1 });
+    g.pointerUp({ x: 260, y: 340, id: 2 });
+  };
+
+  it('shows beside pause, keeps to the pause button, and one tap on Update loads it, all zoomed in', async () => {
+    const { app, u, load, loads, g } = await room(1);
+    zoomIn(g);
+    expect(g.board.zoom.on).toBe(true);
+    u.found();
+    u.at(0.3);
+    pass(app, 1);
+    expect(words).toContain('New version');
+    pass(app, 4);
+    expect(words).not.toContain('New version');
+    tap(app, ...PAUSE);
+    pass(app, 1);
+    expect(words).toContain('New version');
+    tap(app, ...PAUSE);
+    pass(app, 0.5);
+    expect(g.board.zoom.on).toBe(true);
+    u.at(1);
+    u.ready(load);
+    pass(app, 1.2);
+    expect(words).toContain('Update');
+    tap(app, ...TAG);
+    expect(loads()).toBe(1);
+  });
+});
