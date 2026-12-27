@@ -1,3 +1,4 @@
+import { artFile } from './artFile';
 import { TileBudget, ZoomTiles, type ZoomSpec } from './ZoomTiles';
 import { ItemCatalog } from '../core/ItemCatalog';
 import { distances, FAR_GLOW, glowLayers, glowWidth, type Layer, underlay, widen } from './Glow';
@@ -379,10 +380,10 @@ export class AssetLoader {
       let density = 1;
       try {
         if (!info.fileHD) throw new Error('no HD art');
-        img = await this.loadImage(this.baseUrl + info.fileHD);
+        img = await this.loadImage(this.baseUrl + artFile(info.fileHD));
         density = info.hdScale ?? img.naturalWidth / info.w;
       } catch {
-        img = await this.loadImage(this.baseUrl + info.file);
+        img = await this.loadImage(this.baseUrl + artFile(info.file));
       }
       const sprite = new Sprite(id, img, info.w, info.h, info.anchor, footprint, density, info.bbox);
       if (info.zoom) {

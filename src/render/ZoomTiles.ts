@@ -1,3 +1,4 @@
+import { ART_WEBP } from './artFile';
 /** How the art side cut a picture's sharper copy for zooming in (manifest `zoom`, build/ZOOM-ART.md). */
 export interface ZoomSpec {
   /** Tile pixels to one picture pixel (8: twice today's 4x). */
@@ -216,7 +217,7 @@ export class ZoomTiles {
   }
 
   url(col: number, row: number): string {
-    return `${this.baseUrl}${this.spec.dir}${this.stem}_z${col}_${row}.png`;
+    return `${this.baseUrl}${this.spec.dir}${this.stem}_z${col}_${row}${ART_WEBP ? '.webp' : '.png'}`;
   }
 
   /** Draws the picture's pixels (sx, sy, sw, sh) into (dx, dy, dw, dh), as `Sprite.drawSlice` does. */
