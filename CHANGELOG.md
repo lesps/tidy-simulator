@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.0 (2026-12-27)
+
+- Pinch out to see the whole Kitchen at once, between the shelf and the tray (about half today's size on the big Kitchen). Zoomed in or out, the view now goes anywhere in the room's picture, not only today's view, and never shows blank past its edge.
+- Zoomed out below three quarters of today's size, a tap in the room goes back to today's size there instead of putting a thing away, and a drag moves the view; the tray still works. Two taps on an empty spot switch between today's view and the whole room, and a pinch let go close to today's size settles on it.
+- Faces are left off things drawn smaller than 24 points, where they can't be read. A frame of the whole room costs about 3 ms on a computer, less than today's view.
+
 ## 0.36.2 (2026-12-27)
 
 - Carrying a thing is easy: a free thing lifts the moment it's touched, and moving about 8 points picks it up, with no hold. It rides a little above the finger. Anywhere over the shelf counts for the basket nearest across, and the whole tray strip counts as the tray; whichever it would go to lights up while it's over it. Let go over the room, it goes back for free, and a carry let go near where it began counts as a tap.
