@@ -1,6 +1,7 @@
 import { Item, ItemData } from './Item';
 import { LayeredPile, SeenPile } from './Pile';
 import { CoverTable } from './Cover';
+import { needsOf, openPlaces, match } from './TwoBaskets';
 import { Basket, CATEGORY } from './Basket';
 import { BasketQueue, type Accepted } from './BasketQueue';
 import { Tray, TrayEntry } from './Tray';
@@ -32,6 +33,8 @@ export type TapEvent =
   | { type: 'failed' }
   /** First tap on a dusty item: the dust comes off and it stays put. */
   | { type: 'dusted'; itemId: number }
+  /** Baskets that swapped a place to keep the room finishable; `shown` when one of them is on the shelf. */
+  | { type: 'reshaped'; basketIds: number[]; shown: boolean }
   /** A move the room's rule doesn't allow: fragile into the tray, tray into a box, a locked chest. */
   | { type: 'refused'; itemId: number; reason: 'fragile' | 'box' | 'locked' }
   /** A drawer or chest opened and its items are now in the pile. */
@@ -107,6 +110,8 @@ export interface LevelLayout {
   containers?: ContainerData[];
   /** Kind -> category, for slots written `cat:<category>` (Living room). */
   categories?: Record<string, string>;
+  /** Kind -> a second category it fits too (new runs from 0.42); the room is kept finishable whichever is used. */
+  also?: Record<string, string>;
   furniture?: FurnitureData[];
   /** How wide the room is in view pixels, when it's wider than the screen and scrolls. */
   width?: number;
@@ -145,6 +150,7 @@ export interface LevelState {
   boxes?: number[];
   containers?: ContainerData[];
   categories?: Record<string, string>;
+  also?: Record<string, string>;
   furniture?: FurnitureData[];
   width?: number;
   backdrop?: Backdrop;
@@ -162,7 +168,7 @@ export interface LevelState {
   got?: (string | null)[][];
 }
 
-type Extras = Pick<LevelLayout, 'boxes' | 'containers' | 'categories' | 'furniture' | 'width' | 'backdrop' | 'below' | 'search' | 'parts' | 'cover'>;
+type Extras = Pick<LevelLayout, 'boxes' | 'containers' | 'categories' | 'also' | 'furniture' | 'width' | 'backdrop' | 'below' | 'search' | 'parts' | 'cover'>;
 
 export class Level {
   private overflowCount = 0;
@@ -199,7 +205,7 @@ export class Level {
     const boxes = new Set(spec.boxes ?? []);
     return new Level(
       spec.cover === 'eye' ? Level.seen(spec.items.map(Item.from), spec.furniture) : new LayeredPile(spec.items.map(Item.from)),
-      new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w, undefined, boxes.has(i), spec.categories)), spec.window),
+      new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w, undefined, boxes.has(i), spec.categories, undefined, spec.also)), spec.window),
       new Tray(spec.trayCapacity),
       spec.containers,
     ).withFurniture(spec.furniture, spec.width, spec.backdrop, spec.below, spec.search).withParts(spec.parts);
@@ -245,6 +251,8 @@ export class Level {
     if (this.containers.size) out.containers = this.containerList();
     const cats = this.queue.baskets[0]?.categories ?? {};
     if (Object.keys(cats).length) out.categories = { ...cats };
+    const also = this.queue.baskets[0]?.also ?? {};
+    if (Object.keys(also).length) out.also = { ...also };
     return out;
   }
 
@@ -286,7 +294,7 @@ export class Level {
     const boxes = new Set(s.boxes ?? []);
     const level = new Level(
       s.cover === 'eye' ? new SeenPile(pile, CoverTable.build([...pile, ...parked], s.furniture), neighbors) : new LayeredPile(pile, neighbors),
-      new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled, boxes.has(i), s.categories, s.got?.[i])), s.window),
+      new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled, boxes.has(i), s.categories, s.got?.[i], s.also)), s.window),
       new Tray(s.trayCapacity, s.tray.map((e) => ({ ...e }))),
       s.containers,
     ).withFurniture(s.furniture, s.width, s.backdrop, s.below, s.search).withParts(s.parts, s.partsDone ?? 0);
@@ -440,8 +448,79 @@ export class Level {
   /** One-tap play: the first basket with room, otherwise the tray. Pile items only. */
   tap(itemId: number): TapEvent[] {
     if (!this.pile.has(itemId)) return [];
-    const [first] = this.destinations(itemId);
+    const dests = this.destinations(itemId);
+    const first = dests.length > 1 && this.hasAlso ? this.bestOf(itemId, dests) : dests[0];
     return this.place(itemId, first === undefined ? 'tray' : { basket: first });
+  }
+
+  /** Whether some things here fit two baskets (new runs from 0.42). */
+  get hasAlso(): boolean {
+    const b = this.queue.baskets[0];
+    return !!b && Object.keys(b.also).length > 0;
+  }
+
+  /** Kinds of everything still to put away, in the room and the tray. */
+  leftKinds(): string[] {
+    return [...this.pile.items().map((it) => it.kind), ...this.tray.contents().map((e) => e.kind)];
+  }
+
+  /**
+   * Where a tap sends a thing with two baskets on show: one that leaves the room finishable as it is,
+   * then the one nearer full, then the left one.
+   */
+  bestOf(itemId: number, dests: readonly number[]): number {
+    const left = (id: number) => this.queue.baskets.find((b) => b.id === id)!.filled.filter((f) => !f).length;
+    const keeps = (id: number) => !this.clone().place(itemId, { basket: id }).some((e) => e.type === 'reshaped');
+    return [...dests].sort((a, b) => Number(keeps(b)) - Number(keeps(a)) || left(a) - left(b) || dests.indexOf(a) - dests.indexOf(b))[0]!;
+  }
+
+  /**
+   * After a thing that fits two baskets went in the one the room wasn't planned with: one open place moves
+   * from a category nothing left can fill to one that's short, in baskets still to come where it can.
+   */
+  private keepFinishable(events: TapEvent[]): void {
+    if (!this.hasAlso) return;
+    for (let guard = 0; guard < 8; guard++) {
+      const needs = needsOf(this);
+      const total = needs.reduce((a, d) => a + d.n, 0);
+      const places = openPlaces(this.queue.baskets);
+      const m = match(needs, places);
+      if (m.placed >= total) return;
+      const spare = m.spare[0];
+      const short = m.short.find((c) => this.queue.open().some((b) => b.category === c)) ?? m.short[0];
+      if (spare === undefined || short === undefined) return;
+      events.push(this.movePlace(spare, short));
+    }
+  }
+
+  private movePlace(from: string, to: string): TapEvent {
+    const q = this.queue;
+    const shown = new Set(q.visible().map((b) => b.id));
+    const open = q.open();
+    const last = <T>(xs: T[]): T | undefined => xs[xs.length - 1];
+    const fromB = last(open.filter((b) => b.category === from && !shown.has(b.id))) ?? last(open.filter((b) => b.category === from))!;
+    const put = (b: Basket) => {
+      const i = q.baskets.findIndex((x) => x.id === b.id);
+      (q.baskets as Basket[])[i] = b;
+    };
+    const ids = [fromB.id];
+    if (fromB.wants.length === 1) {
+      // Its only place, still empty: the basket turns to the category that's left.
+      put(fromB.reshaped([`${CATEGORY}${to}`], [false], [null]));
+    } else {
+      const k = fromB.wants.findIndex((_, i) => !fromB.filled[i]);
+      put(fromB.reshaped(fromB.wants.filter((_, i) => i !== k), fromB.filled.filter((_, i) => i !== k), fromB.got.filter((_, i) => i !== k)));
+      const toB = last(open.filter((b) => b.category === to && !shown.has(b.id))) ?? last(open.filter((b) => b.category === to));
+      if (toB) {
+        put(toB.reshaped([...toB.wants, `${CATEGORY}${to}`], [...toB.filled, false], [...toB.got, null]));
+        ids.push(toB.id);
+      } else {
+        const b = new Basket(q.baskets.length, [`${CATEGORY}${to}`], undefined, false, fromB.categories, undefined, fromB.also);
+        (q.baskets as Basket[]).push(b);
+        ids.push(b.id);
+      }
+    }
+    return { type: 'reshaped', basketIds: ids, shown: ids.some((id) => shown.has(id)) };
   }
 
   /** Moves a pile item to a basket or the tray, or a tray item to a basket. */
@@ -477,7 +556,11 @@ export class Level {
     const into = split ? this.queue.spread(kind, count, basket, inTray) : { basket, slot: basket.fill(kind, count), closed: basket.isFull, ...(basket.units(count) !== count ? { count: 1 } : {}) };
     const events: TapEvent[] = [{ type: inTray ? 'trayToBasket' : 'toBasket', itemId, basketId: basket.id, slot: into.slot, ...landing(into, count) }];
     this.landed(item, events);
-    const closed = [into, ...(into.spread ?? [])].filter((a) => a.basket.isFull);
+    const closed: { basket: Basket }[] = [into, ...(into.spread ?? [])].filter((a) => a.basket.isFull);
+    const before = this.hasAlso ? new Set(this.queue.baskets.filter((b) => b.isFull).map((b) => b.id)) : null;
+    this.keepFinishable(events);
+    // A place moved off a basket on show can leave it full.
+    if (before) for (const b of this.queue.baskets) if (b.isFull && !before.has(b.id)) closed.push({ basket: b });
     for (const a of closed) events.push({ type: 'basketClosed', basketId: a.basket.id });
     if (closed.length) {
       this.flushTray(events);
@@ -523,7 +606,10 @@ export class Level {
         this.parked.delete(entry.itemId);
         events.push({ type: 'trayToBasket', itemId: entry.itemId, basketId: placed.basket.id, slot: placed.slot, ...landing(placed, entry.count ?? 1) });
         this.landed(item, events);
+        const before = this.hasAlso ? new Set(this.queue.baskets.filter((b) => b.isFull).map((b) => b.id)) : null;
+        this.keepFinishable(events);
         for (const a of [placed, ...(placed.spread ?? [])]) if (a.closed) events.push({ type: 'basketClosed', basketId: a.basket.id });
+        if (before) for (const b of this.queue.baskets) if (b.isFull && !before.has(b.id)) events.push({ type: 'basketClosed', basketId: b.id });
         moved = true;
         break;
       }
