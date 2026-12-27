@@ -1124,6 +1124,8 @@ export class GameScreen implements Screen {
     ctx.save();
     this.board.zoom.apply(ctx);
     ZoomTiles.on = this.board.zoom.on;
+    if (ZoomTiles.on) ZoomTiles.zoomed();
+    else ZoomTiles.atTodaysView();
     this.drawRoom(ctx);
     ZoomTiles.on = false;
     ctx.restore();
