@@ -196,6 +196,11 @@ export class AssetLoader {
   /** No picture is still on its way: false only while the later ones load behind the first screen. */
   complete = true;
   private rest: Promise<void> = Promise.resolve();
+  /** Pictures that couldn't be fetched (offline, or the download failed), by id: drawn as placeholders. */
+  readonly failed = new Set<string>();
+  /** Pictures left for after the first screen, by id. */
+  readonly later = new Set<string>();
+  private readonly listed = new Map<string, SpriteInfo>();
 
   /**
    * Loads the pictures `first` picks (all of them, by default) and resolves; the rest keep loading
@@ -204,8 +209,10 @@ export class AssetLoader {
   async load(first: (id: string, info: SpriteInfo) => boolean = () => true): Promise<void> {
     const manifest = await this.fetchManifest();
     const entries = manifest ? [...Object.entries(manifest.items), ...Object.entries(manifest.ui)] : [];
+    for (const [id, info] of entries) this.listed.set(id, info);
     const now = entries.filter(([id, info]) => first(id, info));
     const later = entries.filter(([id, info]) => !first(id, info));
+    for (const [id] of later) this.later.add(id);
     await Promise.all(now.map(([id, info]) => this.loadOne(id, info)));
     this.complete = later.length === 0;
     this.rest = Promise.all(later.map(([id, info]) => this.loadOne(id, info))).then(() => {
@@ -213,9 +220,16 @@ export class AssetLoader {
     });
   }
 
-  /** Resolves once every picture is in. */
+  /** Resolves once every picture has come in or failed. */
   whenAll(): Promise<void> {
     return this.rest;
+  }
+
+  /** Tries the given pictures that failed once more; resolves with those still missing. */
+  async retry(ids: Iterable<string>): Promise<string[]> {
+    const again = [...ids].filter((id) => this.failed.has(id) && this.listed.has(id));
+    await Promise.all(again.map((id) => this.loadOne(id, this.listed.get(id)!)));
+    return again.filter((id) => this.failed.has(id));
   }
 
   private async loadOne(id: string, info: SpriteInfo): Promise<void> {
@@ -232,8 +246,10 @@ export class AssetLoader {
       }
       this.sprites.set(id, new Sprite(id, img, info.w, info.h, info.anchor, footprint, density, info.bbox));
       this.infos.set(id, info);
+      this.failed.delete(id);
     } catch {
-      /* falls back to a placeholder */
+      // Falls back to a placeholder; `retry` can try again.
+      this.failed.add(id);
     }
   }
 
@@ -266,7 +282,7 @@ export class AssetLoader {
     return this.sprites.has(id);
   }
 
-  private async fetchManifest(): Promise<ArtManifest | null> {
+  protected async fetchManifest(): Promise<ArtManifest | null> {
     try {
       const res = await fetch(this.baseUrl + 'manifest.json');
       return res.ok ? ((await res.json()) as ArtManifest) : null;
@@ -275,7 +291,7 @@ export class AssetLoader {
     }
   }
 
-  private loadImage(url: string): Promise<HTMLImageElement> {
+  protected loadImage(url: string): Promise<HTMLImageElement> {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
