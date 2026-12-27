@@ -1,3 +1,4 @@
+import { TileBudget, ZoomTiles, type ZoomSpec } from './ZoomTiles';
 import { ItemCatalog } from '../core/ItemCatalog';
 import { distances, FAR_GLOW, glowLayers, glowWidth, type Layer, underlay, widen } from './Glow';
 
@@ -27,6 +28,8 @@ export interface SpriteInfo {
   view?: 'top' | 'side';
   /** Furniture: the style's name, when the art names it. */
   styleName?: string;
+  /** A sharper copy in tiles, loaded only while zoomed in (build/ZOOM-ART.md). */
+  zoom?: ZoomSpec;
   /** Kawaii items: where a face goes, in picture px (ux/SPEC.md "Living faces"). */
   face?: import('./Faces').FaceAnchor;
 }
@@ -88,6 +91,8 @@ export class Sprite {
   private mask: Uint8ClampedArray | null = null;
   private rim: number[] | null = null;
   private readonly states = new Map<string, Baked>();
+  /** Its sharper copy for zooming in, where the art has one. */
+  tiles: ZoomTiles | null = null;
   private shadow: HTMLCanvasElement | null = null;
 
   constructor(
@@ -106,6 +111,7 @@ export class Sprite {
 
   /** Smooth art is drawn with smoothing on; pixel art stays crisp. */
   private paint(ctx: CanvasRenderingContext2D, img: CanvasImageSource, x: number, y: number, scale: number): void {
+    if (img === this.image && this.tiles && ZoomTiles.on) return this.drawSlice(ctx, 0, 0, this.w, this.h, x - this.anchor[0] * scale, y - this.anchor[1] * scale, this.w * scale, this.h * scale);
     const was = ctx.imageSmoothingEnabled;
     if (this.density > 1) ctx.imageSmoothingEnabled = true;
     ctx.drawImage(img, x - this.anchor[0] * scale, y - this.anchor[1] * scale, this.w * scale, this.h * scale);
@@ -132,7 +138,8 @@ export class Sprite {
     const d = this.density;
     const was = ctx.imageSmoothingEnabled;
     if (d > 1) ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.image, sx * d, sy * d, sw * d, sh * d, dx, dy, dw, dh);
+    if (this.tiles) this.tiles.drawSlice(ctx, sx, sy, sw, sh, dx, dy, dw, dh);
+    else ctx.drawImage(this.image, sx * d, sy * d, sw * d, sh * d, dx, dy, dw, dh);
     ctx.imageSmoothingEnabled = was;
   }
 
@@ -377,7 +384,12 @@ export class AssetLoader {
       } catch {
         img = await this.loadImage(this.baseUrl + info.file);
       }
-      this.sprites.set(id, new Sprite(id, img, info.w, info.h, info.anchor, footprint, density, info.bbox));
+      const sprite = new Sprite(id, img, info.w, info.h, info.anchor, footprint, density, info.bbox);
+      if (info.zoom) {
+        const stem = (info.fileHD ?? info.file).replace(/^.*\//, '').replace(/(@\d+x)?\.png$/, '');
+        sprite.tiles = new ZoomTiles(this.baseUrl, stem, info.zoom, info.w, info.h, img, density, (url) => this.loadTile(url), this.tileBudget);
+      }
+      this.sprites.set(id, sprite);
       this.infos.set(id, info);
       this.failed.delete(id);
     } catch {
@@ -422,6 +434,16 @@ export class AssetLoader {
     } catch {
       return null;
     }
+  }
+
+  /** Zoom tiles held at once and loading together, across every picture. */
+  private readonly tileBudget = new TileBudget();
+
+  /** A zoom tile, decoded before it's handed over, so it never draws half in. */
+  protected async loadTile(url: string): Promise<CanvasImageSource> {
+    const img = await this.loadImage(url);
+    await img.decode?.().catch(() => undefined);
+    return img;
   }
 
   protected loadImage(url: string): Promise<HTMLImageElement> {

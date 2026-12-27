@@ -1,3 +1,4 @@
+import { ZoomTiles } from '../render/ZoomTiles';
 import { outside } from '../core/outside';
 import { ItemCatalog } from '../core/ItemCatalog';
 import { Level, ROOM_W } from '../core/Level';
@@ -149,12 +150,17 @@ export class App {
     document.addEventListener('touchmove', (e) => (e as TouchEvent).touches.length > 1 && e.preventDefault(), { passive: false });
     document.addEventListener('dblclick', still, { passive: false });
     // Phones close apps without warning; save on the way out as well as after every move.
+    // Opened again after closing while sharper tiles were held (perhaps out of memory): none this time.
+    ZoomTiles.startSession();
     const flush = () => this.screen?.persist?.();
     addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', () => {
       // Fingers on the glass when the app went away never lift as far as it knows.
       this.screen?.resetGestures?.();
-      if (document.visibilityState === 'hidden') this.putAway();
+      if (document.visibilityState === 'hidden') {
+        this.putAway();
+        ZoomTiles.pageHidden();
+      }
     });
     this.watchUpdates(updates);
     if (!this.openFromAddress()) this.pickUp(this.resume.load());

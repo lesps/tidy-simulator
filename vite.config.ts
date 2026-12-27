@@ -12,7 +12,12 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png', 'icons/*.svg'],
-      workbox: { globPatterns: OFFLINE_GLOBS, maximumFileSizeToCacheInBytes: 6 * 1024 * 1024 },
+      workbox: {
+        globPatterns: OFFLINE_GLOBS,
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        // Zoom tiles stay out of the offline download; each is kept once it has been seen.
+        runtimeCaching: [{ urlPattern: /\/art\/[^/]+\/zoom\/[^/]+\.png$/, handler: 'CacheFirst', options: { cacheName: 'zoom-tiles', expiration: { maxEntries: 400 } } }],
+      },
       manifest: {
         name: 'Tidy Simulator',
         short_name: 'Tidy',
