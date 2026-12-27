@@ -71,7 +71,13 @@ interface Press {
  */
 type Touch = Point & { id?: number; primary?: boolean };
 
-/** Two taps on an empty spot within this long and this far apart go back to today's view. */
+/**
+ * Zoomed out further than this, things are smaller than a finger: a tap zooms in to today's view at that
+ * spot rather than putting something away, and a drag only moves the room.
+ */
+export const TAP_SORTS_FROM = 0.75;
+
+/** Two taps on an empty spot within this long and this far apart go between today's view and the whole room. */
 const DOUBLE_TAP = { time: 0.35, far: 30 };
 
 type Movable = Extract<BoardTarget, { id: number }>;
@@ -354,7 +360,8 @@ export class GameScreen implements Screen {
     const dx = p.x - press.at.x;
     const dy = p.y - press.at.y;
     const t = press.target;
-    const carry = (t?.type === 'item' && this.level.pile.isFree(t.id)) || t?.type === 'tray';
+    const overview = this.board.zoom.z < TAP_SORTS_FROM && t?.type !== 'tray';
+    const carry = ((t?.type === 'item' && this.level.pile.isFree(t.id)) || t?.type === 'tray') && !overview;
     // A free thing (or one in the tray) goes with the finger after a few points: no hold.
     if (carry && Math.hypot(dx, dy) > CARRY_START && this.now - press.t >= CARRY_SETTLE) return this.startDrag(press, t, p);
     if (Math.hypot(dx, dy) <= DRAG_START) return;
@@ -366,7 +373,7 @@ export class GameScreen implements Screen {
     // In a room for searching every drag in the room moves the view, any way, and a tap picks things up:
     // looking around never lifts something by accident.
     // Held until its name showed, a free thing is picked up and carried, even where a drag looks around.
-    if (press.shown && carry && t?.type === 'item') {
+    if (press.shown && carry && t?.type === 'item' && !overview) {
       this.label = null;
       return this.startDrag(press, t, p);
     }
@@ -419,13 +426,20 @@ export class GameScreen implements Screen {
     }
     if (press.shown) return;
     const t = press.target;
+    if (this.board.zoom.z < TAP_SORTS_FROM && this.inRoom(press.at) && t?.type !== 'tray') {
+      // Zoomed far out, things are smaller than a finger: a tap goes in to today's view right there.
+      this.emptyTap = null;
+      this.board.resetZoom(p);
+      return;
+    }
     if (!t && this.board.lifted === null && this.inRoom(press.at)) {
-      // Two taps on an empty spot, zoomed in: back to today's view.
+      // Two taps on an empty spot: between today's view and the whole room; zoomed in, back to today's.
       const last = this.emptyTap;
       this.emptyTap = { t: this.now, at: p };
-      if (last && this.board.zoom.on && this.now - last.t < DOUBLE_TAP.time && Math.hypot(p.x - last.at.x, p.y - last.at.y) < DOUBLE_TAP.far) {
+      if (last && this.now - last.t < DOUBLE_TAP.time && Math.hypot(p.x - last.at.x, p.y - last.at.y) < DOUBLE_TAP.far) {
         this.emptyTap = null;
-        this.board.zoom.reset();
+        if (this.board.zoom.on) this.board.resetZoom();
+        else this.board.showWholeRoom();
       }
       return;
     }
@@ -526,6 +540,8 @@ export class GameScreen implements Screen {
   }
 
   private endPinch(): void {
+    // Let go close to today's view, it settles there.
+    if (this.board.zoom.on && Math.abs(this.board.zoom.z - 1) < 0.06) this.board.resetZoom();
     this.pinch = null;
     this.pinchAt = null;
     this.touches.clear();
@@ -1154,11 +1170,15 @@ export class GameScreen implements Screen {
       const top = Math.round(own.y - this.board.camY);
       art.drawSlice(ctx, 0, 0, art.w, art.h, x, top, art.w * k, art.h * k);
       let below = top + art.h * k;
+      // Out to the screen's edges as the room is drawn: zoomed out, they reach farther into the room.
+      const z = this.board.zoom;
+      const last = z.toRoom({ x: 0, y: FRAME_TOTAL + b.bottom }).y;
+      const first = z.toRoom({ x: 0, y: -b.top }).y;
       // A floor that lines up with itself runs on in whole strips, its boards carrying on as drawn.
       const run = own.floor && own.floor < art.h ? own.floor : 0;
-      for (; run && below < FRAME_TOTAL + b.bottom; below += run * k - 1) art.drawSlice(ctx, 0, art.h - run, art.w, run, x, below - 1, art.w * k, run * k);
-      if (below < FRAME_TOTAL + b.bottom) art.drawSlice(ctx, 0, art.h - 2, art.w, 2, x, below - 1, art.w * k, FRAME_TOTAL + b.bottom - below + 2);
-      if (top > -b.top) art.drawSlice(ctx, 0, 0, art.w, 2, x, -b.top - 2, art.w * k, top + b.top + 4);
+      for (; run && below < last; below += run * k - 1) art.drawSlice(ctx, 0, art.h - run, art.w, run, x, below - 1, art.w * k, run * k);
+      if (below < last) art.drawSlice(ctx, 0, art.h - 2, art.w, 2, x, below - 1, art.w * k, last - below + 2);
+      if (top > first) art.drawSlice(ctx, 0, 0, art.w, 2, x, first - 2, art.w * k, top - first + 4);
       return;
     }
     const bg = this.app.assets.get(this.mode.background);
