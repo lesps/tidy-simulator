@@ -46,8 +46,11 @@ interface Press {
   id: number;
 }
 
-/** A point from the screen, with the finger it came from (0 where only one is told apart). */
-type Touch = Point & { id?: number };
+/**
+ * A point from the screen, with the finger it came from (0 where only one is told apart) and whether
+ * it's the first finger down of a touch (the browser's `isPrimary`: no other finger is down).
+ */
+type Touch = Point & { id?: number; primary?: boolean };
 
 /** Two taps on an empty spot within this long and this far apart go back to today's view. */
 const DOUBLE_TAP = { time: 0.35, far: 30 };
@@ -271,6 +274,9 @@ export class GameScreen implements Screen {
   pointerDown(p: Touch): void {
     this.app.sfx.unlock();
     const id = p.id ?? 0;
+    // The first finger of a touch means no other is down, whatever was missed: start from nothing, so a
+    // finger whose lift or cancel never reached the room can't leave the next touch taken for a pinch.
+    if (p.primary) this.resetGestures();
     this.touches.set(id, p);
     // A second finger in the room is a pinch: whatever the first was doing is let go, as if it never happened.
     if (this.pinch || (this.touches.size === 2 && this.canZoom(p) && [...this.touches.values()].every((q) => this.inRoom(q)))) {
@@ -302,11 +308,16 @@ export class GameScreen implements Screen {
 
   pointerMove(p: Touch): void {
     const id = p.id ?? 0;
-    if (this.touches.has(id) && p.x > -1000) this.touches.set(id, p);
-    if (this.pinch) {
-      if (p.x < -1000) return this.endPinch();
-      return this.movePinch();
-    }
+    if (p.x < -1000) {
+      // The browser took this finger away: it's no longer down.
+      this.touches.delete(id);
+      if (this.pinch) {
+        if (!this.touches.size) this.endPinch();
+        else this.pinch = this.pinch.filter((f) => f !== id);
+        return;
+      }
+    } else if (this.touches.has(id)) this.touches.set(id, p);
+    if (this.pinch) return this.movePinch();
     if (this.press && this.press.id !== id) return;
     if (this.end) return this.end.move(p);
     this.controls.move(p);
@@ -478,6 +489,18 @@ export class GameScreen implements Screen {
     if (this.board.maxCamY > 0) this.board.camY += over.y;
     this.pinchAt = now;
     this.lastAction = this.now;
+  }
+
+  /** Lets go of every finger and gesture, as if none had ever touched: a carried thing goes back. */
+  resetGestures(): void {
+    const press = this.press;
+    if (press?.dragging) this.dropBack(press.target as Movable, press.at);
+    this.press = null;
+    this.pinch = null;
+    this.pinchAt = null;
+    this.touches.clear();
+    this.board.pressedId = null;
+    if (this.label?.basket !== undefined || this.label?.until === Infinity) this.label = null;
   }
 
   private endPinch(): void {

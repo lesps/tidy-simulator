@@ -130,7 +130,7 @@ export class App {
     const c = this.canvas;
     const active = () => (this.loading !== null ? null : this.screen);
     // Each point carries its finger's id, so the room can tell two fingers (a pinch) from one.
-    const at = (e: PointerEvent) => ({ ...this.toView(e), id: e.pointerId });
+    const at = (e: PointerEvent) => ({ ...this.toView(e), id: e.pointerId, primary: e.isPrimary });
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture(e.pointerId);
       this.sfx.unlock();
@@ -139,7 +139,10 @@ export class App {
     c.addEventListener('pointermove', (e) => active()?.pointerMove(at(e)));
     c.addEventListener('pointerup', (e) => active()?.pointerUp(at(e)));
     // Treat a cancelled press as one that slid away, so it never counts as a tap.
-    c.addEventListener('pointercancel', (e) => active()?.pointerMove({ x: -1e4, y: -1e4, id: e.pointerId } as Point));
+    const gone = (e: PointerEvent) => active()?.pointerMove({ x: -1e4, y: -1e4, id: e.pointerId } as Point);
+    c.addEventListener('pointercancel', gone);
+    // A finger whose capture was lost without a lift (iOS does this at times) is gone as well.
+    c.addEventListener('lostpointercapture', (e) => e.pointerType === 'touch' && gone(e));
     // The game's own pinch zooms the room, never the page: Safari's page zoom ignores the viewport's ban.
     const still = (e: Event) => e.preventDefault();
     for (const name of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(name, still, { passive: false } as AddEventListenerOptions);
@@ -149,6 +152,8 @@ export class App {
     const flush = () => this.screen?.persist?.();
     addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', () => {
+      // Fingers on the glass when the app went away never lift as far as it knows.
+      this.screen?.resetGestures?.();
       if (document.visibilityState === 'hidden') this.putAway();
     });
     this.watchUpdates(updates);

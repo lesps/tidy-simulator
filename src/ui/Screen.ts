@@ -7,6 +7,8 @@ export interface Screen {
   pointerDown(p: Point): void;
   pointerMove(p: Point): void;
   pointerUp(p: Point): void;
+  /** Lets go of every finger and gesture (the app was hidden, or a touch was lost). */
+  resetGestures?(): void;
   /** Saves anything not yet saved; called when the app is hidden or closed. */
   persist?(): void;
   /** Called instead of an entrance when the screen opens over the last one: be whole from the first frame. */
