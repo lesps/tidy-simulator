@@ -226,7 +226,7 @@ export class Sprite {
   }
 
   /** Draws only an edge round a thing, to go under its picture: the covered sign's or the hint's. */
-  drawEdge(ctx: CanvasRenderingContext2D, scale: number, name: 'on' | 'hint', layers: readonly Layer[], grown = 1): void {
+  drawEdge(ctx: CanvasRenderingContext2D, scale: number, name: 'on' | 'hint' | 'hintFar', layers: readonly Layer[], grown = 1): void {
     const pad = Math.ceil(glowWidth(layers));
     this.drawBaked(ctx, this.bake(name, scale, () => ({ c: this.under(scale, layers, pad, 5), scale, pad })), scale * grown);
   }

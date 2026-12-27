@@ -18,7 +18,7 @@ import { categoryName } from '../data/catalog';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
 import { Zoom } from './Zoom';
 import { CoverSign } from './CoverSign';
-import { FAR_VIEW, HINT_EDGE, ON_IT } from './Glow';
+import { FAR_GLOW, FAR_VIEW, HINT_EDGE, ON_IT, widen } from './Glow';
 
 const CLOSE_HOLD = 0.45;
 const CLOSE_LEAVE = 0.3;
@@ -961,6 +961,7 @@ export class BoardView {
     if (edge > 0 || hint) {
       ctx.globalAlpha = alpha * (edge > 0 ? edge : 1);
       if (edge > 0) sprite.drawEdge(ctx, scale, 'on', ON_IT, grown);
+      else if (this.zoom.z < FAR_VIEW) sprite.drawEdge(ctx, scale, 'hintFar', widen(HINT_EDGE, FAR_GLOW), grown);
       else sprite.drawEdge(ctx, scale, 'hint', HINT_EDGE, grown);
       ctx.globalAlpha = alpha;
     }
