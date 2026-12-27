@@ -151,6 +151,11 @@ export class App {
   private openFromAddress(): boolean {
     const q = new URLSearchParams(location.search);
     if (!q.has('demo')) return false;
+    if (!this.assets.complete) {
+      this.loading = 'Making a mess…';
+      void this.assets.whenAll().then(() => this.openFromAddress());
+      return true;
+    }
     const room = RUN_ROOMS.find((r) => r.id === q.get('demo')) ?? RUN_ROOMS[0]!;
     this.after('Making a mess…', () => {
       const seed = `demo:${outside.seed()}`;
@@ -427,10 +432,30 @@ export class App {
     this.openRun();
   }
 
+  /**
+   * Whether the pictures the first screen loads cover this run: the big Kitchen on today's turned plans.
+   * Any other (an older run's plans, the other rooms) waits for the rest of the pictures.
+   */
+  private artReadyFor(run: Run): boolean {
+    return this.assets.complete || (run.onlyBig && !!run.state.turned && run.state.turnedSet === TURNED_SET);
+  }
+
+  /** Runs `go` once this run's pictures are in, with the loading line up meanwhile. */
+  private withArt(run: Run, go: () => void): boolean {
+    if (this.artReadyFor(run)) return false;
+    this.loading = 'Making a mess…';
+    void this.assets.whenAll().then(() => {
+      this.loading = null;
+      if (this.run === run) go();
+    });
+    return true;
+  }
+
   /** The run's map, shop or ending, or straight back into the level in progress. */
   openRun(): void {
     const run = this.run;
     if (!run) return this.home();
+    if (this.withArt(run, () => this.openRun())) return;
     const s = run.state;
     if (s.status === 'won' || s.status === 'lost') {
       this.finishRun();
@@ -529,6 +554,7 @@ export class App {
   playStop(): void {
     const run = this.run;
     if (!run || run.state.status !== 'map') return;
+    if (this.withArt(run, () => this.playStop())) return;
     if (this.angledOf(run.area)) {
       // The big room takes a few seconds: the loading screen keeps moving while a worker builds it.
       this.loading = '';
