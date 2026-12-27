@@ -5,6 +5,7 @@ import type { App } from './App';
 import { install, lastBackupText, pickFile, saveFile } from './files';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
+import { UpdateNotice } from './UpdateNotice';
 import { BASKET_FACE, FACE_CAST, Faces, movementFor, Movement } from '../render/Faces';
 import { Motion } from '../render/Motion';
 
@@ -25,6 +26,10 @@ const LEVELS: readonly [Movement, string][] = [
 /** The two who act the choice out, on the sheet's top edge. */
 const BASKET = { x: 300, y: 3 };
 const EGG = { x: 252, y: -14, size: 34 };
+
+/** A new version's notice stands in for the last line. */
+const NEWS_Y = FIRST + 3 * STEP + 50;
+const newsX = (n: UpdateNotice) => (VIEW_W - UpdateNotice.width(n.ready)) / 2;
 
 interface Pill {
   x: number;
@@ -106,6 +111,8 @@ export class SettingsSheet extends Sheet {
   }
 
   protected tap(p: Point): void {
+    const news = this.app.notice;
+    if (!this.loaded && news.offers(p, newsX(news), NEWS_Y)) return this.app.updateNow();
     const hit = this.pills.find((b) => p.x >= b.x - 4 && p.x <= b.x + b.w + 4 && p.y >= b.y - 6 && p.y <= b.y + b.h + 6);
     if (!hit) return;
     hit.run();
@@ -215,6 +222,8 @@ export class SettingsSheet extends Sheet {
       row(3, 'Play offline');
       Text.draw(ctx, install.isIos ? 'Share, Add to Home Screen' : 'Install from the browser menu', RIGHT, y + 1, { size: 13, weight: 700, align: 'right', color: SOFT, maxW: 172 });
     }
+    const news = this.app.notice;
+    if (news.on && !this.message) return news.draw(ctx, newsX(news), NEWS_Y, { asks: true });
     const m = this.message;
     const version = typeof __APP_VERSION__ === 'string' ? `  ·  ${__APP_VERSION__}` : '';
     Text.draw(ctx, m ?? `${lastBackupText(this.app.meta.data.lastExport)}${version}`, VIEW_W / 2, y + 50, { size: 13, weight: 700, color: m ? CORAL : SOFT, maxW: VIEW_W - 40 });

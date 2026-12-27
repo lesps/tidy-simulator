@@ -11,6 +11,8 @@ export interface Screen {
   persist?(): void;
   /** Called instead of an entrance when the screen opens over the last one: be whole from the first frame. */
   arrive?(): void;
+  /** Something is open on it, or under a finger, that a reload would close. */
+  readonly busy?: boolean;
   /**
    * A play screen uses the whole FRAME_H frame and draws its room out past it to the screen's edges
    * (`bleed`, set by the App); any other screen is laid out at 640 in the frame's middle.

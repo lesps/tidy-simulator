@@ -3,6 +3,7 @@ import { CATALOG } from './data/catalog';
 import { LocalStore } from './meta/Store';
 import { AssetLoader, neededFirst } from './render/AssetLoader';
 import { App } from './ui/App';
+import { watchDownloads } from './ui/Download';
 import { watchInstall } from './ui/files';
 import { updates } from './ui/Updates';
 
@@ -24,7 +25,8 @@ watchInstall();
 // Look for a new version each time the game comes back to the screen, not only on a cold start:
 // an installed app on a phone can sit in the background for days and never reload by itself.
 // When one is found it takes over in the background, and the page reloads into it at a calm moment
-// (between stops, or when the app is put away); the game picks up exactly where it was.
+// (between stops, or when the app is put away); the game picks up exactly where it was. A notice says one
+// is on its way, with how much of it is in (`watchDownloads`), and in a run offers it at a tap.
 // It starts once the first screen is up, so the offline copy's download doesn't slow the first pictures.
 const offline = () =>
   registerSW({
@@ -36,6 +38,7 @@ const offline = () =>
       const check = () => {
         if (document.visibilityState === 'visible' && navigator.onLine !== false) void reg.update().catch(() => {});
       };
+      watchDownloads(reg, updates, () => location.reload(), check);
       document.addEventListener('visibilitychange', check);
       setInterval(check, 60 * 60 * 1000);
     },
