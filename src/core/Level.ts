@@ -1,5 +1,6 @@
 import { Item, ItemData } from './Item';
-import { LayeredPile } from './Pile';
+import { LayeredPile, SeenPile } from './Pile';
+import { CoverTable } from './Cover';
 import { Basket, CATEGORY } from './Basket';
 import { BasketQueue, type Accepted } from './BasketQueue';
 import { Tray, TrayEntry } from './Tray';
@@ -117,6 +118,8 @@ export interface LevelLayout {
   search?: boolean;
   /** A long stop's breaks: after this many baskets are full, a part is done and the shop opens. */
   parts?: number[];
+  /** 'eye': covered is what the eye sees (`SeenPile`, new runs from 0.38); otherwise what's heaped on it. */
+  cover?: 'eye';
 }
 
 export interface Backdrop {
@@ -148,6 +151,7 @@ export interface LevelState {
   below?: number;
   search?: boolean;
   parts?: number[];
+  cover?: 'eye';
   /** How many of the long stop's parts are done. */
   partsDone?: number;
   /** Spills since the long stop's last break. */
@@ -158,7 +162,7 @@ export interface LevelState {
   got?: (string | null)[][];
 }
 
-type Extras = Pick<LevelLayout, 'boxes' | 'containers' | 'categories' | 'furniture' | 'width' | 'backdrop' | 'below' | 'search' | 'parts'>;
+type Extras = Pick<LevelLayout, 'boxes' | 'containers' | 'categories' | 'furniture' | 'width' | 'backdrop' | 'below' | 'search' | 'parts' | 'cover'>;
 
 export class Level {
   private overflowCount = 0;
@@ -186,10 +190,15 @@ export class Level {
     for (const c of containers) this.containers.set(c.id, { ...c });
   }
 
+  /** A pile by the eye's rule, measured against the room's furniture. */
+  static seen(items: Item[], furniture?: readonly FurnitureData[]): SeenPile {
+    return new SeenPile(items, CoverTable.build(items, furniture ?? []));
+  }
+
   static fromSpec(spec: LevelLayout): Level {
     const boxes = new Set(spec.boxes ?? []);
     return new Level(
-      new LayeredPile(spec.items.map(Item.from)),
+      spec.cover === 'eye' ? Level.seen(spec.items.map(Item.from), spec.furniture) : new LayeredPile(spec.items.map(Item.from)),
       new BasketQueue(spec.baskets.map((w, i) => new Basket(i, w, undefined, boxes.has(i), spec.categories)), spec.window),
       new Tray(spec.trayCapacity),
       spec.containers,
@@ -225,6 +234,7 @@ export class Level {
   private extras(): Extras {
     const out: Extras = {};
     if (this.search) out.search = true;
+    if (this.pile instanceof SeenPile) out.cover = 'eye';
     if (this.parts.length) out.parts = [...this.parts];
     if (this.backdrop) out.backdrop = { ...this.backdrop };
     if (this.below > 0) out.below = this.below;
@@ -275,7 +285,7 @@ export class Level {
     const neighbors = LayeredPile.buildNeighbors([...pile, ...parked]);
     const boxes = new Set(s.boxes ?? []);
     const level = new Level(
-      new LayeredPile(pile, neighbors),
+      s.cover === 'eye' ? new SeenPile(pile, CoverTable.build([...pile, ...parked], s.furniture), neighbors) : new LayeredPile(pile, neighbors),
       new BasketQueue(s.baskets.map((b, i) => new Basket(i, b.wants, b.filled, boxes.has(i), s.categories, s.got?.[i])), s.window),
       new Tray(s.trayCapacity, s.tray.map((e) => ({ ...e }))),
       s.containers,
@@ -417,6 +427,7 @@ export class Level {
       delete it.hidden;
       itemIds.push(it.id);
     }
+    this.pile.changed();
     return { type: 'opened', container: c.id, itemIds };
   }
 

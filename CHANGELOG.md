@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.38.0 (2026-12-27)
+
+- Covered is what the eye sees, in new runs: a thing is covered when the things drawn over it, on any surface, hide a tenth or more of its picture, and what lies on it is each of those that hides at least 3% of it. Furniture never counts. Before, a thing standing in front of another never covered it, so some things looked covered and were free, and the other way round. Runs already under way keep their rule.
+- A thing is measured at the size it's drawn: the 16 kinds with turned drawings (the grater, cheese, oven mitt and others) are drawn at their plain kind's size, and covering now goes by that, not by the drawing's own larger size. A cover counts only where it shows: one tucked behind furniture covers nothing behind the piece, and a thing hidden only by furniture is free.
+- The rule makes the room harder (to reach a wanted thing at the back you first clear what stands in front of it), so these runs open with 5 tray slots in an ordinary run (4 before; `EYE_TRAY`), and the first run keeps its 6. Small tray takes one away, Cozy blanket adds one, and Bigger tray still goes up to 7 in the big Kitchen. The room builder no longer adds tray slots by itself to a stop it grades too hard. In the sim, plain runs win 45% and Look-alikes runs stay harder (37% against 42% for plain runs with as many look-alike guesses fooled).
+- Plan c's third wall shelf hangs on open wall beside the first pantry with five things on it (the art side's new plan c, 285 things). Runs saved before keep their room as it was.
+- It's plain at a glance what can be picked up: a free thing has a slight, warm glow round it, and a covered one fades, greyer and paler, whatever its own colour. The glow doesn't pulse. `GLOW` in `src/render/Glow.ts` is its one strength.
+- Touch a covered thing and what lies on it gets a yellow edge; tap it and those things hop. A flick to look around shows nothing, and at Movement None nothing hops. Yellow now only means "this lies on it": a hint gets a broad green ring and swells a little.
+- A thing brightens over a moment as it comes free, and every shadow lies under the foot of the picture drawn, or takes its shape if it lies flat.
+- Each picture is baked once with its glow or fading in it, a few ahead of time each frame, so a thing is still one picture a frame.
+
 ## 0.37.0 (2026-12-27)
 
 - Pinch out to see the whole Kitchen at once, between the shelf and the tray (about half today's size on the big Kitchen). Zoomed in or out, the view now goes anywhere in the room's picture, not only today's view, and never shows blank past its edge.

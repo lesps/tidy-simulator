@@ -13,6 +13,8 @@ export interface ShapeData {
   cw: number;
   ch: number;
   rows: string;
+  /** The art's footprint radius, native px (the finer outlines only): what one radius is. */
+  foot?: number;
 }
 
 /** A shape ready for tests: its drawn cells' middles, and a lookup by cell. */

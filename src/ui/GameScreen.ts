@@ -131,6 +131,7 @@ export class GameScreen implements Screen {
     this.board = new BoardView(app.assets, this.session.level);
     // Living faces: the baskets' always, the things' once the kawaii art is in.
     this.board.faces = new Faces(movementFor(app.meta.data.movement, Motion.reduced), thingFacesOn());
+    this.board.still = this.board.faces.level === 'none';
     // A wide room opens where it was left, or in the middle, with mess out of sight on both sides.
     this.board.camX = this.session.camX ?? this.board.maxCam / 2;
     this.board.camY = this.session.camY ?? (this.session.level.search ? Math.min(OPEN_AT, this.board.maxCamY) : 0);
@@ -329,6 +330,9 @@ export class GameScreen implements Screen {
     const target = this.board.pickerAt(p) !== null ? null : this.board.targetAt(p);
     this.press = { at: p, t: this.now, target, shown: false, dragging: false, id };
     this.board.pressedId = target?.type === 'item' && this.level.pile.isFree(target.id) ? target.id : null;
+    const on = target?.type === 'item' ? this.level.pile.blockersOf(target.id) : [];
+    if (on.length) this.board.sign.press((target as { id: number }).id, on.map((o) => o.id), this.now);
+    else this.board.sign.clear();
   }
 
   pointerMove(p: Touch): void {
@@ -353,6 +357,7 @@ export class GameScreen implements Screen {
       // The browser took the pointer away (a system gesture): put everything back.
       if (press.dragging) this.dropBack(press.target as Movable, press.at);
       this.press = null;
+      this.board.sign.clear();
       return;
     }
     if (press.dragging) return this.carryTo(press, p);
@@ -387,7 +392,7 @@ export class GameScreen implements Screen {
       press.pan = { from: this.board.camX, lastX: p.x, lastT: outside.clock(), v: 0, fromY: this.board.camY, vertical: (search || !carry) && this.board.maxCamY > 0, lastY: p.y, vy: 0, px: press.at.x, py: press.at.y };
       this.panned = true;
       // Begun on a thing that can't be picked up yet: the covered sign says why it didn't lift.
-      if (t?.type === 'item' && !this.level.pile.isFree(t.id)) this.onCovered?.(t.id);
+      if (t?.type === 'item' && !this.level.pile.isFree(t.id)) this.onCovered(t.id);
       return this.panTo(press, p);
     }
     if (carry) this.startDrag(press, t, p);
@@ -424,6 +429,7 @@ export class GameScreen implements Screen {
       this.persist();
       return;
     }
+    this.board.sign.release(this.now);
     if (press.shown) return;
     const t = press.target;
     if (this.board.zoom.z < TAP_SORTS_FROM && this.inRoom(press.at) && t?.type !== 'tray') {
@@ -482,8 +488,8 @@ export class GameScreen implements Screen {
     this.animate(events, '', { x: 0, y: 0 }, 0, new Map());
   }
 
-  /** Called when a drag that moves the room began on a covered thing: the covered sign's hook (UX). */
-  onCovered: ((itemId: number) => void) | null = null;
+  /** A drag that moves the room began on a covered thing: what lies on it stays lit a moment longer. */
+  onCovered: (itemId: number) => void = () => this.board.sign.drag(this.now);
   /** Where each finger on the screen is, by its id. */
   private readonly touches = new Map<number, Point>();
   /** The two fingers pinching the room, while they are. */
@@ -508,6 +514,7 @@ export class GameScreen implements Screen {
     this.press = null;
     this.label = null;
     this.board.pressedId = null;
+    this.board.sign.clear();
     this.board.clearChoice();
     const ids = [...this.touches.keys()].slice(0, 2) as [number, number];
     this.pinch = ids;
@@ -535,6 +542,7 @@ export class GameScreen implements Screen {
     this.pinch = null;
     this.pinchAt = null;
     this.touches.clear();
+    this.board.sign.clear();
     this.board.pressedId = null;
     if (this.label?.basket !== undefined || this.label?.until === Infinity) this.label = null;
   }
@@ -781,7 +789,7 @@ export class GameScreen implements Screen {
     for (const ev of events) {
       switch (ev.type) {
         case 'blocked':
-          b.wiggle(ev.blockers);
+          b.sign.tap(ev.itemId, ev.blockers, this.now);
           sfx.blocked();
           break;
         case 'toBasket':

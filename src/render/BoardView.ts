@@ -3,9 +3,8 @@ import type { Item } from '../core/Item';
 
 /** Half a fingertip, in view pixels: about 22 points on an iPhone, so every item can be tapped as if 44 points across. */
 const FINGER = 20;
-import { TIPPED_HALF } from '../gen/Settle';
 import { Basket, CATEGORY } from '../core/Basket';
-import { AssetLoader } from './AssetLoader';
+import { AssetLoader, type Sprite } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
 import { BoardLayout, FRAME_H, Insets, Point, ROOM_WINDOW, SHELF_H, SHELF_Y, TRAY_H, TRAY_TOP, TRAY_X, VIEW_W, WantSpot } from './Layout';
 import { easeBack, Motion } from './Motion';
@@ -18,6 +17,8 @@ import { shownShare } from '../core/Occlusion';
 import { categoryName } from '../data/catalog';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
 import { Zoom } from './Zoom';
+import { CoverSign } from './CoverSign';
+import { FAR_GLOW, FAR_VIEW, FLAT_SHADOW, HINT_EDGE, ON_IT, widen } from './Glow';
 
 const CLOSE_HOLD = 0.45;
 const CLOSE_LEAVE = 0.3;
@@ -40,6 +41,29 @@ const CONTAINER_SCALE = 1.15;
 const INTRO_DROP = 0.32;
 const INTRO_SPREAD = 0.55;
 const PUFF_LIFE = 0.35;
+/** Where a thing stands, from the point it's drawn at, for the picture it had. */
+interface Foot {
+  sprite: Sprite;
+  dx: number;
+  dy: number;
+  half: number;
+  /** It lies rather than stands, so its shadow is its own shape. */
+  flat: boolean;
+}
+/** How much of a picture's height, from the bottom, is its foot, and how low for its width a thing lies flat. */
+const FOOT = 0.14;
+const FLAT = 0.62;
+/** How long a thing's glow and colour take to come in once nothing lies on it. */
+const COME_FREE = 0.18;
+/** How high the things on a covered one hop when it's tapped, and how far they lean. */
+const HOP = 6;
+const HOP_LEAN = 0.07;
+/** How many things' pictures are made ahead in one frame. */
+const BAKES_A_FRAME = 2;
+/** How far the hinted thing swells. */
+const HINT_SWELL = 0.1;
+/** How much larger a thing is under the finger. */
+const PRESSED = 1.08;
 /** A choice card beside a lifted item: wide enough for a basket's three slots, tall enough for a thumb. */
 const PICKER_W = 96;
 const PICKER_H = 48;
@@ -116,6 +140,14 @@ export class BoardView {
   /** The baskets that stood on the shelf at the last frame. */
   private stood = new Set<number>();
   private readonly wiggles = new Map<number, number>();
+  /** What a touch on a covered thing shows. */
+  readonly sign = new CoverSign();
+  /** Movement set to None: the sign shows its edges and nothing moves. */
+  still = false;
+  /** Which things were covered at the last frame, and when each of those came free. */
+  private readonly wasCovered = new Set<number>();
+  private readonly freed = new Map<number, number>();
+  private readonly feet = new Map<number, Foot>();
   hintId: number | null = null;
   /** Item picked up by a tap, waiting for the player to choose a basket. */
   lifted: number | null = null;
@@ -193,6 +225,10 @@ export class BoardView {
     this.departing.clear();
     this.stood.clear();
     this.wiggles.clear();
+    this.sign.clear();
+    this.wasCovered.clear();
+    this.freed.clear();
+    this.feet.clear();
     this.glide.clear();
     this.hintId = null;
     this.clearChoice();
@@ -894,30 +930,33 @@ export class BoardView {
       const reach = this.layout.radiusPx(it.r) * 1.6;
       // Only what's on screen is drawn: a big room has hundreds of things off it.
       if (base.x + reach < tl.x || base.x - reach > br.x || base.y + reach < tl.y || base.y - reach * 1.5 > br.y) return;
-      const x = base.x + this.wiggleOffset(it.id);
+      const moves = !this.calm && !this.still;
+      const hop = moves ? this.sign.hop(it.id, this.now) : 0;
+      const x = base.x + this.wiggleOffset(it.id) + (moves ? this.sign.shiver(it.id, this.now) : 0);
       const sprite = this.assets.get(it.look ?? it.kind);
       const intro = this.introFor(rank, all.length);
       const pressed = this.pressedId === it.id;
-      const scale = this.itemScale(it) * (pressed ? 1.08 : 1);
+      const scale = this.itemScale(it) * (pressed ? PRESSED : 1);
       const r = this.layout.radiusPx(it.r);
       // Items drop into the pile one after another, bottom first, and bounce a little as they land.
       const c = { x: base.x, y: base.y - dropOffset(intro) - (pressed ? 3 : 0) };
       if (intro <= 0) return;
-      ctx.globalAlpha = intro < 1 ? Math.min(1, intro * 3) : 1;
-      this.drawContact(ctx, it, x, base.y, r);
       const free = pile.isFree(it.id);
+      if (free) c.y -= hop * HOP;
+      ctx.globalAlpha = intro < 1 ? Math.min(1, intro * 3) : 1;
+      this.drawContact(ctx, it, x, base.y);
       ctx.save();
       ctx.translate(x, c.y);
       if (it.squash) ctx.scale(1, it.squash);
       if (it.tilt) ctx.rotate(it.tilt * (intro < 1 ? intro : 1));
+      if (free && hop) ctx.rotate(hop * HOP_LEAN);
       if (it.flip) ctx.scale(-1, 1);
       if (peeking) {
         // See-through top layer: what covers something fades, and what's under it shows plainly.
         ctx.globalAlpha = free && pile.covering(it.id) ? 0.28 : 1;
         sprite.draw(ctx, 0, 0, scale);
         ctx.globalAlpha = 1;
-      } else if (free) sprite.draw(ctx, 0, 0, scale);
-      else sprite.drawShaded(ctx, 0, 0, scale);
+      } else this.drawThing(ctx, it.id, sprite, this.itemScale(it), pressed ? PRESSED : 1, free);
       const cast = this.faces ? this.castOf(it.kind, it.look ?? it.kind) : undefined;
       if (cast && this.itemSize(it) * this.zoom.z >= FACE_LEAST && this.faces!.has(it.id, it.kind, cast) && this.showsFace(it)) {
         const f = this.faces!.get(it.id, it.kind);
@@ -940,29 +979,107 @@ export class BoardView {
           ctx.globalAlpha = 1;
         });
       }
-      if (this.hintId === it.id || this.lifted === it.id) this.drawGlow(ctx, x, c.y, r);
+      if (this.lifted === it.id) this.drawGlow(ctx, x, c.y, r);
       ctx.globalAlpha = 1;
     });
     frontsUpTo(Infinity);
     for (const draw of counts) draw();
+    this.bakeAhead(all);
+  }
+
+  /** A few pictures of things out of view are made each frame, so moving the room never waits for a crowd of them. */
+  private bakeAhead(all: readonly Item[]): void {
+    let left = BAKES_A_FRAME;
+    for (const state of ['covered', 'free', 'far'] as const) {
+      for (const it of all) {
+        if (this.assets.get(it.look ?? it.kind).prepare(this.itemScale(it), state) && --left === 0) return;
+      }
+    }
+    for (const it of all) {
+      const f = this.footOf(it);
+      if (f.flat && f.sprite.prepareEdge(this.itemScale(it), 'flat', FLAT_SHADOW) && --left === 0) return;
+    }
   }
 
   /**
-   * The shadow where an item meets what it rests on: dark and close on its surface, soft and small
-   * on top of another item. This and drawing back to front are what make the room read in depth.
+   * A thing in the pile, glowing if it can be picked up and faded if not, over the edge the hint or the
+   * covered sign gives it. One that has just come free brightens over a moment.
    */
-  private drawContact(ctx: CanvasRenderingContext2D, it: Item, x: number, y: number, r: number): void {
-    if (it.ground === undefined) return this.drawShadow(ctx, x, y, r);
-    const info = this.assets.info(it.kind);
-    const tipped = Math.abs(it.tilt ?? 0) > 0.8;
-    const half = tipped ? r * TIPPED_HALF : info?.bbox && info.footprintRadius ? (r * (info.bbox[3] - info.bbox[1])) / 2 / info.footprintRadius : r * 0.75;
-    const bottom = y + half;
-    const ground = this.roomPoint({ x: it.x, y: it.ground }).y;
-    const standing = Math.abs(bottom - ground) < 5;
-    const at = standing ? ground : bottom;
-    ctx.fillStyle = standing ? 'rgba(42, 29, 44, 0.22)' : 'rgba(42, 29, 44, 0.12)';
+  private drawThing(ctx: CanvasRenderingContext2D, id: number, sprite: Sprite, scale: number, grown: number, free: boolean): void {
+    if (!free) {
+      this.wasCovered.add(id);
+      this.freed.delete(id);
+    } else if (this.wasCovered.delete(id) && !this.calm && !this.still) this.freed.set(id, this.now);
+    const alpha = ctx.globalAlpha;
+    const edge = this.sign.edge(id, this.now);
+    const hint = this.hintId === id;
+    // The hinted thing swells and settles, so it's found at the edge of the eye too.
+    if (hint && !this.calm && !this.still) grown *= 1 + HINT_SWELL * (0.5 + 0.5 * Math.sin(this.now * 5));
+    if (edge > 0 || hint) {
+      ctx.globalAlpha = alpha * (edge > 0 ? edge : 1);
+      if (edge > 0) sprite.drawEdge(ctx, scale, 'on', ON_IT, grown);
+      else if (this.zoom.z < FAR_VIEW) sprite.drawEdge(ctx, scale, 'hintFar', widen(HINT_EDGE, FAR_GLOW), grown);
+      else sprite.drawEdge(ctx, scale, 'hint', HINT_EDGE, grown);
+      ctx.globalAlpha = alpha;
+    }
+    // Under an edge the picture goes plain: a glow over it would blur it.
+    const lit = (): void => (edge > 0.5 || hint ? sprite.draw(ctx, 0, 0, scale * grown) : sprite.drawState(ctx, scale, this.zoom.z < FAR_VIEW && sprite.isReady(scale, 'far') ? 'far' : 'free', grown));
+    const since = this.now - (this.freed.get(id) ?? -9);
+    if (!free) sprite.drawState(ctx, scale, 'covered', grown);
+    else if (since < COME_FREE) {
+      sprite.drawState(ctx, scale, 'covered', grown);
+      ctx.globalAlpha = alpha * Math.max(0, since / COME_FREE);
+      lit();
+      ctx.globalAlpha = alpha;
+    } else {
+      this.freed.delete(id);
+      lit();
+    }
+  }
+
+  /**
+   * Where a thing's picture stands: the middle of its foot from the point it's drawn at, and half as wide as
+   * the lowest part of it. From the picture itself, leaning as it's drawn; kept, as things don't move.
+   */
+  footOf(it: Item): Foot {
+    const sprite = this.assets.get(it.look ?? it.kind);
+    const kept = this.feet.get(it.id);
+    if (kept?.sprite === sprite) return kept;
+    const [k, c, n] = [this.itemScale(it), Math.cos(it.tilt ?? 0), Math.sin(it.tilt ?? 0)];
+    const rim = sprite.outline();
+    const at: [number, number][] = [];
+    for (let i = 0; i < rim.length; i += 2) {
+      const [u, v] = [rim[i]! * (it.flip ? -k : k), rim[i + 1]! * k];
+      at.push([u * c - v * n, (u * n + v * c) * (it.squash || 1)]);
+    }
+    if (!at.length) at.push([0, 0]);
+    const ys = at.map((p) => p[1]);
+    const [top, low] = [Math.min(...ys), Math.max(...ys)];
+    const xs = at.filter((p) => p[1] >= low - (low - top) * FOOT).map((p) => p[0]);
+    const [a, b] = [Math.min(...xs), Math.max(...xs)];
+    const flat = low - top < FLAT * (Math.max(...at.map((p) => p[0])) - Math.min(...at.map((p) => p[0])));
+    const foot = { sprite, flat, dx: (a + b) / 2, dy: low, half: Math.max(3, (b - a) / 2) };
+    this.feet.set(it.id, foot);
+    return foot;
+  }
+
+  /** The shadow where a thing meets what it rests on: a soft pool right under its foot, or its own shape if it lies flat. */
+  private drawContact(ctx: CanvasRenderingContext2D, it: Item, x: number, y: number): void {
+    const f = this.footOf(it);
+    if (f.flat) {
+      ctx.save();
+      ctx.translate(x + 1.5, y + 2.2);
+      if (it.squash) ctx.scale(1, it.squash);
+      if (it.tilt) ctx.rotate(it.tilt);
+      if (it.flip) ctx.scale(-1, 1);
+      f.sprite.drawEdge(ctx, this.itemScale(it), 'flat', FLAT_SHADOW);
+      ctx.restore();
+      return;
+    }
+    const tall = Math.min(5, Math.max(2, f.half * 0.24));
+    ctx.fillStyle = 'rgba(74, 36, 64, 0.18)';
     ctx.beginPath();
-    ctx.ellipse(x + 1.5, at - 1, r * (standing ? 0.82 : 0.6), r * (standing ? 0.2 : 0.14), 0, 0, Math.PI * 2);
+    ctx.ellipse(x + f.dx + 1.5, y + f.dy - tall * 0.35, f.half + 2, tall, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 

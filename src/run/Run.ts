@@ -119,6 +119,8 @@ export interface RunState {
   sorting?: boolean;
   /** A drawn stack's place holds one thing of its kind, not a stack of three (runs from 0.35 on). */
   singles?: boolean;
+  /** Covered is what the eye sees (runs from 0.38 on); older runs keep the rule they began with. */
+  eye?: boolean;
 }
 
 export interface RunSetup {
@@ -144,6 +146,8 @@ export interface RunSetup {
   sorting?: boolean;
   /** No stacks of three: each drawn stack's place holds one thing. */
   singles?: boolean;
+  /** Covered is what the eye sees. */
+  eye?: boolean;
 }
 
 /** A big room is as long as this many short stops; a run with one has that many fewer rows less one. */
@@ -162,6 +166,22 @@ export const LONG_EASIER = 0.14;
 /** The same two with sorting baskets, which leave more of a small room wanted at once and grade easier in a long one. */
 export const SORT_SMALL_HARDER = 0.14;
 export const SORT_LONG_EASIER = 0.06;
+/**
+ * Covered by the eye's rule (runs from 0.38) frees more things at the start, so the stop grades easier
+ * and the generator makes it harder in ways a casual run feels more: it starts this much easier to match.
+ * Kept small enough that the tray stays as it was (4 slots from workload 0.3).
+ */
+export const EYE_EASIER = 0;
+/** The grade those stops aim for, this much easier: the room builder holds a stop to its grade, so the grade is what moves wins. */
+export const EYE_BAND = 0;
+/** Those stops' baskets ask for things more in the order they come free, and plan for a slot of slack in the tray. */
+export const EYE_ORDER = 1;
+export const EYE_SLACK = 0;
+/**
+ * Tray slots those runs add to the curve's (4 in an ordinary Kitchen run): clearing what stands in front of a
+ * wanted thing goes to the tray, which the old rule never asked. 0 switches back to 4. A first run keeps its 6.
+ */
+export const EYE_TRAY = 1;
 /** The stop count runs start from; house rules that add or take away stops are read against it. */
 const BASE_STOPS = 5;
 
@@ -225,6 +245,7 @@ export class Run {
       ...(only && s.turned ? { turned: true, ...(s.turnedSet ? { turnedSet: s.turnedSet } : {}) } : {}),
       ...(only && s.turned && s.sorting ? { sorting: true } : {}),
       ...(only && s.turned && s.singles ? { singles: true } : {}),
+      ...(only && s.turned && s.eye ? { eye: true } : {}),
     });
   }
 
@@ -273,6 +294,7 @@ export class Run {
       ...(s.turned === true && typeof s.turnedSet === 'number' && s.turnedSet > 1 ? { turnedSet: Math.floor(s.turnedSet) } : {}),
       ...(s.turned === true && s.sorting === true ? { sorting: true } : {}),
       ...(s.turned === true && s.singles === true ? { singles: true } : {}),
+      ...(s.turned === true && s.eye === true ? { eye: true } : {}),
     };
     if (state.level) {
       // Before 0.23.1, what was bought at a break never reached the room in progress. In a run's first big
@@ -388,14 +410,16 @@ export class Run {
     const ramp = n > 1 ? Math.min(stop, n - 1) / (n - 1) : 0;
     const final = stop >= n;
     const raw = this.onlyBig
-      ? Math.min(1, Math.max(0, BIG_T + (this.state.turned ? TURNED_HARDER : 0) + BIG_STEP * stop + this.config.hardness + (this.state.small ? (this.state.sorting ? SORT_SMALL_HARDER : SMALL_HARDER) : 0) - (this.state.areas.length > 1 ? (this.state.sorting ? SORT_LONG_EASIER : LONG_EASIER) : 0)))
+      ? Math.min(1, Math.max(0, BIG_T + (this.state.turned ? TURNED_HARDER : 0) + BIG_STEP * stop + this.config.hardness + (this.state.small ? (this.state.sorting ? SORT_SMALL_HARDER : SMALL_HARDER) : 0) - (this.state.areas.length > 1 ? (this.state.sorting ? SORT_LONG_EASIER : LONG_EASIER) : 0) - (this.state.eye ? EYE_EASIER : 0)))
       : Math.min(1, Math.max(0, 0.05 + 0.5 * ramp + this.config.hardness + this.tagAt(stop).hardness + (final ? 0.12 : 0)));
     // A first run stays easy all the way through: the same climb, at half the height.
     const t = this.state.gentle ? Math.max(0, raw * 0.5) : raw;
     const p = curve.profileAt(t);
     // Runs keep levels short, so a stop fits in a few spare minutes.
     // A big, deep heap: more baskets and a denser pile than the curve's own, still sized for a short stop.
-    return foldProfile(this.mods, { ...p, baskets: Math.round(10 + 16 * t), kinds: Math.min(p.kinds, Math.round(8 + 14 * t)), density: p.density * 1.25 });
+    const band: [number, number] = this.state.eye ? [Math.min(1, p.targetBand[0] + EYE_BAND), Math.min(1, p.targetBand[1] + EYE_BAND)] : p.targetBand;
+    const eye = this.state.eye ? { outOfOrder: p.outOfOrder * EYE_ORDER, traySlack: p.traySlack + EYE_SLACK, trayCapacity: p.trayCapacity + (this.state.gentle ? 0 : EYE_TRAY) } : {};
+    return foldProfile(this.mods, { ...p, ...eye, targetBand: band, baskets: Math.round(10 + 16 * t), kinds: Math.min(p.kinds, Math.round(8 + 14 * t)), density: p.density * 1.25 });
   }
 
   seedFor(stop = this.state.stop): string {
