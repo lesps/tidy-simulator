@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (branch feature/zoom-tiles)
+
+- Ready for a sharper room and furniture when zoomed in: where the art has 8x tiles of a picture, they load the first time the room is zoomed in, only those in view, and each is drawn over today's picture once it's in, so nothing goes blank. No art for it yet, so nothing changes in play.
+
 ## 0.36.0 (2026-12-27)
 
 - Pinch to zoom in the room, up to twice today's view, around the fingers. One finger moves the zoomed view, and past its edge the room itself; a quick tap still puts away the thing under it, hold then drag still carries, and two taps on an empty spot go back to today's view. The baskets, the tray, the buttons and the update notice don't zoom. A pinch never taps, lifts or puts away anything: a second finger puts back whatever the first was carrying. The page itself never zooms. At today's view on a phone with 3 screen pixels to a point the pictures are already near their full detail, so twice in is drawn smooth, about as sharp as on an older phone; a frame costs no more zoomed in.

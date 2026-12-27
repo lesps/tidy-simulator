@@ -18,6 +18,7 @@ import { shownShare } from '../core/Occlusion';
 import { categoryName } from '../data/catalog';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
 import { Zoom } from './Zoom';
+import { ZoomTiles } from './ZoomTiles';
 
 const CLOSE_HOLD = 0.45;
 const CLOSE_LEAVE = 0.3;
@@ -736,7 +737,9 @@ export class BoardView {
     // A room that's dragged up slides its top under the basket row, so the baskets go over it.
     ctx.save();
     this.zoom.apply(ctx);
+    ZoomTiles.on = this.zoom.on;
     this.drawPile(ctx);
+    ZoomTiles.on = false;
     ctx.restore();
     if (this.away < 1) {
       ctx.save();

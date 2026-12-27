@@ -210,6 +210,15 @@ export function syncTurnedSet(src: string, dest = resolve('public/art'), version
     mkdirSync(dirname(join(dest, to(file))), { recursive: true });
     copyFileSync(join(src, file), join(dest, to(file)));
   };
+  // A sharper copy for zooming in, where the art cut one: its tiles copied beside the picture's, and the
+  // manifest told where they are (build/ZOOM-ART.md).
+  type Zoom = { scale: number; tile: number; cols: number; rows: number; dir: string };
+  const zoomOf = (file: string, z?: Zoom) => {
+    if (!z) return {};
+    const stem = file.replace(/^.*\//, '').replace(/(@\d+x)?\.png$/, '');
+    for (let r = 0; r < z.rows; r++) for (let c = 0; c < z.cols; c++) copy(`${z.dir}${stem}_z${c}_${r}.png`);
+    return { zoom: { ...z, dir: to(z.dir) } };
+  };
   for (const section of [manifest.ui, manifest.items] as Record<string, { view?: string; set?: number }>[])
     for (const [id, info] of Object.entries(section)) if (info.view === 'turned' && (info.set === version || section === manifest.items)) delete section[id];
   const set = Object.fromEntries(
@@ -224,7 +233,7 @@ export function syncTurnedSet(src: string, dest = resolve('public/art'), version
         layers: Object.entries(p.layers).map(([layer, l]) => {
           copy(l.file);
           const id = `${pre}_kitchen_set_${name}_${layer}`;
-          manifest.ui[id] = { file: to(l.file), fileHD: to(l.file), set: version, hdScale: l.hdScale, name: `${name} ${layer}`, w: l.w, h: l.h, anchor: [0, 0], view: 'turned', room: 'kitchen' };
+          manifest.ui[id] = { file: to(l.file), fileHD: to(l.file), set: version, hdScale: l.hdScale, name: `${name} ${layer}`, w: l.w, h: l.h, anchor: [0, 0], view: 'turned', room: 'kitchen', ...zoomOf(l.file, (l as { zoom?: Zoom }).zoom) };
           return { layer, id, w: l.w, h: l.h, mask: mask(join(src, l.file), l.w, l.h, l.hdScale) };
         }),
       },
@@ -238,7 +247,7 @@ export function syncTurnedSet(src: string, dest = resolve('public/art'), version
     Object.entries(room.plans as Record<string, PlanIn>).map(([key, p]) => {
       copy(p.room.file);
       const id = `${pre}_kitchen_plan_${key}_room`;
-      manifest.ui[id] = { file: to(p.room.file), fileHD: to(p.room.file), set: version, hdScale: p.room.hdScale, name: `Kitchen plan ${key} (turned)`, w: p.room.w, h: p.room.h, anchor: [0, 0], view: 'turned', room: 'kitchen' };
+      manifest.ui[id] = { file: to(p.room.file), fileHD: to(p.room.file), set: version, hdScale: p.room.hdScale, name: `Kitchen plan ${key} (turned)`, w: p.room.w, h: p.room.h, anchor: [0, 0], view: 'turned', room: 'kitchen', ...zoomOf(p.room.file, (p.room as { zoom?: Zoom }).zoom) };
       const pieces = Object.fromEntries(Object.entries(p.pieces).map(([name, at]) => [name, { x: at.x, y: at.y, ...(at.rank ? { ranks: at.rank } : {}) }]));
       return [key, { name: p.name, backWall: backWall.get(key) ?? 0, room: { id, topLeft: p.room.topLeft }, pieces }];
     }),
