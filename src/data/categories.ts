@@ -37,6 +37,20 @@ export const KITCHEN_CATEGORIES: readonly Category[] = [
   { id: 'party', sign: 'Party', name: 'Party things', kinds: ['party_blower', 'birthday_candles', 'party_hat'] },
 ];
 
+/** Things that fit a second basket as honestly as their own (Spencer's list, Dec 27). No look-alike ever does. */
+export const ALSO_FITS: Readonly<Record<string, string>> = {
+  tomato: 'fruit',
+  cookie_jar: 'sweets',
+  mixing_bowl: 'baking',
+  knife: 'tools',
+  muffin_tin: 'pans',
+  baking_tray: 'pans',
+  rolling_pin: 'tools',
+  measuring_cup: 'tools',
+  whisk: 'baking',
+  oven_mitt: 'baking',
+};
+
 const OF = new Map<string, string>(KITCHEN_CATEGORIES.flatMap((c) => c.kinds.map((k) => [k, c.id] as const)));
 const NAME = new Map<string, string>(KITCHEN_CATEGORIES.map((c) => [c.id, c.name]));
 

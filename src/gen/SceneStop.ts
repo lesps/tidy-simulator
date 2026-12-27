@@ -219,6 +219,7 @@ export function buildSceneStop(
       baskets: built.baskets,
       stacks: [],
       ...('categories' in built ? { categories: built.categories as Record<string, string> } : {}),
+      ...(opts.categories?.also && Object.keys(opts.categories.also).length ? { also: { ...opts.categories.also } } : {}),
       furniture,
       width: opts.width ?? 640,
       // A long stop for searching breaks into thirds, with the shop open between them.
@@ -578,6 +579,8 @@ export interface CategoryBaskets {
   least: number;
   mid: number;
   most: number;
+  /** Kinds that also fit a second category (new runs from 0.42): baskets are planned with their own, and the level keeps the room finishable whichever is used. */
+  also?: Readonly<Record<string, string>>;
 }
 
 /**

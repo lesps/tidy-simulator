@@ -121,6 +121,8 @@ export interface RunState {
   singles?: boolean;
   /** Covered is what the eye sees (runs from 0.38 on); older runs keep the rule they began with. */
   eye?: boolean;
+  /** Some things fit two baskets (runs from 0.42 on); older runs keep one basket for each. */
+  two?: boolean;
 }
 
 export interface RunSetup {
@@ -148,6 +150,8 @@ export interface RunSetup {
   singles?: boolean;
   /** Covered is what the eye sees. */
   eye?: boolean;
+  /** Some things fit two baskets. */
+  two?: boolean;
 }
 
 /** A big room is as long as this many short stops; a run with one has that many fewer rows less one. */
@@ -246,6 +250,7 @@ export class Run {
       ...(only && s.turned && s.sorting ? { sorting: true } : {}),
       ...(only && s.turned && s.singles ? { singles: true } : {}),
       ...(only && s.turned && s.eye ? { eye: true } : {}),
+      ...(only && s.turned && s.eye && s.two ? { two: true } : {}),
     });
   }
 
@@ -295,6 +300,7 @@ export class Run {
       ...(s.turned === true && s.sorting === true ? { sorting: true } : {}),
       ...(s.turned === true && s.singles === true ? { singles: true } : {}),
       ...(s.turned === true && s.eye === true ? { eye: true } : {}),
+      ...(s.turned === true && s.eye === true && s.two === true ? { two: true } : {}),
     };
     if (state.level) {
       // Before 0.23.1, what was bought at a break never reached the room in progress. In a run's first big

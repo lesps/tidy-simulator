@@ -345,7 +345,7 @@ export class App {
     const s = this.run?.state;
     const m = this.meta.data;
     const next = this.nextSetup();
-    const own = (r: { turned?: boolean; turnedSet?: number; sorting?: boolean; singles?: boolean; eye?: boolean }) => [!!r.turned, r.turned ? (r.turnedSet ?? 1) : 0, !!r.sorting, !!r.singles, !!r.eye];
+    const own = (r: { turned?: boolean; turnedSet?: number; sorting?: boolean; singles?: boolean; eye?: boolean; two?: boolean }) => [!!r.turned, r.turned ? (r.turnedSet ?? 1) : 0, !!r.sorting, !!r.singles, !!r.eye, !!r.two];
     const changed =
       !!s?.fresh &&
       (JSON.stringify([s.trinkets, s.perk, s.spring ?? 0]) !== JSON.stringify([m.equipped, m.perk, s.gentle ? 0 : m.springOn]) ||
@@ -436,7 +436,7 @@ export class App {
       pool: meta.tools,
       gentle,
       spring: gentle ? 0 : meta.data.springOn,
-      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true } : {}),
+      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, two: true } : {}),
     };
   }
 
@@ -458,7 +458,7 @@ export class App {
     const key = this.nextKey();
     if (this.spare?.key === key) return;
     const run = this.makeRun();
-    this.spare = { key, run, room: this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small, turned: run.state.turned, set: run.state.turnedSet, categories: run.state.sorting, singles: run.state.singles, eye: run.state.eye }) };
+    this.spare = { key, run, room: this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small, turned: run.state.turned, set: run.state.turnedSet, categories: run.state.sorting, singles: run.state.singles, eye: run.state.eye, two: run.state.two }) };
   }
 
   /** Settles a finished run once: records and a keepsake for finishing (returned), then it's gone. */
@@ -644,7 +644,7 @@ export class App {
       this.loading = '';
       const spare = this.ready?.run === run ? this.ready : null;
       this.ready = null;
-      (spare?.room ?? this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small, turned: run.state.turned, set: run.state.turnedSet, categories: run.state.sorting, singles: run.state.singles, eye: run.state.eye }))
+      (spare?.room ?? this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small, turned: run.state.turned, set: run.state.turnedSet, categories: run.state.sorting, singles: run.state.singles, eye: run.state.eye, two: run.state.two }))
         .then((made) => {
           if (this.run !== run || run.state.status !== 'map') return;
           this.show(this.startStop(run, made, true));
