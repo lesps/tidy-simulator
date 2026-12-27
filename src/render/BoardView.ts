@@ -69,6 +69,8 @@ const NO_BLEED: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 const SPILLS = 3;
 /** The band of the screen the player can reach things in: under the baskets, above the tray. */
 const BAND_TOP = ROOM_WINDOW.top;
+/** A thing drawn smaller than this (points across, zoomed out) shows no face: too small to read. */
+export const FACE_LEAST = 24;
 const BAND_BOTTOM = ROOM_WINDOW.bottom;
 const EDGE_Y = (BAND_TOP + BAND_BOTTOM) / 2;
 /** A fling slows by this much a second. */
@@ -155,7 +157,7 @@ export class BoardView {
   /** What a carried thing would go to if let go now, lit while it's over it. */
   dropTarget: number | 'tray' | null = null;
   /** The room's pinch zoom: the room, its furniture and its things draw through it; the shelf and tray don't. */
-  readonly zoom = new Zoom({ left: 0, top: BAND_TOP, right: VIEW_W, bottom: BAND_BOTTOM });
+  readonly zoom = new Zoom({ left: 0, top: BAND_TOP, right: VIEW_W, bottom: BAND_BOTTOM }, () => this.roomPicture());
   /** Until this time the top layer is see-through (the Peek tool). */
   peekUntil = 0;
   /** Until this time the tray shows a no-entry mark (a fragile item bounced). */
@@ -408,6 +410,8 @@ export class BoardView {
     this.puffs = this.puffs.filter((p) => now - p.born < PUFF_LIFE);
     for (const [id, t] of this.departing) if (now - t > CLOSE_HOLD + CLOSE_LEAVE) this.departing.delete(id);
     this.stood = new Set(this.rowBaskets().map((b) => b.id));
+    this.zoom.least = this.wholeRoomZoom();
+    this.zoom.clamp();
     if (this.faces) {
       this.faces.watch(this.drag ? this.drag.at : null);
       this.faces.tick(now);
@@ -562,6 +566,43 @@ export class BoardView {
 
   trayPoint(itemId: number): Point {
     return { x: this.glide.peek(`t${itemId}`, this.trayTargetX(itemId)), y: this.layout.trayY };
+  }
+
+  /** The room's picture in today's view: as far as a zoomed view can go before anything past the room shows. */
+  roomPicture(): { left: number; top: number; right: number; bottom: number } {
+    const a = this.playArea();
+    const own = this.level.backdrop;
+    if (!own) return a;
+    // The picture, and never less than where things can be (its floor carries on below as drawn).
+    const art = this.assets.get(own.sprite);
+    const k = own.scale ?? 1;
+    const left = own.x - this.cam;
+    const top = own.y - this.camV;
+    return { left: Math.min(a.left, left), top: Math.min(a.top, top), right: Math.max(a.right, left + art.w * k), bottom: Math.max(a.bottom, top + art.h * k) };
+  }
+
+  /** Where things can be, in today's view: the room's width, and from the shelf down past the tray as far as it runs. */
+  playArea(): { left: number; top: number; right: number; bottom: number } {
+    return { left: -this.cam, top: BAND_TOP - this.camV, right: Math.max(VIEW_W, this.level.width) - this.cam, bottom: BAND_BOTTOM + this.level.below - this.camV };
+  }
+
+  /** The scale at which all of the room where things can be fits between the shelf and the tray. */
+  wholeRoomZoom(): number {
+    const a = this.playArea();
+    return Math.min(1, VIEW_W / (a.right - a.left), (BAND_BOTTOM - BAND_TOP) / (a.bottom - a.top));
+  }
+
+  /** The whole room at once, between the shelf and the tray. */
+  showWholeRoom(): void {
+    this.zoom.least = this.wholeRoomZoom();
+    this.zoom.centre(this.zoom.least, this.playArea());
+  }
+
+  /** Back to today's view, keeping what's under `at` (the middle unless given) where it is. */
+  resetZoom(at?: Point): void {
+    const d = this.zoom.reset(at);
+    this.camX = this.cam + d.x;
+    this.camY = this.camV + d.y;
   }
 
   /** Where a pile item is in today's view of the room: its place in the room, less how far the view has moved. */
@@ -827,14 +868,21 @@ export class BoardView {
     }
   }
 
+  /** What the screen shows, in today's view: more of the room when zoomed out, less when zoomed in. */
+  shown(): { tl: Point; br: Point } {
+    const b = this.bleed;
+    return { tl: this.zoom.toRoom({ x: -b.left, y: -b.top }), br: this.zoom.toRoom({ x: VIEW_W + b.right, y: FRAME_H + b.bottom }) };
+  }
+
   private drawPile(ctx: CanvasRenderingContext2D): void {
     const pile = this.level.pile;
     const peeking = this.now < this.peekUntil;
+    const { tl, br } = this.shown();
     // Furniture first, under everything: the room the clutter was left in.
     ctx.save();
     ctx.translate(-this.cam, -this.camV);
     for (const f of this.level.furniture) {
-      if (f.x >= this.cam + VIEW_W || f.x + f.w <= this.cam) continue;
+      if (f.x >= this.cam + br.x || f.x + f.w <= this.cam + tl.x) continue;
       if (!f.layers) drawFurniture(ctx, this.assets, f);
       else for (const l of f.layers) if (l.under) drawLayer(ctx, this.assets, f, l);
     }
@@ -874,7 +922,7 @@ export class BoardView {
       const base = this.roomPoint(it);
       const reach = this.layout.radiusPx(it.r) * 1.6;
       // Only what's on screen is drawn: a big room has hundreds of things off it.
-      if (base.x + reach < 0 || base.x - reach > VIEW_W || base.y + reach < 0 || base.y - reach * 1.5 > FRAME_H) return;
+      if (base.x + reach < tl.x || base.x - reach > br.x || base.y + reach < tl.y || base.y - reach * 1.5 > br.y) return;
       const moves = !this.calm && !this.still;
       const hop = moves ? this.sign.hop(it.id, this.now) : 0;
       const x = base.x + this.wiggleOffset(it.id) + (moves ? this.sign.shiver(it.id, this.now) : 0);
@@ -903,7 +951,7 @@ export class BoardView {
         ctx.globalAlpha = 1;
       } else this.drawThing(ctx, it.id, sprite, this.itemScale(it), pressed ? PRESSED : 1, free);
       const cast = this.faces ? this.castOf(it.kind, it.look ?? it.kind) : undefined;
-      if (cast && this.faces!.has(it.id, it.kind, cast) && this.showsFace(it)) {
+      if (cast && this.itemSize(it) * this.zoom.z >= FACE_LEAST && this.faces!.has(it.id, it.kind, cast) && this.showsFace(it)) {
         const f = this.faces!.get(it.id, it.kind);
         this.faces!.sleep(f, !free);
         f.at = { x, y: c.y };
