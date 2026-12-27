@@ -104,8 +104,8 @@ describe('house rules for a dealt Kitchen', () => {
   });
 
   it('Bottom of the pile asks for more that lies under other things, and can still be cleared', () => {
-    // How much of what a basket wants is covered when it opens, along the perfect run.
-    const covered = (r: Run) => {
+    // How much of what a basket asks for isn't free to take when it opens, along the perfect run.
+    const under = (r: Run) => {
       const { spec, witness } = build(r);
       const lv = Level.fromSpec(spec);
       let hid = 0;
@@ -115,9 +115,9 @@ describe('house rules for a dealt Kitchen', () => {
         for (const b of lv.queue.visible()) {
           if (seen.has(b)) continue;
           seen.add(b);
-          const mine = lv.pile.items().filter((it) => spec.categories![it.kind] === b.category);
-          hid += mine.filter((it) => !lv.pile.isFree(it.id)).length;
-          all += mine.length;
+          const free = lv.pile.freeItems().filter((it) => spec.categories![it.kind] === b.category).length;
+          hid += Math.max(0, b.openKinds().length - free);
+          all += b.openKinds().length;
         }
       };
       look();
@@ -128,8 +128,9 @@ describe('house rules for a dealt Kitchen', () => {
       expect(lv.isComplete).toBe(true);
       return hid / all;
     };
-    const mean = (trinkets: string[]) => [1, 2, 3, 4].reduce((a, i) => a + covered(run({ seed: `deep${i}`, trinkets })), 0) / 4;
-    expect(mean(['bottom_pile'])).toBeGreaterThan(mean([]) + 0.05);
+    const mean = (trinkets: string[]) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].reduce((a, i) => a + under(run({ seed: `deep${i}`, trinkets })), 0) / 10;
+    const [plain, deep] = [mean([]), mean(['bottom_pile'])];
+    expect(deep).toBeGreaterThan(plain * 1.25);
   });
 
   it('all of them at once can still be cleared', () => {

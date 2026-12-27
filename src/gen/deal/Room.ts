@@ -82,7 +82,7 @@ export class Room {
   reachable(x: number, y: number, r = 0): boolean {
     const [sx, sy] = this.toScreen(x, y);
     // The lower limit wanders a little, so heaps at the front never line up along it.
-    return sx > 16 + r && sx < 624 - r && sy > 215 && sy < 726 + 16 * Math.sin(sx * 0.045 + sy * 0.02) && y < 412;
+    return sx > 16 + r && sx < 624 - r && sy > 215 && sy < 742 + 26 * Math.sin(sx * 0.031 + sy * 0.02) && y < 412;
   }
 
   /**
@@ -143,7 +143,7 @@ export class Room {
       if (kind === 'cart') add('counter', p.x + 60, p.y - 50);
       if (kind === 'chair' || kind === 'stool') { add('chair', p.x + 20, p.y - 48); add('chair', p.x - 58, p.y + 6); }
       if (kind === 'rug') for (const [fx, fy] of [[0.2, 0.3], [0.55, 0.55], [0.85, 0.25]] as const) add('rug', p.x + p.w * fx, p.y + p.d * fy);
-      if (kind === 'carpet') for (const [x, y] of [[p.x + 150, p.y + 310], [p.x + 240, p.y + 270], [p.x + 330, p.y + 330], [p.x + 430, p.y + 400], [p.x + 400, p.y + 300]] as const) add('rug', x, y);
+      if (kind === 'carpet') for (const [x, y] of [[p.x + 150, p.y + 310], [p.x + 240, p.y + 270], [p.x + 330, p.y + 330], [p.x + 430, p.y + 400], [p.x + 400, p.y + 300], [p.x + 190, p.y + 205], [p.x + 340, p.y + 250]] as const) add('rug', x, y);
     }
     // The way in is on the right: what was carried in was set down there.
     add('door', 520, 336); add('door', 630, 150); add('door', 560, 84); add('door', 600, 260);

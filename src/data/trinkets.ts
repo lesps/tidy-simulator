@@ -10,7 +10,7 @@ export const DEEP_CLEAN_HARDER = 0.06;
 /** How much messier Deep clean makes a dealt Kitchen: from messy to chaotic. */
 export const DEEP_CLEAN_MESS = 0.25;
 /** How often baskets ask for buried things with Bottom of the pile. */
-export const BURIED_RULE = 0.6;
+export const BURIED_RULE = 0.9;
 /** How much more of a sorting stop Look-alikes turns into lookalikes. */
 export const LOOKALIKE_RULE = 0.03;
 /** How much messier Look-alikes makes the Kitchen. */

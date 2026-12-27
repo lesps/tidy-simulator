@@ -75,7 +75,7 @@ describe('a dealt room', () => {
   it('keeps everything in the part of the room that can be reached', () => {
     for (const d of rooms) for (const t of d.things) {
       const [x, y] = d.room.toScreen(t.x, t.y, t.z);
-      expect(x > 0 && x < 640 && y > 150 && y < 750, `${t.kind} at ${x}, ${y}`).toBe(true);
+      expect(x > 0 && x < 640 && y > 150 && y < 783, `${t.kind} at ${x}, ${y}`).toBe(true);
     }
   });
 

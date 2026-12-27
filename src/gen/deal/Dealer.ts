@@ -163,7 +163,8 @@ export class Dealer {
 
   /** Nobody puts a thing down in exactly the same place twice: a scene starts a little to one side of its spot. */
   private shifted(rng: Rng, spot: Spot): Spot {
-    if (spot.host === 'seat' || spot.host === 'floor') return spot;
+    if (spot.host === 'seat') return spot;
+    if (spot.host === 'floor') return { ...spot, x: spot.x + (rng.next() - 0.5) * 40, y: spot.y + (rng.next() - 0.5) * 44 };
     const [x0, y0, x1, y1] = spot.box;
     const far = spot.host === 'table' ? 0.09 : spot.host === 'hob' ? 0.1 : spot.host === 'worktop' ? 0.14 : 0.08;
     return { ...spot, x: spot.x + (rng.next() - 0.5) * 2 * far * (x1 - x0), y: spot.y + (rng.next() - 0.5) * (y1 - y0) * 0.24 };
@@ -183,7 +184,7 @@ export class Dealer {
     const spots = rng.shuffle(anew.length ? anew : near);
     const clear = (s: Spot) => Math.min(1e9, ...taken.map((h) => Math.hypot(h.spot.x - s.x, h.spot.y - s.y)));
     const spot = spots.find((s) => clear(s) > gap) ?? (mess > 0.5 ? spots.sort((a, b) => clear(b) - clear(a))[0] : undefined);
-    return spot && { scene, spot, ...this.levels(rng, scene, day, mess), mirror: rng.chance(0.5), when: this.when(scene, day) };
+    return spot && { scene, spot: this.shifted(rng, spot), ...this.levels(rng, scene, day, mess), mirror: rng.chance(0.5), when: this.when(scene, day) };
   }
 
   private another(rng: Rng, day: Day, mess: number, hands: readonly Hand[], ask: Ask): Hand | undefined {
