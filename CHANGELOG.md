@@ -7,6 +7,10 @@
 - House rules are where the challenge is. New: Bottom of the pile (baskets often ask for what lies under other things, 3 workload). Deep clean now deals a chaotic Kitchen, about a quarter more to put away with one more shop, for 2 workload. In the sim each rule alone wins 87 to 94%, the three hard ones together about 63%, and with Small tray too about 47%.
 - Quick tidy is a smaller Kitchen again, with three baskets on show. The charm drawer hangs a fourth row.
 
+## 0.41.1 (2026-12-27)
+
+- Things drawn again for the turned camera (oven mitts, towels, aprons, trays, boards, cutters, graters, cheese, milk, the sponge and the spice row) show at their real size: they had been sized by their plain picture's footprint and came out at a quarter to a half of it (the mitt was 2.3 times too small). Covering measures them as drawn, so what's faded still matches the picture (`test/visibleCover.test.ts`). The rooms themselves don't move; runs in progress open with these things full size, and a few may change between free and covered. In 300 simulated plain runs, wins went from 42% to 50%.
+
 ## 0.41.0 (2026-12-27)
 
 - Moving around the room is easy again: a drag moves the room wherever it starts, even on a free thing. A thing lifts only when a finger rests on it for a moment (0.15 s, `LIFT_PRESS`); it gives a little under the finger, then rises 24 points with a thin white edge and a ring, and follows the finger, drawn over the shelf and the tray. Let go over a basket or the tray, it goes there; over the room, it goes back; where it rose, it floats.

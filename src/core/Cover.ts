@@ -45,21 +45,6 @@ function outlineOf(kind: string): Outline | null {
   return o;
 }
 
-/**
- * A thing as the board draws it. The board sizes every picture by its kind's footprint, so a thing drawn
- * as another picture (`look`, a turned drawing) shows at its kind's scale: its outline, measured in the
- * look's own radii, is scaled to match.
- */
-function drawnAs(it: Item): Item {
-  if (!it.look || it.look === it.kind) return it;
-  const own = table[it.look]?.foot;
-  const kind = table[it.kind]?.foot;
-  if (!own || !kind) return it;
-  const c = it.clone();
-  (c as { r: number }).r = (it.r * own) / kind;
-  return c;
-}
-
 /** A cell's middle of `a`, on screen. */
 function toScreen(a: Placed, o: Outline, cell: number): [number, number] {
   const i = cell % COVER_GRID;
@@ -127,7 +112,8 @@ export class CoverTable {
   private static measure(items: readonly Item[], furniture: readonly FurnitureData[]): CoverTable {
     const layered = furniture.some((f) => f.layers?.length);
     const out = new Map<number, { n: number; hides: Hide[] }>();
-    const placed = items.map((it) => ({ it: drawnAs(it), o: outlineOf(it.look ?? it.kind) }));
+    // A thing's radius is measured on the picture it's drawn as, so its outline is that picture's at that radius.
+    const placed = items.map((it) => ({ it, o: outlineOf(it.look ?? it.kind) }));
     const far = placed.map(({ it, o }) => (o ? reach(it, o) : it.r));
     for (let t = 0; t < placed.length; t++) {
       const { it: T, o: oT } = placed[t]!;
