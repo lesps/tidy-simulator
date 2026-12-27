@@ -39,6 +39,16 @@ export const kitchenCategories = (t: number): CategoryBaskets => ({
 });
 
 /**
+ * Runs by the eye's rule (0.38) ask for a little more of a category at once: more things are free, and
+ * the player overlooks more in a busier screen, so bigger baskets keep the balance with the tray as it is.
+ */
+export const EYE_BASKETS = { mid: 0, most: 0 };
+export const eyeCategories = (t: number): CategoryBaskets => {
+  const c = kitchenCategories(t);
+  return { ...c, mid: c.mid + EYE_BASKETS.mid, most: c.most + EYE_BASKETS.most };
+};
+
+/**
  * The big Kitchen's stop for a seed: the plan asked for (or one by the seed), the whole of it as one
  * room to look around, or the smaller cut of it.
  */
@@ -48,7 +58,7 @@ export function buildBigStop(seed: string, profile: DifficultyProfile, artOf: (k
   const frame: readonly [number, number, number, { zoom: number; bottom: number; below: number; search: boolean; top?: number; leastShown?: number; floor?: number }] = shape.turned ? (shape.small ? TURNED_QUICK : TURNED_ROOM) : shape.small ? QUICK_ROOM : BIG_ROOM;
   const area = planArea(set, plan, ...frame);
   const { target, art } = shape.singles ? singlesOf(area.target, area.art) : area;
-  return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k], ...(shape.categories ? { categories: kitchenCategories(profile.t), lookalikes: lookalikesFor(true, profile.lookalikes ?? 0) } : {}), ...(shape.eye ? { cover: 'eye' as const } : {}) });
+  return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k], ...(shape.categories ? { categories: shape.eye ? eyeCategories(profile.t) : kitchenCategories(profile.t), lookalikes: lookalikesFor(true, profile.lookalikes ?? 0) } : {}), ...(shape.eye ? { cover: 'eye' as const } : {}) });
 }
 
 /** What the page sends the worker that builds a big stop, and what comes back. */

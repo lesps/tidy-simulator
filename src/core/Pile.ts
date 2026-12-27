@@ -73,6 +73,9 @@ export class LayeredPile {
     return it !== undefined && !it.hidden && this.blockersOf(id).length === 0;
   }
 
+  /** Tells the pile that something it can't see changed (a drawer opened and let its things out). */
+  changed(): void {}
+
   /** True when this item lies over at least one other. */
   covering(id: number): boolean {
     const it = this.byId.get(id);
@@ -159,10 +162,50 @@ export class SeenPile extends LayeredPile {
     readonly table: CoverTable = CoverTable.build([...items]),
     neighbors?: Map<number, Item[]>,
   ) {
-    super(items, neighbors);
+    // Neighbours only serve things with no outline (art not in yet): skip the count when every thing has one.
+    const all = [...items];
+    super(all, neighbors ?? (all.every((it) => table.measured(it.id)) ? new Map(all.map((it) => [it.id, []])) : undefined));
+  }
+
+  /**
+   * What's on each thing, by id, kept until something that hides it leaves or comes back: a playout asks
+   * hundreds of times a move, and one move changes only what the moved thing hid.
+   */
+  private memo = new Map<number, Item[]>();
+
+  override changed(): void {
+    this.memo.clear();
+  }
+
+  override remove(id: number): Item {
+    this.forget(id);
+    return super.remove(id);
+  }
+
+  override restoreOnTop(item: Item): void {
+    super.restoreOnTop(item);
+    this.forget(item.id);
+  }
+
+  private forget(id: number): void {
+    this.memo.delete(id);
+    for (const t of this.table.hidesSome(id)) this.memo.delete(t);
+    // A thing measured the old way (no outline) has its own neighbours to forget.
+    if (!this.table.measured(id)) this.memo.clear();
   }
 
   override blockersOf(id: number): Item[] {
+    let got = this.memo.get(id);
+    if (!got) this.memo.set(id, (got = this.measureOn(id)));
+    return got;
+  }
+
+  override isFree(id: number): boolean {
+    const it = this.byId.get(id);
+    return it !== undefined && !it.hidden && this.blockersOf(id).length === 0;
+  }
+
+  private measureOn(id: number): Item[] {
     const target = this.byId.get(id);
     if (!target) return [];
     if (!this.table.measured(id)) return super.blockersOf(id);
@@ -184,6 +227,9 @@ export class SeenPile extends LayeredPile {
   }
 
   override clone(): SeenPile {
-    return new SeenPile(this.cloneItems(), this.table, this.cloneNeighbors());
+    const c = new SeenPile(this.cloneItems(), this.table, this.cloneNeighbors());
+    // The same answers, pointing at the clone's own things.
+    for (const [id, on] of this.memo) c.memo.set(id, on.map((it) => c.byId.get(it.id)!));
+    return c;
   }
 }

@@ -71,19 +71,6 @@ function toScreen(a: Placed, o: Outline, cell: number): [number, number] {
   return [a.x + u * c - v * s, a.y + (u * s + v * c) * (a.squash ?? 1)];
 }
 
-/** Whether a screen point falls on a drawn cell of `b`. */
-function onPicture(b: Placed, o: Outline, x: number, y: number): boolean {
-  const wx = x - b.x;
-  const wy = (y - b.y) / (b.squash ?? 1);
-  const c = Math.cos(b.tilt ?? 0);
-  const s = Math.sin(b.tilt ?? 0);
-  const bu = ((wx * c + wy * s) / b.r) * (b.flip ? -1 : 1);
-  const bv = (-wx * s + wy * c) / b.r;
-  const i = Math.floor((bu - o.d.x0) / o.d.cw);
-  const j = Math.floor((bv - o.d.y0) / o.d.ch);
-  return i >= 0 && j >= 0 && i < COVER_GRID && j < COVER_GRID && o.filled[j * COVER_GRID + i] === 1;
-}
-
 /** How far a picture reaches from its middle, in screen px. */
 function reach(a: Placed, o: Outline): number {
   const d = o.d;
@@ -127,6 +114,17 @@ export class CoverTable {
    * over that other there, so a cover tucked behind a piece covers nothing behind the piece.
    */
   static build(items: readonly Item[], furniture: readonly FurnitureData[] = []): CoverTable {
+    // Building a stop measures the same room several times (planning, replaying, grading): once is enough.
+    const key = items.map((it) => `${it.id},${it.look ?? it.kind},${it.x},${it.y},${it.z},${it.r},${it.tilt ?? 0},${it.flip ? 1 : 0},${it.squash ?? 1}`).join(';') + '|' + furniture.map((f) => `${f.x},${f.y},${(f.layers ?? []).map((l) => `${l.sprite ?? ''}:${l.z}:${l.under ? 1 : 0}`).join(',')}`).join(';');
+    const had = recent.get(key);
+    if (had) return had;
+    const made = CoverTable.measure(items, furniture);
+    recent.set(key, made);
+    if (recent.size > RECENT) recent.delete(recent.keys().next().value!);
+    return made;
+  }
+
+  private static measure(items: readonly Item[], furniture: readonly FurnitureData[]): CoverTable {
     const layered = furniture.some((f) => f.layers?.length);
     const out = new Map<number, { n: number; hides: Hide[] }>();
     const placed = items.map((it) => ({ it: drawnAs(it), o: outlineOf(it.look ?? it.kind) }));
@@ -138,7 +136,13 @@ export class CoverTable {
       if (!oT) continue;
       const pts = Array.from(oT.cells, (c) => toScreen(T, oT, c));
       // Room px of the pile frame: PILE_X + x * PILE_W, as the board draws it.
-      const top = layered ? pts.map(([x, y]) => furnitureTop(furniture, 30 + x * 300, 150 + y * 300)) : null;
+      // What furniture is drawn over each cell, found the first time a cover reaches it.
+      const top = layered ? new Float64Array(pts.length).fill(NaN) : null;
+      const topAt = (p: number) => {
+        let z = top![p]!;
+        if (Number.isNaN(z)) top![p] = z = furnitureTop(furniture, 30 + pts[p]![0] * 300, 150 + pts[p]![1] * 300);
+        return z;
+      };
       for (let a = 0; a < placed.length; a++) {
         if (a === t) continue;
         const { it: A, o: oA } = placed[a]!;
@@ -147,11 +151,26 @@ export class CoverTable {
         if ((T.x - A.x) ** 2 + (T.y - A.y) ** 2 >= d * d) continue;
         const bits = new Uint32Array(WORDS);
         let k = 0;
+        // A's turn and size worked out once, and a point off its reach skipped before any of it.
+        const c = Math.cos(A.tilt ?? 0);
+        const sn = Math.sin(A.tilt ?? 0);
+        const sq = 1 / (A.squash ?? 1);
+        const fl = (A.flip ? -1 : 1) / A.r;
+        const ir = 1 / A.r;
+        const reach2 = far[a]! * far[a]!;
+        const dd = oA.d;
         for (let p = 0; p < pts.length; p++) {
           const [x, y] = pts[p]!;
-          if ((!top || top[p]! < A.z) && onPicture(A, oA, x, y)) {
-            const c = oT.cells[p]!;
-            bits[c >>> 5]! |= 1 << (c & 31);
+          const wx = x - A.x;
+          const wy0 = y - A.y;
+          if (wx * wx + wy0 * wy0 > reach2) continue;
+          if (top && topAt(p) >= A.z) continue;
+          const wy = wy0 * sq;
+          const i = Math.floor(((wx * c + wy * sn) * fl - dd.x0) / dd.cw);
+          const j = Math.floor(((-wx * sn + wy * c) * ir - dd.y0) / dd.ch);
+          if (i >= 0 && j >= 0 && i < COVER_GRID && j < COVER_GRID && oA.filled[j * COVER_GRID + i] === 1) {
+            const cell = oT.cells[p]!;
+            bits[cell >>> 5]! |= 1 << (cell & 31);
             k++;
           }
         }
@@ -203,6 +222,10 @@ export class CoverTable {
     return (this.of.get(id)?.n ?? 0) > 0;
   }
 }
+
+/** The last few rooms measured. */
+const RECENT = 4;
+const recent = new Map<string, CoverTable>();
 
 function popcount(x: number): number {
   x -= (x >>> 1) & 0x55555555;

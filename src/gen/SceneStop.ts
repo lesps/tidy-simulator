@@ -244,7 +244,8 @@ export function buildSceneStop(
       else if (window > 2) window--;
     } else if (window < maxWindow) window++;
     else if (traySlack < profile.traySlack + (opts.angled ? 2 : 0)) traySlack++;
-    else if (opts.search && trayExtra < SEARCH_TRAY_EXTRA && profile.trayCapacity + trayExtra < LIMITS.trayMax) trayExtra++;
+    // Runs by the eye's rule keep the tray they start with (4 slots in an ordinary run): they ease in other ways.
+    else if (opts.search && !opts.cover && trayExtra < SEARCH_TRAY_EXTRA && profile.trayCapacity + trayExtra < LIMITS.trayMax) trayExtra++;
     else if (outOfOrder > 0) outOfOrder = Math.max(0, outOfOrder - 0.1);
     else if (!opts.angled && thin > 0.6) thin -= 0.1;
   }

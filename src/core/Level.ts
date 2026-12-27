@@ -427,6 +427,7 @@ export class Level {
       delete it.hidden;
       itemIds.push(it.id);
     }
+    this.pile.changed();
     return { type: 'opened', container: c.id, itemIds };
   }
 

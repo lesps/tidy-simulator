@@ -172,6 +172,11 @@ export const SORT_LONG_EASIER = 0.06;
  * Kept small enough that the tray stays as it was (4 slots from workload 0.3).
  */
 export const EYE_EASIER = 0.04;
+/** The grade those stops aim for, this much easier: the room builder holds a stop to its grade, so the grade is what moves wins. */
+export const EYE_BAND = 0;
+/** Those stops' baskets ask for things more in the order they come free, and plan for a slot of slack in the tray. */
+export const EYE_ORDER = 1;
+export const EYE_SLACK = 0;
 /** The stop count runs start from; house rules that add or take away stops are read against it. */
 const BASE_STOPS = 5;
 
@@ -407,7 +412,9 @@ export class Run {
     const p = curve.profileAt(t);
     // Runs keep levels short, so a stop fits in a few spare minutes.
     // A big, deep heap: more baskets and a denser pile than the curve's own, still sized for a short stop.
-    return foldProfile(this.mods, { ...p, baskets: Math.round(10 + 16 * t), kinds: Math.min(p.kinds, Math.round(8 + 14 * t)), density: p.density * 1.25 });
+    const band: [number, number] = this.state.eye ? [Math.min(1, p.targetBand[0] + EYE_BAND), Math.min(1, p.targetBand[1] + EYE_BAND)] : p.targetBand;
+    const eye = this.state.eye ? { outOfOrder: p.outOfOrder * EYE_ORDER, traySlack: p.traySlack + EYE_SLACK } : {};
+    return foldProfile(this.mods, { ...p, ...eye, targetBand: band, baskets: Math.round(10 + 16 * t), kinds: Math.min(p.kinds, Math.round(8 + 14 * t)), density: p.density * 1.25 });
   }
 
   seedFor(stop = this.state.stop): string {
