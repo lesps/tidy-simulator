@@ -476,7 +476,7 @@ export class Level {
 
   /**
    * After a thing that fits two baskets went in the one the room wasn't planned with: one open place moves
-   * from a category nothing left can fill to one that's short, in baskets still to come where it can.
+   * from a category nothing left can fill (off its last basket) to one that's short (onto its next), in baskets still to come where it can.
    */
   private keepFinishable(events: TapEvent[]): void {
     if (!this.hasAlso) return;
@@ -510,7 +510,8 @@ export class Level {
     } else {
       const k = fromB.wants.findIndex((_, i) => !fromB.filled[i]);
       put(fromB.reshaped(fromB.wants.filter((_, i) => i !== k), fromB.filled.filter((_, i) => i !== k), fromB.got.filter((_, i) => i !== k)));
-      const toB = last(open.filter((b) => b.category === to && !shown.has(b.id))) ?? last(open.filter((b) => b.category === to));
+      // The extra place goes where it's soonest wanted: the next basket of that category to come, so the thing it's for doesn't wait.
+      const toB = open.find((b) => b.category === to && !shown.has(b.id)) ?? open.find((b) => b.category === to);
       if (toB) {
         put(toB.reshaped([...toB.wants, `${CATEGORY}${to}`], [...toB.filled, false], [...toB.got, null]));
         ids.push(toB.id);

@@ -176,6 +176,11 @@ export const SORT_LONG_EASIER = 0.06;
  * Kept small enough that the tray stays as it was (4 slots from workload 0.3).
  */
 export const EYE_EASIER = 0;
+/**
+ * Runs where some things fit two baskets: easier by this much, since moving a place between baskets to
+ * keep the room finishable costs the simulated player a little (ordinary runs are meant to be easy).
+ */
+export const TWO_EASIER = 0.04;
 /** The grade those stops aim for, this much easier: the room builder holds a stop to its grade, so the grade is what moves wins. */
 export const EYE_BAND = 0;
 /** Those stops' baskets ask for things more in the order they come free, and plan for a slot of slack in the tray. */
@@ -416,7 +421,7 @@ export class Run {
     const ramp = n > 1 ? Math.min(stop, n - 1) / (n - 1) : 0;
     const final = stop >= n;
     const raw = this.onlyBig
-      ? Math.min(1, Math.max(0, BIG_T + (this.state.turned ? TURNED_HARDER : 0) + BIG_STEP * stop + this.config.hardness + (this.state.small ? (this.state.sorting ? SORT_SMALL_HARDER : SMALL_HARDER) : 0) - (this.state.areas.length > 1 ? (this.state.sorting ? SORT_LONG_EASIER : LONG_EASIER) : 0) - (this.state.eye ? EYE_EASIER : 0)))
+      ? Math.min(1, Math.max(0, BIG_T + (this.state.turned ? TURNED_HARDER : 0) + BIG_STEP * stop + this.config.hardness + (this.state.small ? (this.state.sorting ? SORT_SMALL_HARDER : SMALL_HARDER) : 0) - (this.state.areas.length > 1 ? (this.state.sorting ? SORT_LONG_EASIER : LONG_EASIER) : 0) - (this.state.eye ? EYE_EASIER : 0) - (this.state.two ? TWO_EASIER : 0)))
       : Math.min(1, Math.max(0, 0.05 + 0.5 * ramp + this.config.hardness + this.tagAt(stop).hardness + (final ? 0.12 : 0)));
     // A first run stays easy all the way through: the same climb, at half the height.
     const t = this.state.gentle ? Math.max(0, raw * 0.5) : raw;
