@@ -99,6 +99,8 @@ export class App {
     this.meta = new Meta(store, (id) => this.roomReady(id), (room, style) => roomPieces(room, (area) => this.widthOf(area) > ROOM_W).every((p) => this.assets.has(spriteId(p, style as StyleId))));
     // Stars from the fixed levels earlier versions had become keepsakes.
     this.meta.absorbStars(oldStars(readJson(store, 'progress')));
+    // The old square-on game (`?flat`) plays every room, so it fetches the rooms on hold's packs.
+    if (!angledOn()) for (const r of RUN_ROOMS) void this.assets.loadPack?.(r.id);
     this.sfx.enabled = this.meta.data.sound;
     this.resume = new Resume(store);
     const saved = readJson(store, RUN_KEY);
@@ -495,7 +497,12 @@ export class App {
       const ids = [...Object.values(set.plans).map((p) => p.room.id), ...Object.values(set.set).flatMap((p) => (p.layers as { id: string }[]).map((l) => l.id))];
       return ids.filter((id) => this.assets.later.has(id));
     }
-    return [...this.assets.later];
+    return [...this.assets.later, ...this.roomsOf(run).flatMap((r) => this.assets.packIds(r))];
+  }
+
+  /** The rooms a run goes through, by id, for their packs. */
+  private roomsOf(run: Run): string[] {
+    return [...new Set(((run.state.areas ?? []) as string[]).map((a) => a.split(':')[0]!))];
   }
 
   /**
@@ -507,10 +514,12 @@ export class App {
   private withArt(run: Run, go: () => void): boolean {
     const ids = this.artOf(run);
     const missing = () => ids.filter((id) => this.assets.failed.has(id));
-    if (!ids.length || (this.assets.complete && !missing().length)) return false;
+    if (!ids.length || ids.every((id) => this.assets.has(id))) return false;
     this.loading = 'Making a mess…';
     const stop = new Promise<'late'>((r) => setTimeout(() => r('late'), ART_WAIT * 1000));
-    void Promise.race([this.assets.whenAll().then(async () => (missing().length ? ((await this.assets.retry(missing())).length ? 'missing' : 'ok') : 'ok')), stop]).then((how) => {
+    // A room on hold's pictures aren't kept offline: they come now, the first time a run there opens.
+    const packs = Promise.all(this.roomsOf(run).map((r) => this.assets.loadPack(r)));
+    void Promise.race([Promise.all([this.assets.whenAll(), packs]).then(async () => (missing().length ? ((await this.assets.retry(missing())).length ? 'missing' : 'ok') : 'ok')), stop]).then((how) => {
       if (this.run !== run) return;
       if (how === 'ok') {
         this.loading = null;

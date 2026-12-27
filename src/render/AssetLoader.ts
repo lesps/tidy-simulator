@@ -39,12 +39,21 @@ export interface SpriteInfo {
  * earlier sets of turned plans (kept for old runs) and the square-on Kitchen's pieces. Those load after.
  */
 export function neededFirst(_id: string, info: SpriteInfo): boolean {
-  const more = info as unknown as { room?: string; local?: boolean; view?: string };
+  const more = info as unknown as { local?: boolean; view?: string };
   const folder = info.file.split('/')[0];
   if (more.local && more.view === 'turned') return false;
   if (folder === 'angled') return false;
-  if ((folder === 'items' || folder === 'rooms' || folder === 'furniture') && more.room && more.room !== 'kitchen') return false;
   return true;
+}
+
+/**
+ * The room whose pack a picture is in, if any: the items, backdrops and furniture of a room other than the
+ * Kitchen. Those rooms are on hold, so their packs aren't in the offline download and load only when
+ * something needs them (`AssetLoader.loadPack`); `scripts/offline.ts` leaves the same files out.
+ */
+export function packOf(info: { file: string; room?: string }): string | null {
+  const folder = info.file.split('/')[0];
+  return (folder === 'items' || folder === 'rooms' || folder === 'furniture') && info.room && info.room !== 'kitchen' ? info.room : null;
 }
 
 export interface ArtManifest {
@@ -341,6 +350,8 @@ export class AssetLoader {
   /** Pictures left for after the first screen, by id. */
   readonly later = new Set<string>();
   private readonly listed = new Map<string, SpriteInfo>();
+  private readonly packs = new Map<string, string[]>();
+  private readonly packLoads = new Map<string, Promise<void>>();
 
   /**
    * Loads the pictures `first` picks (all of them, by default) and resolves; the rest keep loading
@@ -350,8 +361,13 @@ export class AssetLoader {
     const manifest = await this.fetchManifest();
     const entries = manifest ? [...Object.entries(manifest.items), ...Object.entries(manifest.ui)] : [];
     for (const [id, info] of entries) this.listed.set(id, info);
-    const now = entries.filter(([id, info]) => first(id, info));
-    const later = entries.filter(([id, info]) => !first(id, info));
+    for (const [id, info] of entries) {
+      const room = packOf(info as SpriteInfo & { room?: string });
+      if (room) this.packs.set(room, [...(this.packs.get(room) ?? []), id]);
+    }
+    const loose = entries.filter(([, info]) => !packOf(info as SpriteInfo & { room?: string }));
+    const now = loose.filter(([id, info]) => first(id, info));
+    const later = loose.filter(([id, info]) => !first(id, info));
     for (const [id] of later) this.later.add(id);
     await Promise.all(now.map(([id, info]) => this.loadOne(id, info)));
     this.complete = later.length === 0;
@@ -360,7 +376,22 @@ export class AssetLoader {
     });
   }
 
-  /** Resolves once every picture has come in or failed. */
+  /** A room's pack, by picture id. */
+  packIds(room: string): string[] {
+    return this.packs.get(room) ?? [];
+  }
+
+  /** Loads a room's pack, once; resolves when each picture has come in or failed (`retry` tries again). */
+  loadPack(room: string): Promise<void> {
+    let p = this.packLoads.get(room);
+    if (!p) {
+      p = Promise.all(this.packIds(room).map((id) => this.loadOne(id, this.listed.get(id)!))).then(() => undefined);
+      this.packLoads.set(room, p);
+    }
+    return p;
+  }
+
+  /** Resolves once every picture outside the packs has come in or failed. */
   whenAll(): Promise<void> {
     return this.rest;
   }
