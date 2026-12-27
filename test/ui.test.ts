@@ -447,7 +447,7 @@ describe('screens', () => {
     expect(board.lifted).toBeNull();
     expect(board.pickerSpots()).toEqual([]);
   });
-  it('a wide room scrolls sideways: a sideways drag pans without moving anything, an up or down drag still carries an item', async () => {
+  it('a wide room scrolls sideways: a sideways drag off the free things pans without moving anything, a drag from one carries it', async () => {
     (globalThis as Record<string, unknown>).window ??= {};
     const { app, store } = await boot();
     app.startRun();
@@ -467,9 +467,16 @@ describe('screens', () => {
     expect(off.left + off.right).toBeGreaterThan(0);
     const before = JSON.stringify(g.level.toState());
     const cam0 = board.camX;
-    // A sideways drag starting on an item pans the room; nothing is picked up or moved.
-    const it0 = g.level.pile.freeItems().map((it: { x: number; y: number }) => board.itemPoint(it)).find((c: { x: number; y: number }) => c.x > 120 && c.x < 240 && c.y > 220 && c.y < 480);
-    const start = it0 ?? { x: 180, y: 360 };
+    // A sideways drag starting where no free thing is pans the room; nothing is picked up or moved.
+    let start = { x: 180, y: 360 };
+    find: for (let y = 230; y < 470; y += 5)
+      for (let x = 120; x < 240; x += 5) {
+        const t = board.targetAt({ x, y });
+        if (!t || (t.type === 'item' && !g.level.pile.isFree(t.id))) {
+          start = { x, y };
+          break find;
+        }
+      }
     const dir = cam0 > 140 ? 1 : -1;
     g.pointerDown(start);
     for (let k = 1; k <= 8; k++) g.pointerMove({ x: start.x + dir * k * 12, y: start.y + k });
@@ -647,11 +654,21 @@ describe('the big Kitchen on screen', () => {
       const it = onScreen()[0];
       const at = g.board.itemPoint(it);
       const before = g.level.pile.size;
-      // A quick drag only looks around.
+      // A drag off the free things only looks around.
       const cam = [g.board.camX, g.board.camY];
-      g.pointerDown(at);
-      g.pointerMove({ x: at.x - 40, y: at.y });
-      g.pointerUp({ x: at.x - 40, y: at.y });
+      let off = { x: 180, y: 360 };
+      find: for (let y = ROOM_WINDOW.top + 40; y < TRAY_TOP - 40; y += 5)
+        for (let x = 60; x < 300; x += 5) {
+          const t = g.board.targetAt({ x, y });
+          if (!t || (t.type === 'item' && !g.level.pile.isFree(t.id))) {
+            off = { x, y };
+            break find;
+          }
+        }
+      void at;
+      g.pointerDown(off);
+      g.pointerMove({ x: off.x - 40, y: off.y });
+      g.pointerUp({ x: off.x - 40, y: off.y });
       frame(app, 2);
       expect(g.board.drag).toBeNull();
       expect([g.board.camX, g.board.camY]).not.toEqual(cam);

@@ -4,6 +4,23 @@
 
 - Ready for a sharper room and furniture when zoomed in: where the art has 8x tiles of a picture, they load the first time the room is zoomed in, only those in view, and each is drawn over today's picture once it's in, so nothing goes blank. No art for it yet, so nothing changes in play.
 
+## 0.37.0 (2026-12-27)
+
+- Pinch out to see the whole Kitchen at once, between the shelf and the tray (about half today's size on the big Kitchen). Zoomed in or out, the view now goes anywhere in the room's picture, not only today's view, and never shows blank past its edge.
+- Zoomed out below three quarters of today's size, a tap in the room goes back to today's size there instead of putting a thing away, and a drag moves the view; the tray still works. Two taps on an empty spot switch between today's view and the whole room, and a pinch let go close to today's size settles on it.
+- Zoomed out, every thing in the room is drawn, not only those in today's view, and the floor carries on under the tray to the bottom of the screen.
+- Faces are left off things drawn smaller than 24 points, where they can't be read. A frame of the whole room costs about 3 ms on a computer, less than today's view.
+
+## 0.36.2 (2026-12-27)
+
+- Carrying a thing is easy: a free thing lifts the moment it's touched, and moving about 8 points picks it up, with no hold. It rides a little above the finger. Anywhere over the shelf counts for the basket nearest across, and the whole tray strip counts as the tray; whichever it would go to lights up while it's over it. Let go over the room, it goes back for free, and a carry let go near where it began counts as a tap.
+- A flick that only passes over the tray or a basket puts the thing back: it goes in only if the finger was slow or rested there.
+- A drag that starts anywhere else (a covered thing, furniture, the floor) moves the room, as do two fingers, wherever they land. About one drag in five that's meant to look around starts on a free thing; that one lifts it, and letting go puts it back.
+
+## 0.36.1 (2026-12-27)
+
+- Fixed: taps, drags and pinches in the room could stop working partway through a run. When the phone took a finger away (an edge swipe, a notification, a third finger), the room kept counting that finger as down, so every touch after it was taken for the second finger of a pinch. Now a cancelled finger is let go, the first finger of every new touch starts from nothing, and putting the app away lets go of every finger. A test throws long random runs of touches at the room (cancels, lifts that never arrive, up to five fingers) and checks that a tap, a drag and a pinch still work after each.
+
 ## 0.36.0 (2026-12-27)
 
 - Pinch to zoom in the room, up to twice today's view, around the fingers. One finger moves the zoomed view, and past its edge the room itself; a quick tap still puts away the thing under it, hold then drag still carries, and two taps on an empty spot go back to today's view. The baskets, the tray, the buttons and the update notice don't zoom. A pinch never taps, lifts or puts away anything: a second finger puts back whatever the first was carrying. The page itself never zooms. At today's view on a phone with 3 screen pixels to a point the pictures are already near their full detail, so twice in is drawn smooth, about as sharp as on an older phone; a frame costs no more zoomed in.
