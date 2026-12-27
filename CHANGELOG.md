@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.34.0 (2026-12-27)
+
+- Lookalikes in sorting runs: things that pass for a kind of another basket at a glance, each with one giveaway and its own name when held. Ten, drawn by the art side: the coloured pencil among the birthday candles, a tomato pincushion, a big button, a ball of yarn, a ping-pong ball, a yo-yo, a bouncy ball, a felt toy cupcake, a cheese sponge and a party blower. Three new categories hold them with plain members of their own: Crafts & sewing (with a thimble and a cotton reel), Toys & games, and Party things (birthday candles, party hats); the cheese sponge goes with Cloths & sponges. A wrong guess goes to the tray, as any wrong pick does.
+- New runs use the art side's lookalike plans (the fourth set of turned plans): party things and pencils in places of their own, plan b's two floor pans moved off the jar and peach. Other lookalikes take a twin's place as the room is built: about 3% of a stop at workload 0, 1% more a point, at most 12%, counting the ones the plans place. The new categories come as baskets of two from 8% of the room on, kept off the shelf while their twins' baskets are up. Look-alikes adds 3% more, a little mess, and its point of workload again.
+- A lookalike wears its twin's face at the twin's odds, where the art drew one on its own picture. When one lands in the tray, the basket it passed for glances at it and shakes its sign.
+- Pictures load in two goes: the title and a new run's Kitchen first (11.6 MB, was 24.6 MB), the other rooms, earlier plans and square-on Kitchen behind; a run that needs those waits for them. A picture that fails is tried once more; if it still can't be fetched (offline), or the pictures take over 25 seconds, the run is kept and you go back Home with a line saying so, so a run never opens with pieces missing or hangs. The offline copy starts once the first screen is up.
+- Fixed: an untouched run saved by an earlier version opened with that version's rules on Play, so a run made before 0.29.0 (by Play again, say) still had baskets wanting particular things, not categories, and one from 0.28 to 0.33 had older plans. Play now starts today's run in its place, as it already did when house rules changed. A run with something put away still goes on as it was; New run always gives category baskets.
+- Runs saved by 0.32 and 0.33 keep their own rooms (replayed from saves made by each version).
+
 ## 0.33.0 (2026-12-26)
 
 - The kawaii Kitchen: all 112 things, the room in its three plans (about 280 things each) and the keepsakes, from the art side, with the room and furniture drawn at 4x. The apron goes with Cloths & sponges.

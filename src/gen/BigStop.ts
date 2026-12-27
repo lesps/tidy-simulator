@@ -5,6 +5,7 @@ import { BIG_ROOM, buildTargetStop, planArea, planFor, QUICK_ROOM, TURNED_QUICK,
 import type { DifficultyProfile } from './DifficultyCurve';
 import type { CategoryBaskets, SceneStop } from './SceneStop';
 import { kitchenCategoryOf } from '../data/categories';
+import { LOOKALIKE_CATEGORIES, lookalikesFor } from '../data/lookalikes';
 import type { SpriteArt } from './SceneStop';
 
 /** Which room plan, and whether the smaller cut of it (Quick tidy). */
@@ -25,6 +26,8 @@ export const CATEGORY_BASKET = { least: 2, mid: 3, most: [6, 9] as const };
 /** The Kitchen's category baskets at a difficulty: bigger ones late in the room, and at harder stops. */
 export const kitchenCategories = (t: number): CategoryBaskets => ({
   of: (kind) => kitchenCategoryOf(kind) ?? kind,
+  late: LOOKALIKE_CATEGORIES,
+  twinOf: (kind) => (CATALOG.has(kind) ? CATALOG.get(kind).imitates : undefined),
   least: CATEGORY_BASKET.least,
   mid: CATEGORY_BASKET.mid,
   most: Math.round(CATEGORY_BASKET.most[0] + (CATEGORY_BASKET.most[1] - CATEGORY_BASKET.most[0]) * t),
@@ -39,7 +42,7 @@ export function buildBigStop(seed: string, profile: DifficultyProfile, artOf: (k
   const plan = shape.plan && set.plans[shape.plan] ? shape.plan : planFor(set, seed);
   const frame: readonly [number, number, number, { zoom: number; bottom: number; below: number; search: boolean; top?: number; leastShown?: number; floor?: number }] = shape.turned ? (shape.small ? TURNED_QUICK : TURNED_ROOM) : shape.small ? QUICK_ROOM : BIG_ROOM;
   const { target, art } = planArea(set, plan, ...frame);
-  return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k], ...(shape.categories ? { categories: kitchenCategories(profile.t) } : {}) });
+  return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k], ...(shape.categories ? { categories: kitchenCategories(profile.t), lookalikes: lookalikesFor(true, profile.lookalikes ?? 0) } : {}) });
 }
 
 /** What the page sends the worker that builds a big stop, and what comes back. */

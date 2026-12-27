@@ -9,8 +9,8 @@ import { COMBO, Scorer } from '../run/Scorer';
 import type { App } from './App';
 import { CATEGORY } from '../core/Basket';
 import { Motion } from '../render/Motion';
-import { categoryName } from '../data/catalog';
-import { KITCHEN_CATEGORIES, kitchenCategoryName } from '../data/categories';
+import { CATALOG, categoryName } from '../data/catalog';
+import { KITCHEN_CATEGORIES, kitchenCategoryName, kitchenCategoryOf } from '../data/categories';
 import { Ending, PlayMode, ToolId } from './PlayMode';
 import { RoomControls } from './RoomControls';
 import type { Extra } from './Doors';
@@ -590,6 +590,14 @@ export class GameScreen implements Screen {
         case 'toTray': {
           b.fly(kind, from, size, () => b.trayPoint(ev.itemId), L.trayItemSize, 0, `t${ev.itemId}`, () => sfx.park());
           b.faces?.follow(from, b.trayPoint(ev.itemId), FLIGHT_LAND);
+          // A lookalike: the basket it passed for glances at it and shakes its sign.
+          const twin = this.lookedFor(ev.itemId);
+          if (twin !== null) {
+            this.later(FLIGHT_LAND, () => {
+              b.faces?.shy(twin, b.trayPoint(ev.itemId));
+              b.shakeSign(twin);
+            });
+          }
           const tip = this.mode.tips?.[1];
           if (tip && this.tipsShown === 1) {
             this.tipsShown = 2;
@@ -880,6 +888,15 @@ export class GameScreen implements Screen {
     this.fx.clearWords();
     this.toast = null;
     if (!this.lost && !this.autoplay && !Motion.reduced) this.fx.confetti(VIEW_W);
+  }
+
+  /** The open basket a lookalike in the tray passes for (its twin's category), if one is up. */
+  private lookedFor(itemId: number): number | null {
+    const it = this.level.tray.contents().find((t) => t.itemId === itemId);
+    const twin = it && CATALOG.has(it.kind) ? CATALOG.get(it.kind).imitates : undefined;
+    if (!twin) return null;
+    const cat = `cat:${kitchenCategoryOf(twin)}`;
+    return this.level.queue.visible().find((bk) => bk.wants[0] === cat && !bk.isFull)?.id ?? null;
   }
 
   /** Until this time the board shakes a little (the tray spilled). */

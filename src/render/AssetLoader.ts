@@ -30,6 +30,19 @@ export interface SpriteInfo {
   face?: import('./Faces').FaceAnchor;
 }
 
+/**
+ * What the first screen and a new run need: everything but the other rooms' things and furniture, the
+ * earlier sets of turned plans (kept for old runs) and the square-on Kitchen's pieces. Those load after.
+ */
+export function neededFirst(_id: string, info: SpriteInfo): boolean {
+  const more = info as unknown as { room?: string; local?: boolean; view?: string };
+  const folder = info.file.split('/')[0];
+  if (more.local && more.view === 'turned') return false;
+  if (folder === 'angled') return false;
+  if ((folder === 'items' || folder === 'rooms' || folder === 'furniture') && more.room && more.room !== 'kitchen') return false;
+  return true;
+}
+
 export interface ArtManifest {
   version: number;
   items: Record<string, SpriteInfo>;
@@ -180,29 +193,64 @@ export class AssetLoader {
     private readonly catalog: ItemCatalog,
   ) {}
 
-  async load(): Promise<void> {
+  /** No picture is still on its way: false only while the later ones load behind the first screen. */
+  complete = true;
+  private rest: Promise<void> = Promise.resolve();
+  /** Pictures that couldn't be fetched (offline, or the download failed), by id: drawn as placeholders. */
+  readonly failed = new Set<string>();
+  /** Pictures left for after the first screen, by id. */
+  readonly later = new Set<string>();
+  private readonly listed = new Map<string, SpriteInfo>();
+
+  /**
+   * Loads the pictures `first` picks (all of them, by default) and resolves; the rest keep loading
+   * behind, and `whenAll` waits for them.
+   */
+  async load(first: (id: string, info: SpriteInfo) => boolean = () => true): Promise<void> {
     const manifest = await this.fetchManifest();
     const entries = manifest ? [...Object.entries(manifest.items), ...Object.entries(manifest.ui)] : [];
-    await Promise.all(
-      entries.map(async ([id, info]) => {
-        try {
-          const footprint = info.footprintRadius ?? Math.hypot(info.w, info.h) / 2;
-          let img: HTMLImageElement;
-          let density = 1;
-          try {
-            if (!info.fileHD) throw new Error('no HD art');
-            img = await this.loadImage(this.baseUrl + info.fileHD);
-            density = info.hdScale ?? img.naturalWidth / info.w;
-          } catch {
-            img = await this.loadImage(this.baseUrl + info.file);
-          }
-          this.sprites.set(id, new Sprite(id, img, info.w, info.h, info.anchor, footprint, density, info.bbox));
-          this.infos.set(id, info);
-        } catch {
-          /* falls back to a placeholder */
-        }
-      }),
-    );
+    for (const [id, info] of entries) this.listed.set(id, info);
+    const now = entries.filter(([id, info]) => first(id, info));
+    const later = entries.filter(([id, info]) => !first(id, info));
+    for (const [id] of later) this.later.add(id);
+    await Promise.all(now.map(([id, info]) => this.loadOne(id, info)));
+    this.complete = later.length === 0;
+    this.rest = Promise.all(later.map(([id, info]) => this.loadOne(id, info))).then(() => {
+      this.complete = true;
+    });
+  }
+
+  /** Resolves once every picture has come in or failed. */
+  whenAll(): Promise<void> {
+    return this.rest;
+  }
+
+  /** Tries the given pictures that failed once more; resolves with those still missing. */
+  async retry(ids: Iterable<string>): Promise<string[]> {
+    const again = [...ids].filter((id) => this.failed.has(id) && this.listed.has(id));
+    await Promise.all(again.map((id) => this.loadOne(id, this.listed.get(id)!)));
+    return again.filter((id) => this.failed.has(id));
+  }
+
+  private async loadOne(id: string, info: SpriteInfo): Promise<void> {
+    try {
+      const footprint = info.footprintRadius ?? Math.hypot(info.w, info.h) / 2;
+      let img: HTMLImageElement;
+      let density = 1;
+      try {
+        if (!info.fileHD) throw new Error('no HD art');
+        img = await this.loadImage(this.baseUrl + info.fileHD);
+        density = info.hdScale ?? img.naturalWidth / info.w;
+      } catch {
+        img = await this.loadImage(this.baseUrl + info.file);
+      }
+      this.sprites.set(id, new Sprite(id, img, info.w, info.h, info.anchor, footprint, density, info.bbox));
+      this.infos.set(id, info);
+      this.failed.delete(id);
+    } catch {
+      // Falls back to a placeholder; `retry` can try again.
+      this.failed.add(id);
+    }
   }
 
   /** The sprite for an item kind or ui id, never missing. */
@@ -234,7 +282,7 @@ export class AssetLoader {
     return this.sprites.has(id);
   }
 
-  private async fetchManifest(): Promise<ArtManifest | null> {
+  protected async fetchManifest(): Promise<ArtManifest | null> {
     try {
       const res = await fetch(this.baseUrl + 'manifest.json');
       return res.ok ? ((await res.json()) as ArtManifest) : null;
@@ -243,7 +291,7 @@ export class AssetLoader {
     }
   }
 
-  private loadImage(url: string): Promise<HTMLImageElement> {
+  protected loadImage(url: string): Promise<HTMLImageElement> {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);

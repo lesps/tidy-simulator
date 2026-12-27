@@ -13,6 +13,7 @@ import setData from './scenes/kitchen-angled-set.json';
 import turnedData from './scenes/kitchen-turned-set.json';
 import turnedFirst from './scenes/kitchen-turned-set-1.json';
 import turnedSecond from './scenes/kitchen-turned-set-2.json';
+import turnedThird from './scenes/kitchen-turned-set-3.json';
 
 const WHITE: [string, string, string] = ['#fffbf4', '#ece6dc', '#cfc7bd'];
 const HONEY: [string, string, string] = ['#f0c993', '#d29a62', '#a66d3f'];
@@ -73,14 +74,17 @@ export const PLAN_SIZES: Record<string, number> = (() => {
 /** The art side's Kitchen at the turned camera: its own set, plans and items drawn again for it. */
 export const KITCHEN_TURNED = turnedData as unknown as AngledSet;
 /** Which set of turned plans `KITCHEN_TURNED` is: new runs start on it. */
-export const TURNED_SET = 3;
+export const TURNED_SET = 4;
 /** The first turned plans (0.27), kept for runs started on them. */
 export const KITCHEN_TURNED_1 = turnedFirst as unknown as AngledSet;
 /** The second turned plans (0.28 to 0.32, before the kawaii Kitchen), kept for runs started on them. */
 export const KITCHEN_TURNED_2 = turnedSecond as unknown as AngledSet;
+/** The third turned plans (0.33, the kawaii Kitchen before lookalikes), kept for runs started on them. */
+export const KITCHEN_TURNED_3 = turnedThird as unknown as AngledSet;
+const EARLIER: Record<number, AngledSet> = { 2: KITCHEN_TURNED_2, 3: KITCHEN_TURNED_3 };
 /** The turned plans a run started on: the first unless it names a later set. */
-export const turnedSet = (set?: number): AngledSet => (set === TURNED_SET ? KITCHEN_TURNED : set === 2 ? KITCHEN_TURNED_2 : KITCHEN_TURNED_1);
-for (const data of [KITCHEN_TURNED, KITCHEN_TURNED_2, KITCHEN_TURNED_1])
+export const turnedSet = (set?: number): AngledSet => (set === TURNED_SET ? KITCHEN_TURNED : (set !== undefined && EARLIER[set]) || KITCHEN_TURNED_1);
+for (const data of [KITCHEN_TURNED, KITCHEN_TURNED_3, KITCHEN_TURNED_2, KITCHEN_TURNED_1])
   for (const p of Object.values(data.set)) for (const l of p.layers as { id: string; w: number; h: number; mask?: string }[]) if (l.mask) registerMask(l.id, l.w, l.h, l.mask);
 
 /** Things at the turned camera are drawn 15% bigger than in the square-on plans. */

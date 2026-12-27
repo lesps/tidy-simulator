@@ -3,7 +3,7 @@ import { ItemCatalog } from '../core/ItemCatalog';
 import { Level, ROOM_W } from '../core/Level';
 import { ROOM_INTENT } from '../data/intent';
 import { CATALOG } from '../data/catalog';
-import { BIG_AREA, KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES, TURNED_SET } from '../data/kitchenAngled';
+import { BIG_AREA, KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES, TURNED_SET, turnedSet } from '../data/kitchenAngled';
 import { type AngledArea } from '../gen/AngledStop';
 import { buildBigStop, type BigStopShape } from '../gen/BigStop';
 import { barColorOf, setStatusBar } from './StatusBar';
@@ -12,6 +12,10 @@ import type { SceneStop } from '../gen/SceneStop';
 
 /** The area played as the big angled room. */
 /** The Kitchen counter is the big angled room; `?flat` in the address plays it the old way. */
+/** Seconds an older run waits for its pictures before it goes Home (kept, to open again). */
+export const ART_WAIT = 25;
+/** The line shown for a moment before such a run goes Home. */
+export const ART_SORRY = 'Can’t fetch this run’s pictures. Try again online.';
 const angledOn = () => !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('flat'));
 import { RUN_ROOMS } from '../data/rooms';
 import { DifficultyCurve } from '../gen/DifficultyCurve';
@@ -151,6 +155,14 @@ export class App {
   private openFromAddress(): boolean {
     const q = new URLSearchParams(location.search);
     if (!q.has('demo')) return false;
+    if (!this.assets.complete) {
+      this.loading = 'Making a mess…';
+      void this.assets.whenAll().then(() => {
+        this.loading = null;
+        this.openFromAddress();
+      });
+      return true;
+    }
     const room = RUN_ROOMS.find((r) => r.id === q.get('demo')) ?? RUN_ROOMS[0]!;
     this.after('Making a mess…', () => {
       const seed = `demo:${outside.seed()}`;
@@ -287,10 +299,17 @@ export class App {
   enter(window: Point, fresh = false): void {
     this.openFrom = window;
     this.zoomIn = true;
-    // A run nothing was put away in gives way when the rules were changed since it was made.
+    // A run nothing was put away in gives way when the rules were changed since it was made: house rules,
+    // or the game's own (category baskets, today's plans), so an untouched run saved by an earlier version
+    // never carries its rules forward.
     const s = this.run?.state;
     const m = this.meta.data;
-    const changed = !!s?.fresh && JSON.stringify([s.trinkets, s.perk, s.spring ?? 0]) !== JSON.stringify([m.equipped, m.perk, s.gentle ? 0 : m.springOn]);
+    const next = this.nextSetup();
+    const own = (r: { turned?: boolean; turnedSet?: number; sorting?: boolean }) => [!!r.turned, r.turned ? (r.turnedSet ?? 1) : 0, !!r.sorting];
+    const changed =
+      !!s?.fresh &&
+      (JSON.stringify([s.trinkets, s.perk, s.spring ?? 0]) !== JSON.stringify([m.equipped, m.perk, s.gentle ? 0 : m.springOn]) ||
+        JSON.stringify(own(s)) !== JSON.stringify(own(next)));
     if (this.run && !fresh && !changed) this.openRun();
     else this.startRun();
   }
@@ -427,10 +446,53 @@ export class App {
     this.openRun();
   }
 
+  /**
+   * The pictures this run draws that load after the first screen: an older run's turned plans, or for a
+   * room or camera other than today's big Kitchen, everything that loads later.
+   */
+  private artOf(run: Run): string[] {
+    if (run.onlyBig && run.state.turned) {
+      if (run.state.turnedSet === TURNED_SET) return [];
+      const set = turnedSet(run.state.turnedSet);
+      const ids = [...Object.values(set.plans).map((p) => p.room.id), ...Object.values(set.set).flatMap((p) => (p.layers as { id: string }[]).map((l) => l.id))];
+      return ids.filter((id) => this.assets.later.has(id));
+    }
+    return [...this.assets.later];
+  }
+
+  /**
+   * Runs `go` once this run's pictures are in, with the loading line up meanwhile. A picture that failed
+   * is tried once more; if any is still missing, or the pictures take longer than `ART_WAIT`, it says so
+   * for a moment and goes Home instead (the run is kept, to open again later), so a run never opens with pieces missing and
+   * the wait always ends.
+   */
+  private withArt(run: Run, go: () => void): boolean {
+    const ids = this.artOf(run);
+    const missing = () => ids.filter((id) => this.assets.failed.has(id));
+    if (!ids.length || (this.assets.complete && !missing().length)) return false;
+    this.loading = 'Making a mess…';
+    const stop = new Promise<'late'>((r) => setTimeout(() => r('late'), ART_WAIT * 1000));
+    void Promise.race([this.assets.whenAll().then(async () => (missing().length ? ((await this.assets.retry(missing())).length ? 'missing' : 'ok') : 'ok')), stop]).then((how) => {
+      if (this.run !== run) return;
+      if (how === 'ok') {
+        this.loading = null;
+        return go();
+      }
+      this.loading = ART_SORRY;
+      setTimeout(() => {
+        if (this.loading !== ART_SORRY) return;
+        this.loading = null;
+        this.home();
+      }, 2500);
+    });
+    return true;
+  }
+
   /** The run's map, shop or ending, or straight back into the level in progress. */
   openRun(): void {
     const run = this.run;
     if (!run) return this.home();
+    if (this.withArt(run, () => this.openRun())) return;
     const s = run.state;
     if (s.status === 'won' || s.status === 'lost') {
       this.finishRun();
@@ -529,6 +591,7 @@ export class App {
   playStop(): void {
     const run = this.run;
     if (!run || run.state.status !== 'map') return;
+    if (this.withArt(run, () => this.playStop())) return;
     if (this.angledOf(run.area)) {
       // The big room takes a few seconds: the loading screen keeps moving while a worker builds it.
       this.loading = '';

@@ -185,7 +185,7 @@ function drawnBox(path: string, k: number): [number, number, number, number] {
 }
 
 /** Which set of turned plans the art folder holds now: the first (0.27) is kept beside it, as local art. */
-export const TURNED_SET_SYNCED = 3;
+export const TURNED_SET_SYNCED = 4;
 
 /** The id a turned item's drawing goes by: `turned_` and its kind. */
 export const turnedLook = (kind: string) => `turned_${kind}`;
@@ -196,7 +196,7 @@ export const turnedLook = (kind: string) => `turned_${kind}`;
  * at the turned camera as their own sprites (`turned_<kind>`), with each slot of one saying which
  * sprite it shows and at what size, so it is drawn at the plain sprite's scale.
  */
-export function syncTurnedSet(src: string, dest = resolve('public/art'), version = TURNED_SET_SYNCED): number {
+export function syncTurnedSet(src: string, dest = resolve('public/art'), version = TURNED_SET_SYNCED, plansFile?: string): number {
   const art = JSON.parse(readFileSync(join(src, 'manifest.json'), 'utf8'));
   const room = art.turned?.kitchen;
   if (!room) return 0;
@@ -231,7 +231,8 @@ export function syncTurnedSet(src: string, dest = resolve('public/art'), version
     ]),
   );
   type PlanIn = { name: string; room: { file: string; hdScale: number; w: number; h: number; topLeft: [number, number] }; pieces: Record<string, { set?: string; x: number; y: number; rank?: Record<string, number> }> };
-  const slotFile = JSON.parse(readFileSync(join(src, room.plansFile), 'utf8'));
+  // The lookalike release takes the art's copy of the plans with party things and the pencil in (`TURNED_PLANS`).
+  const slotFile = JSON.parse(readFileSync(join(src, plansFile ?? room.plansFile), 'utf8'));
   const backWall = new Map((slotFile.plans as { key: string; backWall: number }[]).map((p) => [p.key, p.backWall]));
   const plans = Object.fromEntries(
     Object.entries(room.plans as Record<string, PlanIn>).map(([key, p]) => {
