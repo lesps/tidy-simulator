@@ -5,6 +5,7 @@ import { BIG_ROOM, buildTargetStop, planArea, planFor, QUICK_ROOM, TURNED_QUICK,
 import type { DifficultyProfile } from './DifficultyCurve';
 import type { CategoryBaskets, SceneStop } from './SceneStop';
 import { kitchenCategoryOf } from '../data/categories';
+import { singlesOf } from './AngledStop';
 import { LOOKALIKE_CATEGORIES, lookalikesFor } from '../data/lookalikes';
 import type { SpriteArt } from './SceneStop';
 
@@ -18,6 +19,8 @@ export interface BigStopShape {
   set?: number;
   /** Baskets ask for a category and a number (runs started from 0.29 on), not three kinds. */
   categories?: boolean;
+  /** Each drawn stack's place holds one thing of its kind (runs from 0.35 on), not a stack of three. */
+  singles?: boolean;
 }
 
 /** The smallest category basket, and the largest by the end of the room at the gentlest and hardest stops. */
@@ -41,7 +44,8 @@ export function buildBigStop(seed: string, profile: DifficultyProfile, artOf: (k
   const set = shape.turned ? turnedSet(shape.set) : KITCHEN_SET;
   const plan = shape.plan && set.plans[shape.plan] ? shape.plan : planFor(set, seed);
   const frame: readonly [number, number, number, { zoom: number; bottom: number; below: number; search: boolean; top?: number; leastShown?: number; floor?: number }] = shape.turned ? (shape.small ? TURNED_QUICK : TURNED_ROOM) : shape.small ? QUICK_ROOM : BIG_ROOM;
-  const { target, art } = planArea(set, plan, ...frame);
+  const area = planArea(set, plan, ...frame);
+  const { target, art } = shape.singles ? singlesOf(area.target, area.art) : area;
   return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k], ...(shape.categories ? { categories: kitchenCategories(profile.t), lookalikes: lookalikesFor(true, profile.lookalikes ?? 0) } : {}) });
 }
 

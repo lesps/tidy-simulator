@@ -117,6 +117,8 @@ export interface RunState {
   turnedSet?: number;
   /** Its baskets ask for a category and a number (runs from 0.29 on); older runs keep baskets of kinds to the end. */
   sorting?: boolean;
+  /** A drawn stack's place holds one thing of its kind, not a stack of three (runs from 0.35 on). */
+  singles?: boolean;
 }
 
 export interface RunSetup {
@@ -140,6 +142,8 @@ export interface RunSetup {
   turnedSet?: number;
   /** Baskets ask for a category and a number. */
   sorting?: boolean;
+  /** No stacks of three: each drawn stack's place holds one thing. */
+  singles?: boolean;
 }
 
 /** A big room is as long as this many short stops; a run with one has that many fewer rows less one. */
@@ -220,6 +224,7 @@ export class Run {
       ...(only && config.stops < BASE_STOPS ? { small: true } : {}),
       ...(only && s.turned ? { turned: true, ...(s.turnedSet ? { turnedSet: s.turnedSet } : {}) } : {}),
       ...(only && s.turned && s.sorting ? { sorting: true } : {}),
+      ...(only && s.turned && s.singles ? { singles: true } : {}),
     });
   }
 
@@ -267,6 +272,7 @@ export class Run {
       ...(s.turned === true ? { turned: true } : {}),
       ...(s.turned === true && typeof s.turnedSet === 'number' && s.turnedSet > 1 ? { turnedSet: Math.floor(s.turnedSet) } : {}),
       ...(s.turned === true && s.sorting === true ? { sorting: true } : {}),
+      ...(s.turned === true && s.singles === true ? { singles: true } : {}),
     };
     if (state.level) {
       // Before 0.23.1, what was bought at a break never reached the room in progress. In a run's first big
