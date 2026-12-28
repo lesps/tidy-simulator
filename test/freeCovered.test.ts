@@ -51,8 +51,18 @@ function frame(g: Any, n = 1, step = 0.1): void {
     g.draw(ctx);
   }
 }
-/** A covered thing in reach of a finger, and where a tap lands on it. */
+/** A covered thing in reach of a finger, and where a tap lands on it. A calm room may have none where it opens: then the view moves along to one. */
 function covered(g: Any): { id: number; at: { x: number; y: number }; on: number[] } {
+  const { camX, camY } = g.board;
+  for (const [x, y] of [[camX, camY], ...[0, 0.5, 1].flatMap((fy) => [0, 0.25, 0.5, 0.75, 1].map((fx) => [fx * g.board.maxCam, fy * g.board.maxCamY]))]) {
+    g.board.camX = x;
+    g.board.camY = y;
+    const hit = coveredHere(g);
+    if (hit) return hit;
+  }
+  throw new Error('nothing covered in reach');
+}
+function coveredHere(g: Any): { id: number; at: { x: number; y: number }; on: number[] } | null {
   for (const it of g.level.pile.items()) {
     if (it.hidden || g.level.pile.isFree(it.id)) continue;
     const at = g.board.itemPoint(it);
@@ -60,7 +70,7 @@ function covered(g: Any): { id: number; at: { x: number; y: number }; on: number
     const t = g.board.targetAt(at);
     if (t?.type === 'item' && t.id === it.id) return { id: it.id, at, on: g.level.pile.blockersOf(it.id).map((b: Any) => b.id) };
   }
-  throw new Error('nothing covered in reach');
+  return null;
 }
 
 describe('the glow round free things', () => {
