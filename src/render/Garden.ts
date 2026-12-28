@@ -7,7 +7,6 @@ import { GARDEN, seedById } from '../data/garden';
 import { Brush, CottageView, GARDEN_VIEW, letterbox, STEP } from './Cottage';
 import { drawBloom, drawPatch, drawPiece, PIECE } from './GardenArt';
 import { Insets, Point, VIEW_W } from './Layout';
-import { line } from './Paint';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -157,13 +156,6 @@ export class Garden {
     // Each a hair over the next, so no line shows between them.
     for (let y = PATH_FROM + Math.max(0, Math.floor((top - PATH_FROM) / REPEAT)) * REPEAT; y < bottom; y += REPEAT) ctx.drawImage(tile.canvas, tile.x, y, tile.w, tile.h + 0.4);
     ctx.restore();
-    if (top < LAWN_TOP) {
-      // The cottage's own path narrows on its right just before the gate: here it stays as wide as this one.
-      const x = pathAt(PATH_FROM) + PATH_HALF;
-      ctx.fillStyle = PATH;
-      ctx.fillRect(x - 5.5, 250, 5.5, 11.5);
-      line(ctx, [[x, 250], [x, 261.5]], 1, PATH_EDGE);
-    }
     ctx.save();
     if (top < 380) {
       // By the fence it's the colour of the hill the cottage stands on.

@@ -538,7 +538,8 @@ export function letterbox(b: Brush): void {
 }
 
 function drawGarden(b: Brush, l: number, r: number): void {
-  b.shape('M160 512H200C204 530 226 540 222 562C218 586 196 600 206 640C212 664 216 690 222 760H126C134 690 132 660 140 636C150 606 172 590 172 568C172 546 156 534 160 512Z', '#fdebd3', '#d9b79b', 1.3);
+  // It passes the gate straight down, where the garden's own path takes over from it (PATH_FROM in Garden.ts).
+  b.shape('M160 512H200C203 531 222 546 222 573C222 596 198 606 206 640C212 664 216 690 222 760H126C134 690 132 660 140 636C150 606 172 597 172 573C172 548 158 533 160 512Z', '#fdebd3', '#d9b79b', 1.3);
   for (const [x, y, rx, ry] of [[182, 524, 9, 3.4], [196, 543, 10, 4], [190, 562, 12, 4.6], [204, 574, 8, 3.4], [180, 588, 12, 5], [186, 610, 12, 5.4], [160, 617, 11, 5]] as const) b.disc(x, y, rx, '#f3d7ba', null, 0, ry);
   bush(b, 66, 511, 0.86, '#fff');
   bush(b, 238, 512, 0.72, '#ffb3c4');
