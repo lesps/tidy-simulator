@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.43.0 (2026-12-27)
 
 - New runs play in a Kitchen dealt from a deck of 174 scenes, so no two are the same: another day, other scenes, and nothing where it was in the last few rooms. What lay on the floor, the tops and the hob stays away for at least three runs, a cupboard shelf for two, and big or bright things (carrots, a watermelon) turn up in at most one run of three. Runs already under way keep their room.
 - About half as much to put away in an ordinary run (about 132 things, from 274), with the shop open twice on the way. A first run is calm: about 60 things in one go. Three baskets show and the tray holds 5, as before, and an ordinary run is easy (99% in the sim).
