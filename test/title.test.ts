@@ -124,8 +124,11 @@ describe('the charm drawer', () => {
     frame(app, 5);
     return { app, store, d: () => app.screen.doors.drawer };
   };
-  // Pegs run three to a row, in the order of the rules: Long lease, Quick tidy, Small tray, Narrow counter.
-  const peg = (app: Any, i: number) => tap(app, 153 + ((i % 3) - 1) * 92, 146 + Math.floor(i / 3) * 98);
+  // Pegs run three to a row, in the order of the rules: Long lease, Quick tidy, Small tray.
+  const peg = (app: Any, i: number) => {
+    const at = app.screen.doors.drawer.peg(i);
+    tap(app, at.x, at.y);
+  };
 
   it('hangs a charm with a tap, takes it off with another, and swaps when the rail is full', async () => {
     const { app } = await open();
@@ -137,49 +140,31 @@ describe('the charm drawer', () => {
     expect(app.meta.data.equipped).toEqual([]);
   });
 
-  it('only buys on a second tap, on the price', async () => {
-    const { app } = await open(3);
-    const deep = 4;
-    peg(app, deep);
-    expect(app.meta.points).toBe(3);
-    expect(app.meta.trinkets).not.toContain('deep_clean');
-    tap(app, 153, 459);
-    expect(app.meta.points).toBe(2);
-    expect(app.meta.trinkets).toContain('deep_clean');
-    peg(app, deep);
-    expect(app.meta.data.equipped).toEqual(['deep_clean']);
+  it('holds the charms owned and nothing for sale: more grow on the upgrade tree', async () => {
+    const { app, d } = await open(30);
+    expect(d().charms).toEqual(['long_lease', 'quick_tidy', 'small_tray']);
+    expect(d().hooks).toBe(1);
+    app.meta.grow('deep_clean');
+    app.meta.grow('hooks');
+    frame(app);
+    expect(d().charms).toContain('deep_clean');
+    expect(d().hooks).toBe(2);
+    const spent = app.meta.spent;
+    for (let i = 0; i < 4; i++) peg(app, i);
+    expect(app.meta.spent).toBe(spent);
   });
 
-  it('never buys what there are too few keepsakes for, or what needs another first', async () => {
-    const { app } = await open(1);
-    peg(app, 8);
-    tap(app, 153, 459);
-    peg(app, 3);
-    tap(app, 153, 459);
-    expect(app.meta.points).toBe(1);
-    expect(app.meta.data.bought).toEqual([]);
-  });
-
-  it('sells the next hook, the head starts and spring cleaning', async () => {
-    const { app } = await open(12);
-    tap(app, 199, 66);
-    tap(app, 153, 459);
-    expect(app.meta.slots).toBe(2);
-    tap(app, 61, 562);
-    tap(app, 153, 459);
-    expect(app.meta.perks).toEqual(['pocket_change']);
-    tap(app, 61, 562);
-    expect(app.meta.data.perk).toBe('pocket_change');
-    tap(app, 61, 562);
-    expect(app.meta.data.perk).toBeNull();
-    tap(app, 128, 506);
-    tap(app, 153, 459);
-    expect(app.meta.data.springOn).toBe(1);
-    tap(app, 36, 506);
-    expect(app.meta.data.springOn).toBe(0);
-    tap(app, 128, 506);
-    expect(app.meta.data.springOn).toBe(1);
-    expect(app.meta.points).toBe(12 - 2 - 1 - 3);
+  it('room for every charm and hook there can be, a finger apart', async () => {
+    const { app, d } = await open();
+    const { TREE } = await import('../src/data/tree');
+    app.meta.data.tree = Object.fromEntries(TREE.map((n) => [n.id, n.levels.length]));
+    frame(app);
+    const at = d().charms.map((_: string, i: number) => d().peg(i));
+    expect(at.length).toBe(7);
+    for (const a of at) for (const b of at) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(80);
+    for (let i = 0; i < 7; i++) peg(app, i);
+    expect(app.meta.data.equipped.length).toBe(5);
+    for (let i = 1; i < 5; i++) expect(d().hookX(i) - d().hookX(i - 1)).toBeGreaterThanOrEqual(47);
   });
 
   it('closes on a tap outside it, and opens again after the app is closed on it', async () => {
@@ -214,7 +199,8 @@ describe('how a run ends', () => {
     expect(store.load('run')).toBeNull();
     expect(app.meta.data.records).toMatchObject({ runs: 1, runsWon: 1 });
     expect(app.meta.points - before).toBe(app.screen.ending.keepsakes);
-    expect(app.screen.ending.keepsakes).toBeGreaterThan(1);
+    // Nothing was played here, so only the last part counts.
+    expect(app.screen.ending.keepsakes).toBe(1);
     go(app);
     await settle();
     expect(app.run).toBeTruthy();
@@ -240,6 +226,28 @@ describe('how a run ends', () => {
     go(app);
     await settle();
     expect(app.canGoBack).toBe(false);
+  }, 60000);
+
+  it('a lost room still pays for its parts, and says so', async () => {
+    const { app } = await room(0);
+    app.firstMove();
+    app.run.state.parts = 2;
+    end(app, 'lost');
+    expect(app.meta.points).toBe(2);
+    expect(app.screen.ending.keepsakes).toBe(2);
+  }, 60000);
+
+  it('a lost room with the Broom waits for it, once', async () => {
+    const { app } = await room(0);
+    app.firstMove();
+    app.run.state.tree = { broom: 1 };
+    app.run.state.lives = 1;
+    end(app, 'lost');
+    const [save] = app.screen.end.host.saves;
+    expect(save.label).toBe('Broom');
+    save.run();
+    expect(app.run.state.lives).toBe(0);
+    expect(app.screen.end).toBeNull();
   }, 60000);
 
   it('a lost room with a Second chance in hand waits for it, even after New run', async () => {

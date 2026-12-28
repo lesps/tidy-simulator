@@ -120,9 +120,9 @@ describe('progress saves', () => {
 
   it('meta drops ids this version does not know and keeps the rest', () => {
     const store = new MemoryStore();
-    store.save('meta', JSON.stringify({ version: 1, bought: ['slot_2', 'from_the_future'], found: ['apple', 'apple'], keepsakes: ['kitchen:counter@0'], sound: false }));
+    store.save('meta', JSON.stringify({ version: 1, bought: ['room_living_room', 'from_the_future'], found: ['apple', 'apple'], keepsakes: ['kitchen:counter@0'], sound: false }));
     const m = new Meta(store);
-    expect(m.data.bought).toEqual(['slot_2']);
+    expect(m.data.bought).toEqual(['room_living_room']);
     expect(m.data.found).toEqual(['apple']);
     expect(m.data.sound).toBe(false);
   });

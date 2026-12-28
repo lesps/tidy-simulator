@@ -3,18 +3,20 @@ import { describe, expect, it } from 'vitest';
 import { PERKS } from '../src/data/perks';
 import { PLAN } from '../src/data/plan';
 import { TOOLS } from '../src/data/tools';
+import { TREE } from '../src/data/tree';
 import { TRINKETS } from '../src/data/trinkets';
 
 /** Words from other games' jargon that don't belong in a cozy tidying game's text. */
 const OFF_THEME = /\bheat\b|\bhotter\b|trinket|\bworn\b|\bwear\b/i;
 
 describe('words players see', () => {
-  it('house rules, tools, perks and the house plan speak of workload and house rules, not heat or trinkets', () => {
+  it('house rules, tools, perks, the house plan and the upgrade tree speak of workload and house rules, not heat or trinkets', () => {
     const texts = [
-      ...TRINKETS.flatMap((t) => [t.name, t.blurb]),
+      ...TRINKETS.flatMap((t) => [t.name, t.blurb, t.short ?? '']),
       ...PERKS.flatMap((p) => [p.name, p.blurb]),
       ...TOOLS.flatMap((t) => [t.name, t.blurb]),
-      ...PLAN.flatMap((n) => [n.name, n.blurb, n.branch, n.feat?.label ?? '']),
+      ...PLAN.flatMap((n) => [n.name, n.blurb, n.branch]),
+      ...TREE.flatMap((n) => [n.name, ...n.levels.map((l) => l.says)]),
     ];
     for (const s of texts) expect(s, s).not.toMatch(OFF_THEME);
   });

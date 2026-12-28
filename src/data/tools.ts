@@ -44,7 +44,8 @@ export const TOOLS: readonly ToolDef[] = [
   { id: 'overtime', name: 'Overtime', short: '+1 coin for each point of workload', blurb: '+1 coin a stop for every point of workload.', kind: 'passive', rarity: 'rare', basePrice: 7, max: 1, icon: 'tool_overtime', pairs: ['elbow_grease', 'small_tray', 'narrow_counter', 'quick_tidy'] },
 ];
 
-export const STARTER_TOOLS = ['undo', 'magnifier', 'peek', 'second_chance', 'bigger_tray', 'pack_rat', 'matching_set', 'elbow_grease'];
+/** What the shop can offer. The tools that only made coins are out of it, and stay above for runs from before the upgrade tree. */
+export const SHOP_STOCK = ['undo', 'magnifier', 'peek', 'second_chance', 'bigger_tray', 'wider_counter', 'clean_streak'];
 
 export const toolById = (id: string) => TOOLS.find((t) => t.id === id);
 

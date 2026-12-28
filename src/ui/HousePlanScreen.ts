@@ -2,7 +2,7 @@ import { roomPieces, spriteId, StyleId } from '../data/furniture';
 import { planById, PlanNode } from '../data/plan';
 import { RUN_ROOMS } from '../data/rooms';
 import { BuyCheck } from '../meta/Meta';
-import { iconFor, Icons, workloadIcon } from '../render/Icons';
+import { iconFor, Icons } from '../render/Icons';
 import { VIEW_W } from '../render/Layout';
 import type { App } from './App';
 import { Button, QUIET } from './Button';
@@ -14,10 +14,10 @@ const W = VIEW_W - 32;
 const ROW = 64;
 const LINE = 15;
 const GET_W = 66;
-const INTRO = 'Earn them with 3 stars at a run stop. A heavier workload earns more, and finishing a run gives one.';
-const BRANCHES: PlanNode['branch'][] = ['Rooms', 'Furniture', 'House rules', 'Tools', 'Perks', 'Spring cleaning'];
+const INTRO = 'Every stop you finish earns one, and a finished run earns its workload too.';
+const BRANCHES: PlanNode['branch'][] = ['Rooms', 'Furniture'];
 
-/** Everything keepsakes can buy, as a list: for runs of short stops (`?flat`), where rooms and furniture are for sale too. */
+/** Rooms and furniture styles as a list, for runs of short stops (`?flat`). */
 export class HousePlanScreen extends MenuScreen {
   private items: ({ y: number; h: number; node: PlanNode; check: BuyCheck; lines: string[]; noteBelow: boolean } | { y: number; label: string })[] = [];
 
@@ -34,8 +34,6 @@ export class HousePlanScreen extends MenuScreen {
         return 'Coming soon';
       case 'locked':
         return `Needs ${n.requires.map((r) => planById(r)?.name ?? r).join(', ')}`;
-      case 'feat':
-        return n.feat!.label;
       default:
         return '';
     }
@@ -65,9 +63,9 @@ export class HousePlanScreen extends MenuScreen {
     return label ? `${label} furniture for this room. Looks only.` : n.blurb;
   }
 
-  private iconOf(n: PlanNode): string | null {
+  private iconOf(n: PlanNode): string {
     const u = n.unlock;
-    return u.type === 'room' ? iconFor('emblem', u.id) : u.type === 'style' ? iconFor('emblem', u.room) : u.type === 'trinket' ? iconFor('trinket', u.id) : u.type === 'tool' ? iconFor('tool', u.id) : u.type === 'slot' ? 'ui_trinket_slot' : u.type === 'spring' ? workloadIcon(1) : null;
+    return iconFor('emblem', u.type === 'room' ? u.id : u.room);
   }
 
   protected layout(): void {
@@ -119,7 +117,7 @@ export class HousePlanScreen extends MenuScreen {
   private introH = 128;
 
   private dim(c: BuyCheck): boolean {
-    return c === 'soon' || c === 'locked' || c === 'feat';
+    return c === 'soon' || c === 'locked';
   }
 
   protected drawContent(ctx: CanvasRenderingContext2D): void {

@@ -195,6 +195,7 @@ export class GameScreen implements Screen {
       sound: () => app.sfx.enabled,
       toggleSound: () => (app.sfx.enabled = app.meta.toggleSound()),
       gear: () => mode.gear?.() ?? [],
+      coming: () => (mode.showsNext ? this.coming() : []),
       notice: () => app.notice,
       update: () => app.updateNow(),
     });
@@ -204,6 +205,11 @@ export class GameScreen implements Screen {
     // One picked up past a break it hasn't taken takes it now.
     else if (this.mode.partDone && this.level.partsDone > (this.mode.breaksTaken ?? 0)) this.takeBreak(this.level.partsDone);
     this.persist();
+  }
+
+  /** The signs of the baskets that can slide in next, the likeliest first: two at the most. */
+  private coming(): string[] {
+    return this.level.queue.next().flatMap((b) => (b.category !== undefined ? [this.board.signOf(b.category)] : [])).slice(0, 2);
   }
 
   /** Saves where the level stands, so closing the app mid-move loses nothing. */
@@ -1146,7 +1152,7 @@ export class GameScreen implements Screen {
       const it = this.level.pile.get(id);
       if (it) this.fx.sparkle(this.board.itemPoint(it), 4);
     }
-    this.say(life ? 'Second wind! The tray went back, and this part starts over.' : 'Second chance! The tray went back on the pile.');
+    this.say(life ? `${this.mode.spare?.name ?? 'Second wind'}! The tray went back, and this part starts over.` : 'Second chance! The tray went back on the pile.');
     this.end = null;
     this.ending = null;
     this.doneAt = null;
@@ -1218,7 +1224,7 @@ export class GameScreen implements Screen {
   private openEnd(): void {
     const saves: Extra[] = [];
     if (this.lost && !this.autoplay) {
-      if (this.mode.canCarryOn) saves.push({ label: 'Second wind', icon: 'trinket_second_wind', run: () => this.rescue(true) });
+      if (this.mode.canCarryOn) saves.push({ label: this.mode.spare?.name ?? 'Second wind', icon: this.mode.spare?.icon ?? 'trinket_second_wind', run: () => this.rescue(true) });
       else if (this.mode.canRescue()) saves.push({ label: 'Second chance', icon: 'tool_second_chance', run: () => this.rescue() });
       if (this.session.canUndo) saves.push({ label: 'Undo', icon: 'tool_undo', count: this.session.undos, run: () => this.undo() });
       this.ending ??= this.mode.lose(saves.length > 0);

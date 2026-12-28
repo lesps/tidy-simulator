@@ -1,14 +1,11 @@
-import { PERKS, perkById } from '../data/perks';
-import { Feat, PLAN, planById, PlanNode } from '../data/plan';
-import { TRINKETS, trinketById } from '../data/trinkets';
-import { iconFor, perkIcon, workloadIcon, workloadText } from '../render/Icons';
+import { trinketById } from '../data/trinkets';
+import { iconFor } from '../render/Icons';
 import { FRAME_H, Insets, Point } from '../render/Layout';
 import { Motion } from '../render/Motion';
-import { disc, INK, line, paper, pill, PINK, plank, shade, SOFT, softShadow, WHITE } from '../render/Paint';
-import { coinMultiplier, heatOf } from '../run/Modifier';
+import { INK, line, pill, plank, shade, SOFT, softShadow, WHITE } from '../render/Paint';
+import { workloadOf } from '../run/Modifier';
 import { modsOf } from '../run/Run';
 import type { App } from './App';
-import { keepsakeTag } from './Doors';
 import { dimAll } from './RoomControls';
 import { Text } from './Text';
 
@@ -18,20 +15,16 @@ const W = 306;
 const CX = W / 2;
 const RAIL = 14;
 const HOOK = RAIL + 52;
-/** Pegs, three across: a fourth row only fits closer together. */
-const ROWS = Math.ceil(TRINKETS.length / 3);
-const PEGS = { y: ROWS > 3 ? 134 : 146, gx: 92, gy: ROWS > 3 ? 79 : 98 };
-const SAY = 428;
-const BUY = { y: 443, h: 32 };
-const LOAD = 506;
-const PERK_Y = 562;
+/** Pegs, three across, in the middle of the board. */
+const BOARD = { top: 128, bottom: 462 };
+const PEGS = { gx: 92, gy: 102 };
+const SAY = 498;
+const LOAD = 560;
 const GO = { x: 22, y: 624, w: W - 44, h: 60 };
 const OPEN_TIME = 0.26;
 const CLOSE_TIME = 0.2;
 const HOP = 0.3;
 const SWING = 0.8;
-/** Hooks the rail can ever have. */
-const MOST = 4;
 const HOOK_WOOD = '#b98268';
 
 export interface DrawerHost {
@@ -41,14 +34,14 @@ export interface DrawerHost {
 }
 
 /** A thing on the pegboard or the rail that can be touched. */
-type Spot = { type: 'charm' | 'perk'; id: string } | { type: 'slot' | 'less' | 'more' | 'buy' | 'go' | 'away' | 'board' };
+type Spot = { type: 'charm'; id: string } | { type: 'go' | 'away' | 'board' };
 const same = (a: Spot | null, b: Spot | null) => !!a && !!b && a.type === b.type && (a as { id?: string }).id === (b as { id?: string }).id;
 
 /**
- * House rules as charms on hooks, in a drawer from the left edge. A tap hangs a charm on the rail and
- * another takes it off; a full rail swaps with the last one hung, so nothing is ever refused. Charms,
- * hooks, head starts and spring cleaning still to be had are bought here, where they're used: a tap says
- * what one does and shows its price, and a second tap on the price buys it, since keepsakes don't come back.
+ * The charms owned, on hooks, in a drawer from the left edge. A tap hangs a charm on the rail and another
+ * takes it off; a full rail swaps with the last one hung, so nothing is ever refused. The line in the
+ * middle says what the last one touched does, and under it is what they add up to: workload, and the
+ * keepsakes a finished Kitchen pays for it. More charms and hooks grow on the upgrade tree.
  */
 export class CharmDrawer {
   private now = 0;
@@ -57,7 +50,7 @@ export class CharmDrawer {
   private pressed: Spot | null = null;
   private from: Point | null = null;
   /** What the line in the middle speaks of. */
-  private about: Spot | null = null;
+  private about: string | null = null;
   /** When each charm was last hung, for its hop and swing. */
   private readonly hung = new Map<string, number>();
 
@@ -65,8 +58,7 @@ export class CharmDrawer {
     private readonly app: App,
     private readonly host: DrawerHost,
   ) {
-    const first = app.meta.data.equipped[0];
-    if (first) this.about = { type: 'charm', id: first };
+    this.about = app.meta.data.equipped[0] ?? null;
   }
 
   get gone(): boolean {
@@ -93,9 +85,12 @@ export class CharmDrawer {
 
   // ---- where things are ----
 
-  /** Hooks on the rail: those owned, and the next one to be had. */
   private get hooks(): number {
-    return Math.min(MOST, this.app.meta.slots + 1);
+    return this.app.meta.slots;
+  }
+
+  private get charms(): string[] {
+    return this.app.meta.trinkets;
   }
 
   private hookX(i: number): number {
@@ -104,41 +99,12 @@ export class CharmDrawer {
   }
 
   private peg(i: number): Point {
+    const { charms } = this;
     // A row that isn't full hangs in the middle.
-    const across = Math.min(3, TRINKETS.length - Math.floor(i / 3) * 3);
-    return { x: CX + ((i % 3) - (across - 1) / 2) * PEGS.gx, y: PEGS.y + Math.floor(i / 3) * PEGS.gy };
-  }
-
-  private perkAt(i: number): Point {
-    return { x: CX + (i - (PERKS.length - 1) / 2) * PEGS.gx, y: PERK_Y };
-  }
-
-  // ---- what's for sale ----
-
-  private nodeOf(s: Spot | null): PlanNode | null {
-    const m = this.app.meta;
-    if (!s) return null;
-    if (s.type === 'charm') return m.trinkets.includes(s.id) ? null : (PLAN.find((n) => n.unlock.type === 'trinket' && n.unlock.id === s.id) ?? null);
-    if (s.type === 'perk') return m.perks.includes(s.id) ? null : (PLAN.find((n) => n.unlock.type === 'perk' && n.unlock.id === s.id) ?? null);
-    if (s.type === 'slot') return PLAN.find((n) => n.unlock.type === 'slot' && !m.isBought(n.id)) ?? null;
-    if (s.type === 'more') return m.springNode;
-    return null;
-  }
-
-  /** Why a thing can't be bought yet, in a few words; null when only keepsakes are short, or nothing is. */
-  private blocker(n: PlanNode): string | null {
-    const m = this.app.meta;
-    const c = m.check(n);
-    if (c === 'locked') return `${n.requires.map((r) => planById(r)).find((r) => r && !m.isBought(r.id))?.name ?? ''} first`;
-    if (c === 'feat') return featText(n.feat!, m.data.records[n.feat!.stat]);
-    return null;
-  }
-
-  private words(s: Spot): string {
-    if (s.type === 'charm') return trinketById(s.id)?.short ?? '';
-    if (s.type === 'perk') return perkById(s.id)?.short ?? '';
-    if (s.type === 'slot') return 'Another hook for a charm';
-    return 'Spring cleaning: one more workload';
+    const row = Math.floor(i / 3);
+    const across = Math.min(3, charms.length - row * 3);
+    const rows = Math.ceil(charms.length / 3);
+    return { x: CX + ((i % 3) - (across - 1) / 2) * PEGS.gx, y: (BOARD.top + BOARD.bottom) / 2 - 6 + (row - (rows - 1) / 2) * PEGS.gy };
   }
 
   // ---- input ----
@@ -149,30 +115,20 @@ export class CharmDrawer {
     const m = this.app.meta;
     if (p.y < 112) {
       for (let i = 0; i < this.hooks; i++)
-        if (Math.abs(p.x - this.hookX(i)) < 38) {
+        if (Math.abs(p.x - this.hookX(i)) < Math.min(38, 144 / this.hooks)) {
           const id = m.data.equipped[i];
           if (id) return { type: 'charm', id };
-          if (i >= m.slots) return { type: 'slot' };
         }
       return { type: 'board' };
     }
-    const i = TRINKETS.findIndex((_, k) => {
+    const { charms } = this;
+    const i = charms.findIndex((_, k) => {
       const c = this.peg(k);
       return Math.abs(p.x - c.x) < 44 && p.y > c.y - 40 && p.y < c.y + 52;
     });
-    if (i >= 0) return { type: 'charm', id: TRINKETS[i]!.id };
-    if (this.nodeOf(this.about) && p.y > BUY.y - 6 && p.y < BUY.y + BUY.h + 6 && Math.abs(p.x - CX) < 80) return { type: 'buy' };
-    if (Math.abs(p.y - LOAD) < 25) {
-      if (m.data.spring > 0 && Math.abs(p.x - this.lessX) < 25) return { type: 'less' };
-      if (Math.abs(p.x - this.moreX) < 25) return { type: 'more' };
-    }
-    const k = PERKS.findIndex((_, j) => Math.abs(p.x - this.perkAt(j).x) < 44 && Math.abs(p.y - PERK_Y - 8) < 40);
-    if (k >= 0) return { type: 'perk', id: PERKS[k]!.id };
+    if (i >= 0) return { type: 'charm', id: charms[i]! };
     return { type: 'board' };
   }
-
-  private readonly lessX = 36;
-  private readonly moreX = 128;
 
   down(p: Point): void {
     if (this.closedAt !== null) return;
@@ -202,40 +158,13 @@ export class CharmDrawer {
 
   private tap(s: Spot): void {
     const m = this.app.meta;
-    const sfx = this.app.sfx;
-    switch (s.type) {
-      case 'away':
-        return this.close();
-      case 'go':
-        return this.host.onGo({ x: GO.x + GO.w / 2, y: GO.y + GO.h / 2 });
-      case 'board':
-        return;
-      case 'buy': {
-        const n = this.nodeOf(this.about);
-        if (!n || !m.buy(n.id)) return sfx.blocked();
-        return sfx.coin();
-      }
-      case 'less':
-        m.setSpring(m.data.springOn - 1);
-        return sfx.pop(0);
-      case 'more':
-        if (m.data.springOn < m.data.spring) {
-          m.setSpring(m.data.springOn + 1);
-          return sfx.pop(3);
-        }
-        break;
-      case 'charm':
-        if (!this.nodeOf(s)) {
-          m.wear(s.id);
-          if (m.data.equipped.includes(s.id)) this.hung.set(s.id, this.now);
-        }
-        break;
-      case 'perk':
-        if (!this.nodeOf(s)) m.setPerk(m.data.perk === s.id ? null : s.id);
-        break;
-    }
-    this.about = s;
-    sfx.pop(2);
+    if (s.type === 'away') return this.close();
+    if (s.type === 'go') return this.host.onGo({ x: GO.x + GO.w / 2, y: GO.y + GO.h / 2 });
+    if (s.type !== 'charm') return;
+    m.wear(s.id);
+    if (m.data.equipped.includes(s.id)) this.hung.set(s.id, this.now);
+    this.about = s.id;
+    this.app.sfx.pop(2);
   }
 
   // ---- drawing ----
@@ -256,17 +185,16 @@ export class CharmDrawer {
     ctx.roundRect(x, y, w, h, [0, 30, 30, 0]);
     ctx.fill();
     ctx.fillStyle = shade(0.09);
-    for (let dy = PEGS.y - 32; dy < SAY - 14; dy += 17)
+    for (let dy = BOARD.top; dy < BOARD.bottom; dy += 17)
       for (let dx = 12; dx < W - 6; dx += 17) {
         ctx.beginPath();
         ctx.arc(dx, dy, 1.6, 0, Math.PI * 2);
         ctx.fill();
       }
     this.drawRail(ctx, x);
-    TRINKETS.forEach((tr, i) => this.drawPeg(ctx, tr.id, i));
-    this.drawAbout(ctx);
+    this.charms.forEach((id, i) => this.drawPeg(ctx, id, i));
+    if (this.about) Text.draw(ctx, trinketById(this.about)?.short ?? '', CX, SAY, { size: 15, weight: 800, color: INK, maxW: W - 30 });
     this.drawLoad(ctx);
-    PERKS.forEach((p, i) => this.drawPerk(ctx, p.id, i));
     const dy = this.pressed?.type === 'go' ? 2 : 0;
     pill(ctx, GO.x, GO.y + dy, GO.w, GO.h);
     Text.draw(ctx, this.host.go, CX, GO.y + dy + GO.h / 2 + 1, { size: 25, weight: 900, color: '#fff' });
@@ -276,6 +204,8 @@ export class CharmDrawer {
   private drawRail(ctx: Ctx, x: number): void {
     const m = this.app.meta;
     plank(ctx, x, RAIL, W - x, 15);
+    // Five hooks hang closer together.
+    const size = Math.min(60, 262 / this.hooks);
     for (let i = 0; i < this.hooks; i++) {
       const hx = this.hookX(i);
       const id = m.data.equipped[i];
@@ -294,13 +224,11 @@ export class CharmDrawer {
         ctx.arc(hx, HOOK, 23, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
-        const n = i >= m.slots ? this.nodeOf({ type: 'slot' }) : null;
-        if (n) keepsakeTag(ctx, this.app, hx, HOOK, n.cost, m.check(n) === 'ok');
         continue;
       }
       const since = this.now - (this.hung.get(id) ?? -9);
       const k = Motion.reduced ? 1 : Math.min(1, since / HOP);
-      const a = this.peg(TRINKETS.findIndex((t) => t.id === id));
+      const a = this.peg(this.charms.indexOf(id));
       const e = 1 - (1 - k) ** 3;
       const px = a.x + (to.x - a.x) * e;
       const py = a.y + (to.y - a.y) * e - Math.sin(k * Math.PI) * 18;
@@ -309,7 +237,7 @@ export class CharmDrawer {
       ctx.save();
       ctx.translate(px, py - 34);
       ctx.rotate(swing);
-      this.app.assets.get(iconFor('trinket', id)).drawIcon(ctx, 0, 34, 60);
+      this.app.assets.get(iconFor('trinket', id)).drawIcon(ctx, 0, 34, size);
       ctx.restore();
     }
   }
@@ -318,85 +246,34 @@ export class CharmDrawer {
     const m = this.app.meta;
     const c = this.peg(i);
     const s: Spot = { type: 'charm', id };
-    const n = this.nodeOf(s);
     const worn = m.data.equipped.includes(id);
     if (worn) {
       ctx.fillStyle = shade(0.08);
       ctx.beginPath();
       ctx.arc(c.x, c.y + 2, 23, 0, Math.PI * 2);
       ctx.fill();
-    } else this.app.assets.get(iconFor('trinket', id)).drawIcon(ctx, c.x, c.y + (same(this.pressed, s) ? 1.5 : 0), 52, n ? 0.4 : 1);
-    Text.draw(ctx, trinketById(id)!.name, c.x, c.y + 40, { size: 12, weight: 800, color: worn || n ? SOFT : INK, maxW: 88 });
-    if (n) keepsakeTag(ctx, this.app, c.x + 20, c.y - 20, n.cost, m.check(n) === 'ok');
+    } else this.app.assets.get(iconFor('trinket', id)).drawIcon(ctx, c.x, c.y + (same(this.pressed, s) ? 1.5 : 0), 52);
+    Text.draw(ctx, trinketById(id)!.name, c.x, c.y + 40, { size: 12, weight: 800, color: worn ? SOFT : INK, maxW: 88 });
   }
 
-  /** What the last thing touched does and, when it's still to be had, its price to tap. */
-  private drawAbout(ctx: Ctx): void {
-    const s = this.about;
-    if (!s) return;
-    const n = this.nodeOf(s);
-    Text.draw(ctx, this.words(s), CX, n ? SAY : SAY + 14, { size: 15, weight: 800, color: INK, maxW: W - 30 });
-    if (!n) return;
-    const m = this.app.meta;
-    const why = this.blocker(n);
-    if (why) return Text.draw(ctx, why, CX, BUY.y + BUY.h / 2, { size: 13.5, weight: 800, color: SOFT, maxW: W - 30 });
-    const ok = m.check(n) === 'ok';
-    const label = ok ? 'Get it' : `You have ${m.points}`;
-    const w = Text.width(ctx, label, 15, 900) + 74;
-    const y = BUY.y + (this.pressed?.type === 'buy' ? 1.5 : 0);
-    paper(ctx, CX - w / 2, y, w, BUY.h, BUY.h / 2);
-    this.app.assets.get('ui_keepsake').drawIcon(ctx, CX - w / 2 + 20, y + BUY.h / 2, 19, ok ? 1 : 0.5);
-    Text.draw(ctx, String(n.cost), CX - w / 2 + 32, y + BUY.h / 2 + 1, { size: 16, weight: 900, align: 'left', color: ok ? INK : '#8d7883' });
-    Text.draw(ctx, label, CX + w / 2 - 16, y + BUY.h / 2 + 1, { size: 15, weight: 900, align: 'right', color: ok ? INK : SOFT });
-  }
-
-  /** What it all adds up to: workload, and what coins are worth for it. */
+  /** What they add up to: workload, and the keepsakes a finished Kitchen pays for it. */
   private drawLoad(ctx: Ctx): void {
-    const m = this.app.meta;
     const a = this.app.assets;
-    const heat = heatOf(modsOf(m.data.equipped, m.data.perk, m.data.springOn));
-    const step = (x: number, plus: boolean, on: boolean) => {
-      ctx.save();
-      if (!on) ctx.globalAlpha *= 0.4;
-      disc(ctx, x, LOAD, 14);
-      line(ctx, [[x - 5, LOAD], [x + 5, LOAD]], 2.8, INK);
-      if (plus) line(ctx, [[x, LOAD - 5], [x, LOAD + 5]], 2.8, INK);
-      ctx.restore();
-    };
-    if (m.data.spring > 0) step(this.lessX, false, m.data.springOn > 0);
-    a.get(workloadIcon(heat)).drawIcon(ctx, 68, LOAD, 27);
-    Text.draw(ctx, workloadText(heat), 96, LOAD + 1, { size: 22, weight: 900, color: INK, maxW: 30 });
-    step(this.moreX, true, true);
-    if (m.data.springOn >= m.data.spring) keepsakeTag(ctx, this.app, this.moreX + 19, LOAD - 20, m.springNode.cost, m.check(m.springNode) === 'ok');
-    line(ctx, [[166, LOAD], [182, LOAD]], 3, SOFT);
-    line(ctx, [[176, LOAD - 6], [182, LOAD], [176, LOAD + 6]], 3, SOFT);
-    a.get('ui_coin').drawIcon(ctx, 212, LOAD, 24);
-    Text.draw(ctx, `×${coinMultiplier(heat).toFixed(2).replace(/0$/, '')}`, 229, LOAD + 1, { size: 22, weight: 900, align: 'left', color: INK });
-  }
-
-  private drawPerk(ctx: Ctx, id: string, i: number): void {
-    const m = this.app.meta;
-    const c = this.perkAt(i);
-    const s: Spot = { type: 'perk', id };
-    const n = this.nodeOf(s);
-    const on = m.data.perk === id;
-    if (on) {
-      ctx.fillStyle = '#ffe9ee';
-      ctx.beginPath();
-      ctx.arc(c.x, c.y, 24, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = PINK;
-      ctx.stroke();
-    }
-    this.app.assets.get(perkIcon(id)).drawIcon(ctx, c.x, c.y + (same(this.pressed, s) ? 1.5 : 0), 32, n ? 0.4 : 1);
-    Text.draw(ctx, perkById(id)!.name, c.x, c.y + 35, { size: 12, weight: 800, color: on ? INK : SOFT, maxW: 88 });
-    if (n) keepsakeTag(ctx, this.app, c.x + 20, c.y - 20, n.cost, m.check(n) === 'ok');
+    const { equipped } = this.app.meta.data;
+    const each = workloadOf(modsOf(equipped, null));
+    const load = String(each);
+    // Long lease's second Kitchen pays it again.
+    const pays = each * (equipped.includes('long_lease') ? 2 : 1);
+    const w = Text.width(ctx, load, 24, 900);
+    const x = CX - w - 58;
+    ctx.save();
+    if (each === 0) ctx.globalAlpha *= 0.35;
+    a.get('ui_workload').drawIcon(ctx, x + 14, LOAD, 29);
+    Text.draw(ctx, load, x + 34, LOAD + 1, { size: 24, weight: 900, align: 'left', color: INK });
+    line(ctx, [[CX - 10, LOAD], [CX + 8, LOAD]], 3, SOFT);
+    line(ctx, [[CX + 2, LOAD - 6], [CX + 8, LOAD], [CX + 2, LOAD + 6]], 3, SOFT);
+    a.get('ui_keepsake').drawIcon(ctx, CX + 36, LOAD, 28);
+    Text.draw(ctx, `+${pays}`, CX + 55, LOAD + 1, { size: 24, weight: 900, align: 'left', color: INK });
+    ctx.restore();
   }
 }
-
-/** A record still to be set, and how far along it is. */
-export function featText(f: Feat, have: number): string {
-  return `${f.label} (${Math.max(0, have)} of ${f.min})`;
-}
-
