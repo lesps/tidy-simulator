@@ -53,11 +53,11 @@ export const TREE: readonly TreeNode[] = [
   { id: 'shelf', name: 'Wider counter', bough: 'helpers', x: 80, y: 294, from: 'tray', icon: 'tool_wider_counter', levels: [{ cost: 18, says: 'A 4th basket' }], helps: (c, n) => ({ ...c, baskets: c.baskets + n }) },
   { id: 'list', name: 'Shopping list', bough: 'helpers', x: 122, y: 246, from: 'shelf', icon: 'tree_list', levels: [{ cost: 9, says: 'See what the next basket wants' }], helps: (c) => ({ ...c, list: true }) },
   charm('small_tray', 0, { x: 238, y: 418, free: 1 }),
-  { id: 'hooks', name: 'Hooks', bough: 'challenges', x: 294, y: 438, from: 'small_tray', icon: 'ui_trinket_slot', hooks: true, levels: costs((n) => `Hang ${n + 1} charms at once`, 3, 6, 10, 15) },
-  charm('deep_clean', 3, { x: 230, y: 340 }),
-  charm('narrow_counter', 5, { x: 283, y: 312, from: 'deep_clean' }),
-  charm('bottom_pile', 6, { x: 332, y: 276, from: 'narrow_counter' }),
-  charm('look_alikes', 2, { x: 234, y: 262, from: 'deep_clean' }),
+  { id: 'hooks', name: 'Hooks', bough: 'challenges', x: 294, y: 438, from: 'small_tray', icon: 'ui_trinket_slot', hooks: true, levels: costs((n) => `Hang ${n + 1} charms at once`, 5, 8, 12, 16) },
+  charm('deep_clean', 8, { x: 230, y: 340 }),
+  charm('narrow_counter', 14, { x: 283, y: 312, from: 'deep_clean' }),
+  charm('bottom_pile', 18, { x: 332, y: 276, from: 'narrow_counter' }),
+  charm('look_alikes', 10, { x: 234, y: 262, from: 'deep_clean' }),
   { id: 'cat', name: 'Cat corner', bough: 'kitchen', x: 180, y: 384, icon: '', levels: [], later: true },
 ];
 

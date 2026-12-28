@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.47.0 (2026-12-28)
+
+- Charms cost more, so each one is earned: Deep clean 8 keepsakes (from 3), Look-alikes 10 (from 2), Narrow counter 14 (from 5) and Bottom of the pile 18 (from 6). The hooks go up with them: 5, 8, 12 and 16 (from 3, 6, 10 and 15). An ordinary run pays 3, so a charm takes about three to six runs. What's already on a tree stays, at the price it was bought for.
+- The whole tree costs 205 keepsakes: about 69 ordinary runs or 26 hard ones in the sim. The longest wait between two things to buy is about six ordinary runs, and the first Undo still comes after the first run.
+
 ## 0.46.0 (2026-12-28)
 
 - A garden to spend keepsakes in once the upgrade tree is done. The last thing bought on the tree opens it, and the house door leads there from then on; a tap on the title's lawn goes there too. Tap a patch, tap a piece, and it's planted; swapping one later is free. Six kinds to start with, one more with every second piece until all 14 are in, then each again in two more sets of colours. A full row brings the next, so the lawn never fills. The first piece costs 8 keepsakes and every second one after it a keepsake more: 76 for 8 pieces, 324 for 24.

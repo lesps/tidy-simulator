@@ -58,6 +58,28 @@ describe('the upgrade tree', () => {
     for (const a of TREE) for (const b of TREE) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.id} ${b.id}`).toBeGreaterThan(47);
   });
 
+  it('a charm is earned over a few runs, more the further along its bough, and nothing takes much longer than any other', () => {
+    // An ordinary run pays 3, and the first one 1.
+    for (const n of TREE.filter((t) => t.charm && !t.free)) {
+      const cost = n.levels[0]!.cost;
+      expect(cost, n.id).toBeGreaterThanOrEqual(8);
+      const from = n.from && treeById(n.from)!;
+      if (from) expect(cost, n.id).toBeGreaterThan(from.levels[0]!.cost);
+    }
+    for (const n of TREE) for (const l of n.levels) expect(l.cost, n.id).toBeLessThanOrEqual(20);
+    expect(treeById('undo')!.levels[0]!.cost).toBe(1);
+  });
+
+  it('what was bought at an older price stays bought at it', () => {
+    const d = Meta.clean({ version: 2, tree: { deep_clean: 1, hooks: 2 }, paid: { deep_clean: 3, hooks: 9 }, bonusKeepsakes: 20 });
+    const store = new MemoryStore();
+    store.save('meta', JSON.stringify(d));
+    const m = new Meta(store);
+    expect(m.trinkets).toContain('deep_clean');
+    expect(m.slots).toBe(3);
+    expect(m.points).toBe(8);
+  });
+
   it('the first run can buy the first branch, and a branch shows once what it grows from is owned', () => {
     const m = rich(1);
     const [undo, magnifier] = [treeById('undo')!, treeById('magnifier')!];
