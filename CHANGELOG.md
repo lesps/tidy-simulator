@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.50.0 (2026-12-28)
+
+- A third birdhouse grows above the Herb window: 18 keepsakes put a Letter rack in the Kitchen for good, a little blue stand on the floor with two boards and a top. It brings seven kinds of its own (letters, airmail letters, postcards, stamps, padded envelopes, parcels, mailing tubes) and a Mail basket for them. Mail turns up in the rack, on the floor by the door, and half opened on the table.
+- Nothing sits out for it: no other thing in the Kitchen fits a Mail basket. A Kitchen with all three pieces has about as many things as before.
+- In the sim (512 runs each, all three pieces and no helpers, then the whole tree): plain runs win 98% and 100%, Deep clean 92% and 100%, Narrow counter with Deep clean and Bottom of the pile 64% and 94%, and all five hard charms 51% and 83%.
+- The script that draws furniture refuses an item id another room already uses, instead of drawing over it.
+
 ## 0.49.0 (2026-12-28)
 
 - A second birdhouse grows above the Cat corner: 16 keepsakes put a Herb window in the Kitchen for good, a planter's sill under a big window with herbs drying from its rail. It brings seven kinds of its own (pots of basil, cactus and daisies, seedlings, seed packets, a watering can, a plant mister) and a Plants basket for them. There's always something growing on the sill.

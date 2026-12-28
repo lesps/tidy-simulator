@@ -107,6 +107,7 @@ function publish({ id, name, made, category, piece, things, icon }) {
   const text = fs.readFileSync(file, 'utf8');
   const m = JSON.parse(text);
   for (const [kind, t] of Object.entries(things)) {
+    if (m.items[kind] && m.items[kind].made !== made) throw new Error(`${kind} is another room's: pick another id`);
     const hd = drawThing(t, SCALE);
     fs.writeFileSync(path.join(ART, `items/${kind}.png`), drawThing(t, 1).toBuffer('image/png'));
     fs.writeFileSync(path.join(ART, `items/${kind}@${SCALE}x.png`), hd.toBuffer('image/png'));

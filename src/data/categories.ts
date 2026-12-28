@@ -35,6 +35,8 @@ export const KITCHEN_CATEGORIES: readonly Category[] = [
   { id: 'cat', sign: 'Cat', name: 'Cat things', kinds: ['toy_mouse', 'bell_ball', 'cat_fish', 'feather_wand', 'cat_collar', 'cat_brush', 'cat_treats'] },
   // The Herb window's (data/herbWindow.ts), in the same way.
   { id: 'garden', sign: 'Plants', name: 'Plants & gardening', kinds: ['basil_pot', 'cactus_pot', 'daisy_pot', 'seedling_pot', 'sunflower_seeds', 'pink_watering_can', 'plant_mister'] },
+  // The Letter rack's (data/letterRack.ts).
+  { id: 'mail', sign: 'Mail', name: 'Letters & parcels', kinds: ['love_letter', 'airmail_letter', 'harbor_postcard', 'stamp_sheet', 'padded_mailer', 'twine_parcel', 'mailing_tube'] },
   // Lookalikes' own categories (art/LOOKALIKES-kitchen.md), each with plain members too.
   { id: 'crafts', sign: 'Crafts', name: 'Crafts & sewing', kinds: ['tomato_pincushion', 'big_button', 'yarn_ball', 'coloured_pencil', 'kitchen_thimble', 'cotton_spool'] },
   { id: 'toys', sign: 'Toybox', name: 'Toys & games', kinds: ['ping_pong_ball', 'yo_yo', 'bouncy_ball', 'felt_cupcake'] },

@@ -140,6 +140,7 @@ export class Room {
       if (has.includes('seat')) add('seat', name, 'seat', 0.5, 0.5);
       if (has.includes('perch')) add('perch', name, 'perch', 0.5, 0.5);
       if (has.includes('sill')) add('sill', name, 'sill', 0.5, 0.4);
+      for (const b of has.filter((k) => k.startsWith('rack'))) add(b === 'racktop' ? 'racktop' : 'rack', name, b, 0.5, 0.4);
     }
     return out;
   }
@@ -156,6 +157,7 @@ export class Room {
       if (kind === 'cart') add('counter', p.x + 60, p.y - 50);
       if (kind === 'chair' || kind === 'stool') { add('chair', p.x + 20, p.y - 48); add('chair', p.x - 58, p.y + 6); }
       if (kind === 'cattree') { add('cat', p.x + p.w * 0.35, p.y - 46); add('cat', p.x - 52, p.y + 8); add('cat', p.x + p.w + 48, p.y + 6); add('cat', p.x + p.w + 6, p.y - 74); }
+      if (kind === 'letterrack') { add('rack', p.x + p.w * 0.4, p.y - 46); add('rack', p.x - 56, p.y + 10); add('rack', p.x - 50, p.y - 58); }
       if (kind === 'rug') for (const [fx, fy] of [[0.2, 0.3], [0.55, 0.55], [0.85, 0.25]] as const) add('rug', p.x + p.w * fx, p.y + p.d * fy);
       if (kind === 'carpet') for (const [x, y] of [[p.x + 150, p.y + 310], [p.x + 240, p.y + 270], [p.x + 330, p.y + 330], [p.x + 430, p.y + 400], [p.x + 400, p.y + 300], [p.x + 190, p.y + 205], [p.x + 340, p.y + 250]] as const) add('rug', x, y);
     }
