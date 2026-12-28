@@ -443,6 +443,8 @@ export interface SetPiece {
   pad: number;
   base: number;
   container: boolean;
+  /** On the wall, with the floor free under it. */
+  hung?: boolean;
   surfaces: Record<string, [number, number, number, number, number]>;
   layers: { layer: 'body' | 'front'; id: string; w: number; h: number }[];
 }

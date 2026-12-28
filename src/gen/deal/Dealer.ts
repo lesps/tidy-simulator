@@ -93,7 +93,8 @@ export class Dealer {
   }
 
   private room(ask: Ask): Room {
-    return new Room(this.from.set, ask.layout, ask.without, this.owned(ask).map((f) => [f.piece, ...f.at[ask.layout]!] as const));
+    const more = this.owned(ask);
+    return new Room(this.from.set, ask.layout, [...(ask.without ?? []), ...more.flatMap((f) => f.instead?.[ask.layout] ?? [])], more.map((f) => [f.piece, ...f.at[ask.layout]!] as const));
   }
 
   /** Every scene this room can hold: the deck's, and those of the furniture that was bought. */
@@ -152,6 +153,8 @@ export class Dealer {
   private when(s: Scene, day: Day): number {
     // A cat gets up to things once everyone else is done.
     if (s.threads.includes('cat')) return day.order.length + s.when;
+    // The plants are watered before anyone else is up.
+    if (s.threads.includes('garden')) return s.when - 1;
     const t: Thread = s.threads.includes(day.lead) ? day.lead : s.threads.find((x) => day.order.includes(x)) ?? 'breakfast';
     if (!day.order.includes(t)) return 0.9;
     return day.order.indexOf(t) + s.when;
@@ -207,6 +210,7 @@ export class Dealer {
     const floors = Math.round(lerp(1, 12, mess ** 1.15));
     for (const f of this.owned(ask)) {
       for (const s of spots.filter((q) => q.piece === f.piece)) take(s, this.draw(rng, f.scenes.filter((x) => !used.has(x.id) && x.fits(s.host)), day, ask, s));
+      for (const h of hands) if (h.spot.piece === f.piece) h.keep = true;
       for (let i = 0; i < Math.round(lerp(f.least[0], f.least[1], mess)); i++) { const h = this.floorHand(rng, room, day, mess, hands, ask, f.scenes); if (h) hands.push({ ...h, keep: true }); }
     }
     for (let i = 0; i < floors; i++) { const h = this.floorHand(rng, room, day, mess, hands, ask); if (h) hands.push(h); }
