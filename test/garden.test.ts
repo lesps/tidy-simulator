@@ -34,7 +34,7 @@ beforeAll(() => {
 });
 
 type Any = Record<string, any>;
-const FULL = Object.fromEntries(TREE.filter((n) => !n.later).map((n) => [n.id, n.levels.length]));
+const FULL = Object.fromEntries(TREE.map((n) => [n.id, n.levels.length]));
 const withTree = (have = 0, more: object = {}) => {
   const store = new MemoryStore();
   store.save('meta', JSON.stringify({ version: 2, tree: FULL, bonusKeepsakes: have, ...more }));
@@ -76,7 +76,7 @@ describe('room for every piece', () => {
 });
 
 describe('planting', () => {
-  it('opens when the last thing on the tree is bought, and not before', () => {
+  it('opens when the last helper or charm is bought, and not before', () => {
     const store = new MemoryStore();
     store.save('meta', JSON.stringify({ version: 2, tree: { ...FULL, undo: 2 }, bonusKeepsakes: 100 }));
     const m = new Meta(store);
@@ -85,6 +85,20 @@ describe('planting', () => {
     expect(m.grow('undo')).toBe(true);
     expect(m.gardenOpen).toBe(true);
     expect(new Meta(store).gardenOpen).toBe(true);
+  });
+
+  it('waits for every helper and charm, and not for the furniture', () => {
+    const wants = TREE.filter((n) => n.bough !== 'kitchen').map((n) => n.id);
+    expect(TREE.some((n) => n.bough === 'kitchen')).toBe(true);
+    const bare = Object.fromEntries(wants.map((id) => [id, FULL[id]!]));
+    const open = (tree: Record<string, number>) => {
+      const store = new MemoryStore();
+      store.save('meta', JSON.stringify({ version: 2, tree }));
+      return new Meta(store);
+    };
+    expect(open(bare).gardenOpen).toBe(true);
+    expect(open(bare).treeDone).toBe(false);
+    for (const id of wants) if (!TREE.find((n) => n.id === id)!.free) expect(open({ ...FULL, [id]: FULL[id]! - 1 }).gardenOpen, id).toBe(false);
   });
 
   it('is open for a tree that was done before there was a garden, and stays open when more joins the tree', () => {
@@ -204,7 +218,7 @@ describe('the garden on screen', () => {
     expect(shut.screen.view).toBe('house');
   });
 
-  it('opens by itself after the last thing on the tree', async () => {
+  it('opens by itself after the last helper or charm', async () => {
     const app = await boot(50, {}, { ...FULL, undo: 2 });
     app.openPlan();
     frame(app, 10);

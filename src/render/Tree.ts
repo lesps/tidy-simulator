@@ -27,8 +27,6 @@ export interface Branch {
   readonly levels: number;
   /** Its price, when it can be paid now. */
   readonly price?: number;
-  /** Comes in a later version. */
-  readonly shut?: boolean;
 }
 
 export interface TreeScene {
@@ -155,7 +153,7 @@ export class Tree {
     const k = o.grown;
     const byId = new Map(o.branches.map((b) => [b.id, b]));
     // The title leaves out what could still be had: a twig with nothing on it says nothing there.
-    const limbs = o.branches.filter((b) => mode === 'tree' || b.level > 0).map((b) => ({ b, own: b.level > 0, l: limbOf(b, byId) }));
+    const limbs = o.branches.filter((b) => mode === 'tree' || (b.level > 0 && b.look !== 'house')).map((b) => ({ b, own: b.level > 0, l: limbOf(b, byId) }));
     puffs(c, leavesOf(limbs, o.branches, k));
     const wood = 0.55 + 0.45 * k;
     const width = (x: (typeof limbs)[number]) => x.l.w * (x.own ? wood : 0.5);
@@ -180,7 +178,8 @@ export class Tree {
     if (mode === 'title') {
       if (b.level === 0) return;
       if (b.look === 'flower') return blossom(c, b);
-      if (b.look === 'hooks') return;
+      // Hooks say nothing there, and the birdhouse would hang behind the name of the game.
+      if (b.look === 'hooks' || b.look === 'house') return;
     }
     if (b.look === 'flower') this.drawFlower(c, b);
     else if (b.look === 'charm') this.drawCharm(c, b);
@@ -229,7 +228,7 @@ export class Tree {
     for (let i = 0; i < b.levels; i++) dot(c, b.x + (i - (b.levels - 1) / 2) * 9, b.y + 30, 3.4, i < b.level ? PETAL : '#fff6ee', PETAL_LINE, 1.1);
   }
 
-  /** A birdhouse: its curtain is drawn while it's shut. */
+  /** A birdhouse, lit once it's owned. */
   private drawHouse(c: Ctx, b: Branch): void {
     const own = b.level > 0;
     const { x, y } = b;
@@ -239,13 +238,7 @@ export class Tree {
     fill(c, body, own ? '#fff1dc' : '#fffaf4', own ? LINE : '#cda9a4', 1.5);
     if (own) dot(c, x, y + 4, 15, 'rgba(255, 214, 120, 0.55)');
     dot(c, x, y + 4, 14.2, '#fffdf8', own ? '#d3a07e' : '#dcc1ba', 1.1);
-    if (b.shut) {
-      dot(c, x, y + 4, 13.4, '#ffe3ea');
-      for (const d of [-1, 1]) {
-        const p = new Path2D(`M${x} ${y - 9}Q${x + d * 3} ${y + 5} ${x + d * 11} ${y + 11}`);
-        fill(c, p, null, '#f0b3c2', 1.4);
-      }
-    } else this.icon(c, b.icon, x, y + 4, 24, own ? 1 : b.price !== undefined ? 0.9 : 0.42);
+    this.icon(c, b.icon, x, y + 4, 24, own ? 1 : b.price !== undefined ? 0.9 : 0.42);
     const roof = new Path2D(
       `M${x - w - 3} ${y - 5}Q${x - w - 6} ${y - 10} ${x - w} ${y - 13}L${x - 4} ${y - 31}Q${x} ${y - 34} ${x + 4} ${y - 31}L${x + w} ${y - 13}Q${x + w + 6} ${y - 10} ${x + w + 3} ${y - 5}Q${x + w} ${y - 3} ${x + w - 4} ${y - 6}L${x} ${y - 23}L${x - w + 4} ${y - 6}Q${x - w} ${y - 3} ${x - w - 3} ${y - 5}Z`,
     );
@@ -257,8 +250,9 @@ export class Tree {
     const text = String(b.price);
     c.font = `900 12px ${FONT}`;
     const w = c.measureText(text).width + 27;
-    const x = b.x + (b.x > 300 ? -13 : 13);
-    const y = b.y - 21;
+    // Clear of the icon, up to one side.
+    const x = b.x + (b.x > 300 ? -16 : 16);
+    const y = b.y - 26;
     softShadow(c, x - w / 2, y - 10, w, 20, 10, 4, 1.5, 0.25);
     c.fillStyle = '#fffdf8';
     c.beginPath();

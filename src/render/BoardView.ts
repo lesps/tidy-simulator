@@ -1,4 +1,4 @@
-import { Level } from '../core/Level';
+import { type FurnitureData, type FurnitureLayer, Level } from '../core/Level';
 import type { Item } from '../core/Item';
 
 /** Half a fingertip, in view pixels: about 22 points on an iPhone, so every item can be tapped as if 44 points across. */
@@ -15,6 +15,7 @@ import { BASKET_FACE, faceCastOf, Faces } from './Faces';
 import { CATALOG } from '../data/catalog';
 import { shownShare } from '../core/Occlusion';
 import { categoryName } from '../data/catalog';
+import { Cat, isCatPost } from './Cat';
 import { drawFurniture, drawFurnitureFront, drawLayer } from './Furniture';
 import { Zoom } from './Zoom';
 import { CoverSign } from './CoverSign';
@@ -169,6 +170,8 @@ export class BoardView {
   choices = new Set<number>();
   /** Living faces, while they're switched on: drawn only, never seen by the rules. */
   faces: Faces | null = null;
+  /** The cat, in a room with a Cat corner. */
+  private cat: Cat | null = null;
   /** Whether a thing shows enough past what's drawn over it to draw its face, until the pile changes. */
   private faceShown = new Map<number, boolean>();
   private faceShownFor = -1;
@@ -436,6 +439,7 @@ export class BoardView {
     if (this.faces) {
       this.faces.watch(this.drag ? this.drag.at : null);
       this.faces.tick(now);
+      this.cat?.tick(now);
     }
   }
 
@@ -972,7 +976,7 @@ export class BoardView {
     const fronts: { z: number; draw: () => void }[] = [];
     for (const f of this.level.furniture) {
       if (f.front !== undefined && (f.frontZ ?? -1) >= 0) fronts.push({ z: f.frontZ!, draw: () => drawFurnitureFront(ctx, this.assets, f) });
-      for (const l of f.layers ?? []) if (!l.under) fronts.push({ z: l.z, draw: () => drawLayer(ctx, this.assets, f, l) });
+      for (const l of f.layers ?? []) if (!l.under) fronts.push({ z: l.z, draw: () => this.drawPiece(ctx, f, l) });
     }
     fronts.sort((a, b) => a.z - b.z);
     const frontsUpTo = (z: number) => {
@@ -1048,6 +1052,18 @@ export class BoardView {
     frontsUpTo(Infinity);
     for (const draw of counts) draw();
     this.bakeAhead(all);
+  }
+
+  private drawPiece(ctx: CanvasRenderingContext2D, f: FurnitureData, l: FurnitureLayer): void {
+    drawLayer(ctx, this.assets, f, l);
+    if (this.faces && isCatPost(l)) (this.cat ??= new Cat(this.faces)).draw(ctx, f, { x: this.cam, y: this.camV });
+  }
+
+  /** A tap on the cat is a stroke. Says whether there was a cat there. */
+  strokeCat(p: Point): boolean {
+    if (!this.cat?.isAt(this.zoom.toRoom(p))) return false;
+    this.cat.stroke(this.now);
+    return true;
   }
 
   /** What a lifted thing leaves on its spot: its own shape as a shadow, which is where it goes back to. */
