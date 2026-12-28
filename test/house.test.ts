@@ -149,7 +149,9 @@ describe('the house under its tree', () => {
     const { TREE } = await import('../src/data/tree');
     const priced = () => treeScene(app.meta).branches.filter((b) => b.price !== undefined).map((b) => b.id);
     expect(treeScene(app.meta).grown).toBe(0);
-    expect(priced()).toEqual(['undo', 'hooks', 'deep_clean']);
+    expect(priced()).toEqual(['undo']);
+    app.meta.data.bonusKeepsakes = 8;
+    expect(priced()).toEqual(['undo', 'tray', 'hooks', 'deep_clean']);
     app.meta.data.bonusKeepsakes = 1000;
     for (let i = 0; i < 200; i++) if (!TREE.some((n) => app.meta.grow(n.id))) break;
     expect(treeScene(app.meta).grown).toBe(1);
