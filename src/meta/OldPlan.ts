@@ -8,9 +8,8 @@ export interface Owned {
 
 /**
  * Where what the house plan sold before the upgrade tree (0.43 and earlier) grows now, at the price paid
- * for it. Anything it sold that isn't here only made coins or workload that did nothing (four of the shop's
- * tools, Pocket change, spring cleaning): leaving it out gives its keepsakes back. Clean streak is in every
- * shop now, so it's given back too.
+ * for it. Anything it sold that isn't here was for the shop there was partway through a run, or only made
+ * coins or workload that did nothing: leaving it out gives its keepsakes back.
  */
 const MOVED: Readonly<Record<string, readonly [id: string, level: number, cost: number][]>> = {
   slot_2: [['hooks', 1, 2]],
@@ -20,11 +19,9 @@ const MOVED: Readonly<Record<string, readonly [id: string, level: number, cost: 
   trinket_bottom_pile: [['bottom_pile', 1, 2]],
   trinket_look_alikes: [['look_alikes', 1, 1]],
   trinket_narrow_counter: [['narrow_counter', 1, 2]],
-  trinket_bargain_hunter: [['haggler', 2, 2]],
   trinket_second_wind: [['broom', 1, 2]],
   tool_wider_counter: [['shelf', 1, 3]],
   perk_toolbelt: [['undo', 1, 1], ['magnifier', 1, 1]],
-  perk_haggler: [['haggler', 1, 2]],
 };
 
 /** What an older save's house plan becomes. Anyone who has finished a run had the Cozy blanket for nothing: its tray slot is a gift. */

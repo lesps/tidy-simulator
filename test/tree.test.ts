@@ -129,8 +129,9 @@ describe('a save from before the tree', () => {
     const m = saved(old({ bought: ['slot_2', 'slot_3', 'trinket_deep_clean', 'trinket_narrow_counter', 'tool_wider_counter', 'perk_toolbelt', 'perk_haggler', 'trinket_second_wind'], bonusKeepsakes: 50, equipped: ['deep_clean', 'narrow_counter'] }));
     expect(m.slots).toBe(3);
     expect(m.data.equipped).toEqual(['deep_clean', 'narrow_counter']);
-    expect(m.helpers).toEqual({ undo: 1, magnifier: 1, broom: 1, tray: 1, shelf: 1, haggler: 1 });
-    expect(m.points).toBe(50 - (2 + 4 + 1 + 2 + 3 + 2 + 2 + 2));
+    expect(m.helpers).toEqual({ undo: 1, magnifier: 1, broom: 1, tray: 1, shelf: 1 });
+    // The Haggler was for the shop there was: its 2 keepsakes are back.
+    expect(m.points).toBe(50 - (2 + 4 + 1 + 2 + 3 + 2 + 2));
     expect(new Meta((m as unknown as { store: MemoryStore }).store).points).toBe(m.points);
   });
 
@@ -152,11 +153,10 @@ describe('a save from before the tree', () => {
     expect(later.level('tray')).toBe(0);
   });
 
-  it('Bargain hunter becomes the Haggler’s second level, and keepsakes earned stay earned', () => {
+  it('what Bargain hunter cost comes back, and keepsakes earned stay earned', () => {
     const m = saved(old({ bought: ['trinket_bargain_hunter'], keepsakes: ['kitchen:counter/a@0', 'kitchen:counter/b@0'], bonusKeepsakes: 3, fromStars: 1 }));
-    expect(m.level('haggler')).toBe(2);
     expect(m.earned).toBe(6);
-    expect(m.points).toBe(4);
+    expect(m.points).toBe(6);
     expect(m.hasKeepsake('kitchen:counter/a')).toBe(true);
   });
 
@@ -168,7 +168,7 @@ describe('a save from before the tree', () => {
 });
 
 describe('helpers in a run', () => {
-  it('start tools, spare life, shop offers and free looks come from the levels owned', () => {
+  it('start tools and the spare life come from the levels owned, and in a run begun with it, the Haggler’s offers', () => {
     const r = start({ undo: 2, magnifier: 1, peek: 1, broom: 1, haggler: 2 });
     expect(r.state.tools).toEqual({ undo: 2, magnifier: 1, peek: 1 });
     expect(r.state.lives).toBe(1);
@@ -303,10 +303,10 @@ describe('what a run pays', () => {
 describe('keepsakes on the books', () => {
   it('a run is paid once it is over, and a spotless Kitchen flowers without paying again', () => {
     const m = new Meta(new MemoryStore());
-    expect(m.recordRun(true, 5, 30, 8)).toBe(8);
+    expect(m.recordRun(true, 5, 8)).toBe(8);
     expect(m.points).toBe(8);
     expect(m.data.records).toMatchObject({ runs: 1, runsWon: 1, bestHeat: 5 });
-    expect(m.recordRun(false, 5, 30, 2)).toBe(2);
+    expect(m.recordRun(false, 5, 2)).toBe(2);
     expect(m.points).toBe(10);
     m.noteTidied('kitchen:counter/a', 2);
     expect(m.hasKeepsake('kitchen:counter/a')).toBe(false);
@@ -320,7 +320,7 @@ describe('keepsakes on the books', () => {
 
   it('a free level is owned without being bought', () => {
     expect(levelIn({}, treeById('small_tray')!)).toBe(1);
-    expect(new Meta(new MemoryStore()).trinkets).toEqual(['long_lease', 'quick_tidy', 'small_tray']);
+    expect(new Meta(new MemoryStore()).trinkets).toEqual(['long_lease', 'quick_tidy', 'second_look', 'small_tray']);
   });
 });
 

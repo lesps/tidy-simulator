@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.45.0 (2026-12-28)
+
+- One tap puts a thing away: it hops off its spot and flies to its basket or the tray. The second, confirming tap is now a charm, Second look, there from the start. It makes a run easier, so it takes 1 off the workload of the charms it hangs beside. A slow tap counts as a tap, right under the shelf too, and a thing held until its name shows goes back when let go. Press and drag is as before.
+- Every thing goes in one basket again, never either of two.
+- No shop in the middle of a run, and no coins: a Kitchen flows from start to end. Each part of it is a keepsake on the shelf's edge that lights up as the part is done, and the tray's three spills still start over with each one. The words for a combo, which paid coins, are gone too; the tag by the shelf still counts baskets in a row. Long lease stays: its second Kitchen follows straight after the first and pays its own keepsakes. Undo, Magnifier and Peek come from the upgrade tree alone.
+- The Haggler and the Cookie jar leave the tree, and what they cost comes back as keepsakes. The Shopping list grows higher up in their place. The whole tree costs 164 keepsakes: about 56 ordinary runs or 19 hard ones in the sim.
+- With no shop the tree counts for more. In the sim (256 runs each or more, nothing owned, then the whole tree): plain runs win 96% and 100% (99.7% with only the first Bigger tray), Narrow counter with Deep clean 82% and 99%, with Bottom of the pile too 65% and 96%, with Small tray too 53% and 83%, and all five hard charms 47% and 79%.
+- Runs already under way keep their shop, coins and things that fit two baskets to the end; the one tap is there too.
+
 ## 0.44.0 (2026-12-28)
 
 - An upgrade tree grows on the cottage's roof, in place of the stall on the lawn. Keepsakes buy its branches: helpers that work in every run (Undo, Magnifier, Peek, a Broom that saves a lost room once, a Bigger tray to 7 slots, a 4th basket, a Shopping list that shows what the next basket wants, a Haggler, a Cookie jar), and challenges (the charms, and up to five hooks for them). A branch shows once what it grows from is owned, only what can be had now has a price on it, and the tree leafs out from a sapling as it's bought. All of it costs 197 keepsakes: about 53 ordinary runs or 20 hard ones in the sim, where the stall sold out after three.

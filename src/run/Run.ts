@@ -1,7 +1,7 @@
 import { perkById } from '../data/perks';
 import { MAX_LIVES, StopTag, stopTag, YARD_SALE } from '../data/route';
 import { toolById, TOOLS } from '../data/tools';
-import { helpersIn, treeById, TreeLevels } from '../data/tree';
+import { helpersIn, TreeLevels, withHelpers } from '../data/tree';
 import { trinketById } from '../data/trinkets';
 import type { BigStopShape } from '../gen/BigStop';
 import { type Recent, readRecent } from '../gen/deal/Recent';
@@ -125,7 +125,7 @@ export interface RunState {
   singles?: boolean;
   /** Covered is what the eye sees (runs from 0.38 on); older runs keep the rule they began with. */
   eye?: boolean;
-  /** Some things fit two baskets (runs from 0.42 on); older runs keep one basket for each. */
+  /** Some things fit two baskets (runs of 0.42 to 0.44); all others keep one basket for each. */
   two?: boolean;
   /** Its Kitchens are dealt from the deck of scenes (runs from 0.43 on); older runs keep the art side's plans. */
   dealt?: boolean;
@@ -138,6 +138,8 @@ export interface RunState {
   tree?: Record<string, number>;
   /** Parts of its Kitchens finished: a keepsake each. */
   parts?: number;
+  /** Nothing stops it and nothing is for sale: no shop and no coins (runs from 0.45 on). Older runs keep both. */
+  flows?: boolean;
 }
 
 export interface RunSetup {
@@ -165,7 +167,7 @@ export interface RunSetup {
   singles?: boolean;
   /** Covered is what the eye sees. */
   eye?: boolean;
-  /** Some things fit two baskets. */
+  /** Some things fit two baskets (runs of 0.42 to 0.44). */
   two?: boolean;
   /** Kitchens dealt from the deck of scenes. */
   dealt?: boolean;
@@ -173,6 +175,8 @@ export interface RunSetup {
   recent?: Recent;
   /** Levels owned on the upgrade tree. */
   tree?: TreeLevels;
+  /** No shop and no coins. */
+  flows?: boolean;
 }
 
 /** A big room is as long as this many short stops; a run with one has that many fewer rows less one. */
@@ -228,7 +232,7 @@ export const BASE_PAY = 3;
 /** Sweet tooth pays a coin for this many sweets put away. */
 export const SWEETS_PER_COIN = 3;
 
-/** One trip through the house: a handful of stops that ramp up, a shop between each, then the final stop. */
+/** One trip through the house: the big Kitchen, or two; before 0.22 a handful of stops that ramp up, and before 0.45 a shop between each. */
 export class Run {
   private constructor(readonly state: RunState) {}
 
@@ -287,6 +291,7 @@ export class Run {
       ...(only && s.turned && s.eye ? { eye: true } : {}),
       ...(only && s.turned && s.eye && s.two ? { two: true } : {}),
       ...(only && s.turned && s.dealt ? { dealt: true, ...(s.recent ? { recent: s.recent } : {}) } : {}),
+      ...(only && s.flows && tree ? { flows: true } : {}),
     });
   }
 
@@ -340,6 +345,7 @@ export class Run {
       ...(s.turned === true && s.dealt === true ? { dealt: true, ...recentOf(s.recent) } : {}),
       ...(s.tree && typeof s.tree === 'object' ? { tree: helpersIn(s.tree) } : {}),
       ...(typeof s.parts === 'number' && s.parts > 0 ? { parts: Math.floor(s.parts) } : {}),
+      ...(s.flows === true ? { flows: true } : {}),
     };
     if (state.level) {
       // Before 0.23.1, what was bought at a break never reached the room in progress. In a run's first big
@@ -388,6 +394,11 @@ export class Run {
     // In the big Kitchen alone each Kitchen tidied pays its workload; a run of short stops pays it once.
     const kitchens = this.onlyBig ? s.results.filter((r) => !r.lost).length : won ? 1 : 0;
     return payFor({ parts: s.parts ?? 0, kitchens, workload: this.workload, coins: won ? s.coins : 0, jar: this.config.jar });
+  }
+
+  /** Whether it runs from start to end with no shop and no coins. */
+  get flows(): boolean {
+    return this.state.flows === true;
   }
 
   /** Whether what the next basket wants is shown. */
@@ -592,6 +603,7 @@ export class Run {
 
   /** Coins a finished stop pays. */
   coinsFor(t: StopTally): number {
+    if (this.flows) return 0;
     let raw = BASE_PAY + t.stars + t.combos;
     if (this.held('neat_freak')) raw += 2 * t.combos - t.parks;
     if (this.held('sweet_tooth')) raw += Math.floor(t.sweets / SWEETS_PER_COIN);
@@ -626,8 +638,23 @@ export class Run {
   }
 
   /**
-   * A part of a long stop is done: it pays for what was done in it, without stars, and the shop opens.
-   * Leaving the shop goes back to the stop.
+   * Parts of the stop in progress are done, in a run that flows: each is a keepsake, counted once however
+   * often it's undone and done again, and nothing stops.
+   */
+  passPart(parts: number, t: StopTally): boolean {
+    const s = this.state;
+    const more = parts - (s.breaks ?? 0);
+    if (!this.flows || s.status !== 'playing' || more <= 0) return false;
+    s.breaks = parts;
+    s.parts = (s.parts ?? 0) + more;
+    s.progress = (s.progress ?? s.stop) + (more * BIG_UNITS) / 3;
+    s.bestStreak = Math.max(s.bestStreak, t.bestStreak);
+    return true;
+  }
+
+  /**
+   * A part of a long stop is done, in a run with shops: it pays for what was done in it, without stars, and
+   * the shop opens. Leaving the shop goes back to the stop.
    */
   breakStop(t: StopTally, spills?: number): number {
     if (this.state.status !== 'playing' || !this.state.level) return 0;
@@ -656,7 +683,7 @@ export class Run {
   finishStop(t: StopTally): number {
     if (this.state.status !== 'playing') return 0;
     // A big room pays one more base at its end: it stands for BIG_UNITS stops and pays at three breaks.
-    const coins = this.coinsFor(this.unpaid(t)) + (this.isBig ? Math.round(BASE_PAY * this.multiplier) : 0);
+    const coins = this.flows ? 0 : this.coinsFor(this.unpaid(t)) + (this.isBig ? Math.round(BASE_PAY * this.multiplier) : 0);
     const total = coins + (this.state.partCoins ?? 0);
     this.state.progress = this.isBig ? (this.state.progress ?? this.state.stop) + BIG_UNITS / 3 : (this.state.progress ?? this.state.stop) + 1;
     this.clearParts();
@@ -723,6 +750,7 @@ export class Run {
       this.state.status = 'won';
       return;
     }
+    if (this.flows) return this.nextStop();
     this.state.status = 'shop';
     this.state.rerolls = 0;
     if (this.heirloomEarned) this.state.freebie = true;
@@ -813,6 +841,10 @@ export class Run {
       this.state.status = 'playing';
       return;
     }
+    this.nextStop();
+  }
+
+  private nextStop(): void {
     this.state.stop++;
     this.state.offers = [];
     delete this.state.freebie;
@@ -850,7 +882,7 @@ export class Run {
 
 /** The helpers owned on the upgrade tree, as one thing that changes a run. */
 export function treeModifier(levels: TreeLevels): Modifier {
-  return { id: 'tree', name: 'Helpers', blurb: 'What the upgrade tree gives every run.', heat: 0, config: (c) => Object.entries(levels).reduce((acc, [id, n]) => treeById(id)?.helps?.(acc, n) ?? acc, c) };
+  return { id: 'tree', name: 'Helpers', blurb: 'What the upgrade tree gives every run.', heat: 0, config: (c) => withHelpers(levels, c) };
 }
 
 export function modsOf(trinkets: readonly string[], perk: string | null, spring = 0, tree?: TreeLevels): Modifier[] {

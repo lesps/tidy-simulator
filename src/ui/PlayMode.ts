@@ -69,8 +69,14 @@ export interface PlayMode {
   combo?(): string | null;
   /** Tips for a first-timer: the first shows as the level opens, the second the first time something goes in the tray. */
   readonly tips?: readonly string[];
-  /** Breaks of a long stop already taken: a level picked up past one it hasn't taken takes it now. */
+  /** A tap only lifts a thing, and a second one sends it (Second look). */
+  readonly confirms?: boolean;
+  /** Parts of a long stop already counted: a level picked up past one it hasn't counted counts it now. */
   readonly breaksTaken?: number;
+  /** Parts done are keepsakes on the shelf, and nothing stops for them; without it each opens the shop. */
+  readonly flows?: boolean;
+  /** So many parts of a long stop are done now, in a run that flows. */
+  passPart?(parts: number, tally: StopTally): void;
   /** A part of a long stop is done, and the shop opens. Returns the coins it paid. */
   partDone?(tally: StopTally, spills?: number): number;
   /** The shop is open over the room: a level picked up now shows it at once. */
@@ -145,7 +151,7 @@ export class RunMode implements PlayMode {
 
   get tips(): readonly string[] {
     if (!this.idleHints) return [];
-    return ['Tap a thing to pick it up, then tap it again to put it away.', 'No basket wants it yet, so it waits in the tray. Three spills end the stop.'];
+    return [this.confirms ? 'Tap a thing to pick it up, then tap it again to put it away.' : 'Tap a thing to put it away.', 'No basket wants it yet, so it waits in the tray. Three spills end the stop.'];
   }
 
   constructor(
@@ -210,8 +216,22 @@ export class RunMode implements PlayMode {
     return { go: 'Play again', run: (from) => this.app.newRun(from), over: true, keepsakes };
   }
 
+  get confirms(): boolean {
+    return this.run.config.confirm;
+  }
+
   get breaksTaken(): number {
     return this.run.state.breaks ?? 0;
+  }
+
+  get flows(): boolean {
+    return this.run.flows;
+  }
+
+  passPart(parts: number, t: StopTally): void {
+    if (!this.run.passPart(parts, t)) return;
+    this.app.meta.noteStreak(t.bestStreak);
+    this.app.saveRun();
   }
 
   partDone(t: StopTally, spills?: number): number {

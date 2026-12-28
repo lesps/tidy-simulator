@@ -1,4 +1,5 @@
 import { Point } from './Layout';
+import { LIFT } from './Lift';
 
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
@@ -14,6 +15,8 @@ export class Flight {
     readonly start: number,
     readonly duration: number,
     readonly onLand: () => void,
+    /** It lifts off its spot for this long first, as a picked-up thing does; `duration` counts it in. */
+    readonly hop = 0,
   ) {}
 
   progress(now: number): number {
@@ -21,12 +24,16 @@ export class Flight {
   }
 
   position(now: number): { p: Point; size: number } {
-    const t = ease(this.progress(now));
+    const air = this.duration - this.hop;
+    const up = this.hop ? ease(Math.min(1, Math.max(0, (now - this.start) / this.hop))) : 0;
+    const t = ease(Math.min(1, Math.max(0, (now - this.start - this.hop) / air)));
     const to = this.to();
     const arc = Math.sin(t * Math.PI) * 30;
+    const y = this.from.y - LIFT.up * up;
+    const size = this.fromSize * (1 + (LIFT.size - 1) * up);
     return {
-      p: { x: this.from.x + (to.x - this.from.x) * t, y: this.from.y + (to.y - this.from.y) * t - arc },
-      size: this.fromSize + (this.toSize - this.fromSize) * t,
+      p: { x: this.from.x + (to.x - this.from.x) * t, y: y + (to.y - y) * t - arc },
+      size: size + (this.toSize - size) * t,
     };
   }
 }

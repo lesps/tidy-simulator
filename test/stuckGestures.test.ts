@@ -152,7 +152,8 @@ describe('drag and zoom never stop answering', () => {
     frame(g, 6);
     expect(g.board.drag).toBeFalsy();
     expect(g.level.pile.get(a.id)).toBeTruthy();
-    // While it floats, a touch elsewhere that is taken away.
+    g.confirms = true;
+    // While it floats (with Second look), a touch elsewhere that is taken away.
     down(g, 3, a.at, true);
     up(g, 3, a.at);
     frame(g, 1);

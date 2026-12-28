@@ -1,6 +1,9 @@
 import type { Point } from './Layout';
 import { easeBack } from './Motion';
 
+/** How long a tapped thing takes to lift off its spot before it flies. */
+export const HOP = 0.12;
+
 /** Times in seconds; distances in points on screen, whatever the zoom. */
 export const LIFT = {
   /** A finger has to rest this long on a free thing to lift it; moved further than `slop` before that, it moves the room. */

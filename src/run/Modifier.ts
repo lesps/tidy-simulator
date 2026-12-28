@@ -25,8 +25,10 @@ export interface RunConfig {
   baskets: number;
   /** What the next basket wants is shown (Shopping list). */
   list: boolean;
-  /** Coins left at the end of a finished run that make one keepsake (Cookie jar); 0 without one. */
+  /** Coins left at the end of a finished run that make one keepsake (Cookie jar, runs of 0.44); 0 without one. */
   jar: number;
+  /** A tap lifts a thing and a second one sends it (Second look); otherwise one tap does both. */
+  confirm: boolean;
 }
 
 export const BASE_CONFIG: RunConfig = {
@@ -44,6 +46,7 @@ export const BASE_CONFIG: RunConfig = {
   baskets: 0,
   list: false,
   jar: 0,
+  confirm: false,
 };
 
 /** Hard limits a stack of trinkets can't push past, so every level stays playable. */

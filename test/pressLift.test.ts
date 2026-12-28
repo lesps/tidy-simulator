@@ -32,12 +32,13 @@ let clock = 1;
 const settle = () => new Promise((r) => setTimeout(r, 60));
 
 /** The big Kitchen, open and settled, as a player gets it. */
-async function kitchen(): Promise<{ app: Any; g: Any }> {
+async function kitchen(charms: string[] = []): Promise<{ app: Any; g: Any }> {
   const { CATALOG } = await import('../src/data/catalog');
   const { MemoryStore } = await import('../src/meta/Store');
   const { AssetLoader } = await import('../src/render/AssetLoader');
   const { App } = await import('../src/ui/App');
   const app = new App({ getContext: () => ctx } as unknown as HTMLCanvasElement, new AssetLoader('/', CATALOG), CATALOG, new MemoryStore()) as unknown as Any;
+  app.meta.data.equipped = charms;
   app.startRun();
   for (let i = 0; i < 200 && !app.screen?.level; i++) await settle();
   const g = app.screen;
@@ -129,30 +130,49 @@ describe('a short press lifts a free thing; moving first moves the room', () => 
     expect(g.board.drag).toBeTruthy();
   });
 
-  it('lifted and let go where it was, quickly, it counts as a tap and floats', async () => {
+  it('lifted and let go where it was, it was a slow tap: off it goes', async () => {
     const { LIFT_PRESS } = await import('../src/ui/GameScreen');
     const { g } = await kitchen();
+    const before = state(g);
     const { id, at } = freeThing(g);
     down(g, 1, at);
     hold(g, LIFT_PRESS + 0.05);
     up(g, 1, at);
-    frame(g, 2);
-    expect(g.board.lifted).toBe(id);
-    expect(g.level.pile.get(id)).toBeTruthy();
+    frame(g, 10);
+    expect(g.board.lifted).toBeNull();
+    expect(g.level.pile.get(id)).toBeUndefined();
+    expect(state(g).pile).toBe(before.pile - 1);
   });
 
-  it('held until its name shows, then let go in place, it stays up floating with nothing sorted', async () => {
+  it('held until its name shows, then let go in place, it was only looked at: it goes back', async () => {
     const { g } = await kitchen();
     const before = state(g);
-    const { id, at } = freeThing(g);
+    const { at } = freeThing(g);
     down(g, 1, at);
     hold(g, 0.7);
     expect(g.label?.text).toBeTruthy();
     up(g, 1, at);
     frame(g, 4);
-    expect(g.board.lifted).toBe(id);
-    expect(g.board.lift.held).toBe(false);
+    expect(g.board.lifted).toBeNull();
+    expect(g.board.lift.id).toBeNull();
     expect(state(g)).toEqual(before);
+  });
+
+  it('a slow tap just under the shelf is a tap too, not a drop on the basket above', async () => {
+    const { g } = await kitchen();
+    const { at, id } = freeThing(g);
+    const it = g.level.pile.get(id);
+    // Scrolled so that it lies right under the shelf.
+    g.board.camY += at.y - (ROOM_WINDOW.top + 14);
+    frame(g, 1, 0.02);
+    const now = g.board.itemPoint(it);
+    const want = g.level.clone();
+    want.tap(id);
+    down(g, 1, now);
+    hold(g, 0.25);
+    up(g, 1, now);
+    frame(g, 10);
+    expect(g.level.tray.contents().map((e: Any) => e.itemId)).toEqual(want.tray.contents().map((e: Any) => e.itemId));
   });
 
   it('lifted, carried about and let go over the room, it goes back down; its name never shows once it has moved', async () => {
@@ -224,7 +244,97 @@ describe('a short press lifts a free thing; moving first moves the room', () => 
   });
 });
 
-describe('a tap floats a thing until it is confirmed', () => {
+describe('one tap sends a thing', () => {
+  const tap = (g: Any, at: P) => {
+    down(g, 1, at);
+    frame(g, 1, 0.05);
+    up(g, 1, at);
+    frame(g, 1, 0.05);
+  };
+
+  it('to its basket if one on show wants it, or to the tray', async () => {
+    const { g } = await kitchen();
+    for (let i = 0; i < 3; i++) {
+      const before = state(g);
+      const { id, at } = freeThing(g);
+      const want = g.level.clone();
+      want.tap(id);
+      tap(g, at);
+      expect(g.board.lifted).toBeNull();
+      expect(g.level.pile.get(id)).toBeUndefined();
+      expect(state(g).pile).toBe(before.pile - 1);
+      expect(g.level.tray.contents()).toEqual(want.tray.contents());
+      frame(g, 10);
+    }
+  });
+
+  it('with a quick hop off its spot first, and none with movement off', async () => {
+    const { HOP, LIFT } = await import('../src/render/Lift');
+    const { g } = await kitchen();
+    const { id, at } = freeThing(g);
+    const size = g.board.itemSize(g.level.pile.get(id)) * g.board.zoom.z;
+    down(g, 1, at);
+    up(g, 1, at);
+    const f = g.board.animator.all()[0];
+    const top = f.position(clock + HOP);
+    expect(top.p.x).toBeCloseTo(at.x, 3);
+    expect(at.y - top.p.y).toBeCloseTo(LIFT.up, 3);
+    expect(top.size).toBeCloseTo(size * LIFT.size, 3);
+    expect(f.duration).toBeLessThan(0.45);
+    const end = f.position(clock + f.duration);
+    expect(end.p.x).toBeCloseTo(f.to().x, 6);
+    expect(end.p.y).toBeCloseTo(f.to().y, 6);
+    frame(g, 10);
+    g.board.still = true;
+    const next = freeThing(g);
+    down(g, 1, next.at);
+    up(g, 1, next.at);
+    expect(g.board.animator.all()[0].hop).toBe(0);
+  });
+
+  it('a double tap sends exactly the thing tapped, never what lies under it, and a moment later that goes too', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    // A free thing lying on another: the one under it must stay.
+    let pick: { id: number; at: P; under: number } | null = null;
+    for (const it of g.level.pile.freeItems()) {
+      const under = g.level.pile.items().find((o: Any) => o.id !== it.id && g.level.pile.blockersOf(o.id).some((b: Any) => b.id === it.id));
+      if (!under) continue;
+      const at = g.board.itemPoint(it);
+      const t = g.board.targetAt(at);
+      if (at.y > ROOM_WINDOW.top + 30 && at.y < 520 && at.x > 20 && at.x < 340 && t?.type === 'item' && t.id === it.id) {
+        pick = { id: it.id, at, under: under.id };
+        break;
+      }
+    }
+    expect(pick).not.toBeNull();
+    down(g, 1, pick!.at);
+    up(g, 1, pick!.at);
+    frame(g, 1, 0.02);
+    // The same tap twice.
+    down(g, 1, pick!.at);
+    up(g, 1, pick!.at);
+    frame(g, 1, 0.02);
+    expect(g.level.pile.get(pick!.id)).toBeUndefined();
+    expect(state(g).pile).toBe(before.pile - 1);
+    frame(g, 12);
+    const next = g.board.targetAt(pick!.at);
+    if (next?.type === 'item' && g.level.pile.isFree(next.id)) {
+      tap(g, pick!.at);
+      expect(g.level.pile.get(next.id)).toBeUndefined();
+    }
+  });
+
+  it('a covered thing still says what lies on it', async () => {
+    const { g } = await kitchen();
+    const before = state(g);
+    tap(g, coveredThing(g).at);
+    frame(g, 4);
+    expect(state(g)).toEqual(before);
+  });
+});
+
+describe('with Second look, a tap floats a thing until it is confirmed', () => {
   const tap = (g: Any, at: P) => {
     down(g, 1, at);
     frame(g, 1, 0.05);
@@ -233,7 +343,7 @@ describe('a tap floats a thing until it is confirmed', () => {
   };
 
   it('a tap floats the thing and sorts nothing', async () => {
-    const { g } = await kitchen();
+    const { g } = await kitchen(['second_look']);
     const before = state(g);
     const { id, at } = freeThing(g);
     tap(g, at);
@@ -244,7 +354,7 @@ describe('a tap floats a thing until it is confirmed', () => {
   });
 
   it('tapping it again sends it', async () => {
-    const { g } = await kitchen();
+    const { g } = await kitchen(['second_look']);
     const before = state(g);
     const { id, at } = freeThing(g);
     tap(g, at);
@@ -256,7 +366,7 @@ describe('a tap floats a thing until it is confirmed', () => {
   });
 
   it('tapping the room elsewhere puts it back for free', async () => {
-    const { g } = await kitchen();
+    const { g } = await kitchen(['second_look']);
     const before = state(g);
     const { at } = freeThing(g);
     tap(g, at);
@@ -269,7 +379,7 @@ describe('a tap floats a thing until it is confirmed', () => {
   });
 
   it('tapping another free thing floats that one instead', async () => {
-    const { g } = await kitchen();
+    const { g } = await kitchen(['second_look']);
     const before = state(g);
     const { id, at } = freeThing(g);
     tap(g, at);
@@ -278,6 +388,7 @@ describe('a tap floats a thing until it is confirmed', () => {
       if (it.id === id) continue;
       const p = g.board.itemPoint(it);
       const t = g.board.targetAt(p);
+      if (Math.hypot(p.x - at.x, p.y - at.y) < 70) continue;
       if (p.y > ROOM_WINDOW.top + 30 && p.y < 520 && p.x > 20 && p.x < 340 && t?.type === 'item' && t.id === it.id) {
         other = { id: it.id, at: p };
         break;
@@ -289,7 +400,7 @@ describe('a tap floats a thing until it is confirmed', () => {
   });
 
   it('two fingers move and zoom the room while it floats, and it still floats after', async () => {
-    const { g } = await kitchen();
+    const { g } = await kitchen(['second_look']);
     const { id, at } = freeThing(g);
     tap(g, at);
     const c = g.board.floatPoint();
@@ -311,7 +422,7 @@ describe('a tap floats a thing until it is confirmed', () => {
     const { MemoryStore } = await import('../src/meta/Store');
     const { AssetLoader } = await import('../src/render/AssetLoader');
     const { App } = await import('../src/ui/App');
-    const { app, g } = await kitchen();
+    const { app, g } = await kitchen(['second_look']);
     const a = freeThing(g);
     tap(g, a.at);
     expect(g.board.lifted).toBe(a.id);
@@ -344,27 +455,23 @@ describe('a tap floats a thing until it is confirmed', () => {
     expect(h.board.lifted).toBeNull();
   });
 
-  it('with the switch set to a time, it sends itself after that time, and a tap on it puts it back', async () => {
-    const mod = await import('../src/ui/GameScreen');
-    const { g } = await kitchen();
-    g.confirm = 0.4;
-    const before = state(g);
-    const a = freeThing(g);
-    tap(g, a.at);
-    hold(g, 0.5);
-    expect(g.level.pile.get(a.id)).toBeUndefined();
-    frame(g, 10);
-    const b = freeThing(g);
-    tap(g, b.at);
-    tap(g, g.board.floatPoint());
-    hold(g, 0.6);
-    expect(g.level.pile.get(b.id)).toBeTruthy();
-    expect(state(g).pile).toBe(before.pile - 1);
-    expect(mod.TAP_CONFIRM).toBe('tap');
+  it('a slow tap floats it too, and one held until its name shows stays up', async () => {
+    for (const seconds of [0.2, 0.7]) {
+      const { g } = await kitchen(['second_look']);
+      const before = state(g);
+      const { id, at } = freeThing(g);
+      down(g, 1, at);
+      hold(g, seconds);
+      up(g, 1, at);
+      frame(g, 4);
+      expect(g.board.lifted).toBe(id);
+      expect(g.board.lift.held).toBe(false);
+      expect(state(g)).toEqual(before);
+    }
   });
 
   it('tap-tap sends exactly the thing tapped, never what lies under it, even tapped again while still rising', async () => {
-    const { g } = await kitchen();
+    const { g } = await kitchen(['second_look']);
     const before = state(g);
     // A free thing lying on another: the one under it must stay.
     let pick: { id: number; at: P; under: number } | null = null;
@@ -393,7 +500,7 @@ describe('a tap floats a thing until it is confirmed', () => {
   });
 
   it('a pan that starts on a free thing never lifts it, however long the finger rests after', async () => {
-    const { g } = await kitchen();
+    const { g } = await kitchen(['second_look']);
     const before = state(g);
     const { at } = freeThing(g);
     down(g, 1, at);
@@ -411,7 +518,7 @@ describe('a tap floats a thing until it is confirmed', () => {
   });
 
   it('a touch that only stops a gliding room neither lifts nor taps', async () => {
-    const { g } = await kitchen();
+    const { g } = await kitchen(['second_look']);
     const before = state(g);
     const { at } = freeThing(g);
     g.board.fling(900, 0);
@@ -425,7 +532,7 @@ describe('a tap floats a thing until it is confirmed', () => {
   });
 
   it('once its spot is moved off screen, a floating thing lands', async () => {
-    const { g } = await kitchen();
+    const { g } = await kitchen(['second_look']);
     const { at } = freeThing(g);
     tap(g, at);
     g.board.camX = g.board.camX + 2000;
@@ -435,7 +542,7 @@ describe('a tap floats a thing until it is confirmed', () => {
   });
 
   it('movement None: a floating thing is simply up, with no bob', async () => {
-    const { g } = await kitchen();
+    const { g } = await kitchen(['second_look']);
     g.board.still = true;
     const { at } = freeThing(g);
     tap(g, at);

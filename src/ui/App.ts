@@ -345,7 +345,7 @@ export class App {
     const s = this.run?.state;
     const m = this.meta.data;
     const next = this.nextSetup();
-    const own = (r: { turned?: boolean; turnedSet?: number; sorting?: boolean; singles?: boolean; eye?: boolean; two?: boolean; dealt?: boolean }) => [!!r.turned, r.turned ? (r.turnedSet ?? 1) : 0, !!r.sorting, !!r.singles, !!r.eye, !!r.two, !!r.dealt];
+    const own = (r: { turned?: boolean; turnedSet?: number; sorting?: boolean; singles?: boolean; eye?: boolean; two?: boolean; dealt?: boolean; flows?: boolean }) => [!!r.turned, r.turned ? (r.turnedSet ?? 1) : 0, !!r.sorting, !!r.singles, !!r.eye, !!r.two, !!r.dealt, !!r.flows];
     const changed =
       !!s?.fresh &&
       (JSON.stringify([s.trinkets, s.tree]) !== JSON.stringify([m.equipped, next.tree]) ||
@@ -412,7 +412,7 @@ export class App {
     this.store.remove(LAST_KEY);
     if (!old || old.isOver) return;
     old.giveUp();
-    this.meta.recordRun(false, old.workload, old.totals.coins, old.pay?.total);
+    this.meta.recordRun(false, old.workload, old.pay?.total);
   }
 
   /** The plan the next run's Kitchen starts on: the one after this run's, so rooms take turns even when runs are swapped untouched. */
@@ -433,10 +433,10 @@ export class App {
       perk: null,
       // At the angled camera a run is the big Kitchen alone; the other rooms wait to be redrawn at the angle.
       areas: angled ? (RUN_ROOMS.find((r) => r.id === 'kitchen')?.areas ?? []) : meta.rooms.flatMap((id) => RUN_ROOMS.find((r) => r.id === id)?.areas ?? []),
-      pool: meta.tools,
+      pool: angled ? [] : meta.tools,
       gentle,
       tree: meta.helpers,
-      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, two: true, dealt: true, recent: meta.data.dealt } : {}),
+      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, dealt: true, flows: true, recent: meta.data.dealt } : {}),
     };
   }
 
@@ -466,7 +466,7 @@ export class App {
     const run = this.run;
     if (!run || !run.isOver) return 0;
     this.lastPlan = run.planFor(0);
-    const bonus = this.meta.recordRun(run.state.status === 'won', run.workload, run.totals.coins, run.pay?.total);
+    const bonus = this.meta.recordRun(run.state.status === 'won', run.workload, run.pay?.total);
     this.run = null;
     this.saveRun();
     this.resume.save({ screen: 'home' });

@@ -15,7 +15,7 @@ import { MESS, Run, type RunSetup } from '../src/run/Run';
 
 const man = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
 const art = (k: string) => man.items[k] ?? {};
-const setup: RunSetup = { seed: 'dealt', trinkets: [], perk: null, areas: KITCHEN.areas, pool: TOOLS.map((t) => t.id), big: 'kitchen:counter', only: true, plans: ['a', 'b', 'c'], turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, two: true, dealt: true };
+const setup: RunSetup = { seed: 'dealt', trinkets: [], perk: null, areas: KITCHEN.areas, pool: TOOLS.map((t) => t.id), big: 'kitchen:counter', only: true, plans: ['a', 'b', 'c'], turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, dealt: true, tree: {}, flows: true };
 const run = (more: Partial<RunSetup> = {}) => Run.start({ ...setup, ...more });
 const build = (r: Run) => buildBigStop(r.seedFor(), r.profileFor(), art, r.bigShape());
 const known = new Set(KITCHEN.areas.map((a) => a.id));
@@ -44,7 +44,7 @@ describe('a run in a dealt Kitchen', () => {
     expect(s.parts).toHaveLength(2);
   });
 
-  it('is one sitting for a first run, with no shop in the middle', () => {
+  it('is one part for a first run', () => {
     const s = build(run({ gentle: true })).spec;
     expect(Level.fromSpec(s).pile.items().length).toBeLessThan(80);
     expect(s.parts ?? []).toHaveLength(0);
@@ -79,11 +79,11 @@ describe('a run in a dealt Kitchen', () => {
   });
 });
 
-describe('things that fit two baskets, in a dealt Kitchen', () => {
+describe('things that fit two baskets, in a run of 0.43 or 0.44', () => {
   it('are there, and leave the room finishable whichever basket they go in', () => {
     let twice = 0;
     for (const [n, trinkets] of [[], ['narrow_counter'], ['deep_clean', 'bottom_pile']].entries()) {
-      const { spec } = build(run({ seed: `two${n}`, trinkets }));
+      const { spec } = build(run({ seed: `two${n}`, trinkets, two: true }));
       for (let p = 0; p < 3; p++) {
         const lv = Level.fromSpec(spec);
         const rng = Rng.fromString(`two:${n}:${p}`);
@@ -100,6 +100,24 @@ describe('things that fit two baskets, in a dealt Kitchen', () => {
       }
     }
     expect(twice).toBeGreaterThan(0);
+  });
+});
+
+describe('one basket for each thing', () => {
+  it('no thing has two baskets on show, and the room is solvable, in a run from 0.45 on', () => {
+    for (const trinkets of [[], ['deep_clean']]) {
+      const { spec, witness } = build(run({ seed: 'one', trinkets }));
+      expect(spec.also).toBeUndefined();
+      const lv = Level.fromSpec(spec);
+      const player = new PlayerModel(1, 0, 0, 1, 0);
+      const rng = Rng.fromString('one');
+      for (let i = 0; i < 2000 && !lv.isOver; i++) {
+        for (const it of lv.pile.freeItems()) expect(lv.destinations(it.id).length).toBeLessThan(2);
+        const m = player.move(lv, rng);
+        lv.place(m.itemId, m.dest);
+      }
+      expect(replay(spec, witness)).toBeTruthy();
+    }
   });
 });
 
@@ -120,7 +138,7 @@ describe('what was dealt lately, in the save', () => {
 describe('house rules for a dealt Kitchen', () => {
   const things = (r: Run) => Level.fromSpec(build(r).spec).pile.items().length;
 
-  it('Deep clean deals a chaotic one, long enough for one more shop', () => {
+  it('Deep clean deals a chaotic one, long enough for one more part', () => {
     const r = run({ trinkets: ['deep_clean'] });
     expect(r.messFor()).toBeGreaterThan(0.95);
     const seeds = ['one', 'two', 'three'];

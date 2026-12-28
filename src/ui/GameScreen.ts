@@ -1,4 +1,4 @@
-import { LIFT } from '../render/Lift';
+import { HOP, LIFT } from '../render/Lift';
 import { ZoomTiles } from '../render/ZoomTiles';
 import { outside } from '../core/outside';
 import { Destination, Level, MAX_OVERFLOWS, TapEvent } from '../core/Level';
@@ -51,11 +51,8 @@ export const LIFT_PRESS = LIFT.press;
 const PRESS_SLOP = LIFT.slop;
 /** Held still on a lifted thing this long from the touch, its name shows. */
 const NAME_HELD = 0.6;
-/**
- * What makes a tapped, floating thing go to its basket: 'tap' waits for a second tap on it; a number
- * sends it on its own after that many seconds, unless it's tapped again first (which puts it back).
- */
-export const TAP_CONFIRM: 'tap' | number = 'tap';
+/** A second tap this soon after one that sent a thing, and this near, is the same tap: what lay under it isn't sent too. */
+const SAME_TAP = { time: 0.3, far: 24 };
 /** How far above the finger a carried thing rides. */
 const CARRY_LIFT = 28;
 /** A carry let go this near where it began, over nothing it could go to, was a tap that slid. */
@@ -134,8 +131,8 @@ export class GameScreen implements Screen {
   private end: EndView | null = null;
   private ending: Ending | null = null;
   private press: Press | null = null;
-  /** How a floating thing is sent: waits for a tap on it, or goes by itself after this many seconds. */
-  confirm: 'tap' | number = TAP_CONFIRM;
+  /** A tap only lifts a thing, and a second one sends it (Second look); otherwise one tap sends it. */
+  confirms = false;
   /** A name shown while something is held: a thing (with its basket's word when sorting) or a sorting basket's panel. */
   private label: { text: string; at: Point; until: number; kind?: string; signs?: readonly string[]; basket?: number } | null = null;
   private toast: { text: string; until: number } | null = null;
@@ -157,7 +154,9 @@ export class GameScreen implements Screen {
     readonly mode: PlayMode,
     private session: PlaySession,
   ) {
+    this.confirms = mode.confirms === true;
     this.board = new BoardView(app.assets, this.session.level);
+    this.board.keepsakes = mode.flows === true;
     // Living faces: the baskets' always, the things' once the kawaii art is in.
     this.board.faces = new Faces(movementFor(app.meta.data.movement, Motion.reduced), thingFacesOn());
     this.board.still = this.board.faces.level === 'none';
@@ -202,6 +201,7 @@ export class GameScreen implements Screen {
     // A level picked up already lost or won goes straight to its ending card.
     if (this.level.isFailed) this.lose();
     else if (this.mode.atStall) this.openStall();
+    else if (this.mode.flows) this.mode.passPart?.(this.level.partsDone, this.scorer.result());
     // One picked up past a break it hasn't taken takes it now.
     else if (this.mode.partDone && this.level.partsDone > (this.mode.breaksTaken ?? 0)) this.takeBreak(this.level.partsDone);
     this.persist();
@@ -301,13 +301,12 @@ export class GameScreen implements Screen {
       } else if (fresh && this.board.maxCam > 0 && !this.panned && this.app.meta.data.records.runs < LEARNING_RUNS) {
         // A room wider than the screen says so once, at the start.
         this.tipsShown = 1;
-        this.toast = { text: this.level.search ? 'Drag to look around. Tap a thing twice to put it away.' : 'Swipe sideways to see the rest of the room.', until: now + 4 };
+        this.toast = { text: this.level.search ? `Drag to look around. Tap a thing${this.confirms ? ' twice' : ''} to put it away.` : 'Swipe sideways to see the rest of the room.', until: now + 4 };
       }
     }
     this.liftByRest(now);
     if (!this.press && !this.pinch && this.board.floatGone()) this.board.clearChoice();
     if (this.press && !this.press.shown && now - this.press.t > LONG_PRESS) this.showName(this.press);
-    this.sendFloatOnTime(now);
     this.fx.update(now);
     if (this.mode.idleHints && this.board.hintId === null && !this.doneAt && now - this.lastAction > IDLE_HINT) this.showHint(false);
     if (this.autoplay && !this.doneAt && now > this.nextAuto) this.autoTap();
@@ -486,8 +485,12 @@ export class GameScreen implements Screen {
       return;
     }
     if (this.board.lifted !== null && this.chooseFor(this.board.lifted, t, p)) return;
-    if (t?.type === 'item') this.tapItem(t.id);
-    else if (t?.type === 'tray') this.tapTray(t.id);
+    if (t?.type === 'item') {
+      const last = this.sentTap;
+      if (last && this.now - last.t < SAME_TAP.time && Math.hypot(p.x - last.at.x, p.y - last.at.y) < SAME_TAP.far) return;
+      this.tapItem(t.id);
+      if (!this.level.pile.get(t.id)) this.sentTap = { t: this.now, at: p };
+    } else if (t?.type === 'tray') this.tapTray(t.id);
     else if (t?.type === 'container') this.openContainer(t.id);
   }
 
@@ -531,6 +534,8 @@ export class GameScreen implements Screen {
   /** The two fingers pinching the room, while they are. */
   private pinch: [number, number] | number[] | null = null;
   private pinchAt: [Point, Point] | null = null;
+  /** The last tap that sent a thing. */
+  private sentTap: { t: number; at: Point } | null = null;
   /** The last tap on an empty spot in the room, for a double tap. */
   private emptyTap: { t: number; at: Point } | null = null;
 
@@ -623,14 +628,15 @@ export class GameScreen implements Screen {
 
   // ---- choosing where an item goes ----
 
-  /** A tap on a free pile item: straight in when there is one place for it, otherwise pick it up. */
-  private tapItem(id: number): void {
-    if (!this.level.pile.isFree(id) || this.level.pile.get(id)?.dusty) {
-      this.send(id, () => this.session.tap(id));
-      return;
-    }
-    // Picked up to float: a second tap on it sends it (or, with `confirm` a time, it goes by itself).
-    this.lift(id, this.level.destinations(id));
+  /**
+   * A tap on a pile item sends it straight off, with a small hop. It's picked up to float instead when a
+   * second tap is to send it, or two baskets on show each ask for that very thing and one has to be picked.
+   */
+  private tapItem(id: number, from?: Point): void {
+    const free = this.level.pile.isFree(id) && !this.level.pile.get(id)?.dusty;
+    const dests = free ? this.level.destinations(id) : [];
+    if (free && (this.confirms || (dests.length > 1 && !this.board.sorting))) return this.lift(id, dests);
+    this.send(id, () => this.session.tap(id), from, !from);
   }
 
   /** Sends the floating pile thing where a tap would: its one basket on show, or the tray. Two baskets wait for a card. */
@@ -641,14 +647,6 @@ export class GameScreen implements Screen {
     this.board.lift.clear();
     this.board.clearChoice();
     this.send(id, () => this.session.tap(id), from);
-  }
-
-  /** With `confirm` a time, a floating thing with one place to go goes there once it has floated that long. */
-  private sendFloatOnTime(now: number): void {
-    const id = this.board.lifted;
-    if (typeof this.confirm !== 'number' || id === null || this.press || this.pinch) return;
-    if (this.level.pile.get(id) === undefined || now - this.board.liftedAt < this.confirm) return;
-    if (this.level.destinations(id).length < 2 || this.board.sorting) this.sendFloat(id);
   }
 
   /**
@@ -707,8 +705,8 @@ export class GameScreen implements Screen {
     this.toast = null;
     this.emptyTap = null;
     if (sameItem && fromPile) {
-      // The floating thing tapped again: sent, or with `confirm` a time, put back. Two cards wait for a pick.
-      if (this.confirm === 'tap') this.sendFloat(id);
+      // The floating thing tapped again: sent, unless it only floats for one of two cards to be picked: then it's put back.
+      if (this.confirms) this.sendFloat(id);
       else this.board.clearChoice();
       return true;
     }
@@ -796,16 +794,19 @@ export class GameScreen implements Screen {
     b.clearChoice();
     const target = this.dropAt(t, p);
     b.dropTarget = null;
+    if (press && t.type === 'item' && !press.onFloat && (press.moved ?? 0) <= PRESS_SLOP) {
+      // Lifted by a press and let go without moving: a slow tap, so it does what a tap does, from where it's
+      // held. Held until its name showed, it was only looked at, and goes back.
+      if (press.named && !this.confirms) return this.dropBack(t, p);
+      b.drag = null;
+      if (this.confirms) b.lift.float();
+      else b.lift.clear();
+      return this.tapItem(t.id, held ?? p);
+    }
     const c = press?.carry;
     // A flick that only passed over a basket or the tray doesn't count: only a slow or resting finger does.
     const meant = !c || c.speed < DROP_SPEED || outside.clock() - c.lastT > DROP_REST || this.now - c.overSince >= DROP_REST;
     if (target === null || !meant) {
-      if (target === null && press && t.type === 'item' && !press.onFloat && (press.moved ?? 0) <= PRESS_SLOP) {
-        // Lifted by a press and let go without moving: it stays up, floating, as a tap leaves it.
-        b.drag = null;
-        b.lift.float();
-        return this.lift(t.id, this.level.destinations(t.id));
-      }
       if (target === null && press && t.type === 'tray' && Math.hypot(p.x - press.at.x, p.y - press.at.y) < TAP_SLOP) {
         // Barely moved: a tap that slid, so it does what a tap does.
         b.drag = null;
@@ -864,8 +865,8 @@ export class GameScreen implements Screen {
 
   // ---- play ----
 
-  /** Runs one move on the item and animates what happened. `from` is where a drag let go. */
-  private send(id: number, move: () => TapEvent[], from?: Point): TapEvent[] {
+  /** Runs one move on the item and animates what happened. `from` is where a drag let go; with `hop` it lifts off its spot first. */
+  private send(id: number, move: () => TapEvent[], from?: Point, hop = false): TapEvent[] {
     // Once a stop is done, lost or at a break, no more moves until its card is dealt with.
     if (this.doneAt !== null) return [];
     const b = this.board;
@@ -875,7 +876,7 @@ export class GameScreen implements Screen {
     if (b.lift.id === id) b.lift.clear();
     const kind = item ? item.kind : inTray!.kind;
     const start = from ?? (item ? b.itemPoint(item) : b.trayPoint(id));
-    const size = item ? b.itemSize(item) : b.layout.trayItemSize;
+    const size = item ? b.itemSize(item) * b.zoom.z : b.layout.trayItemSize;
     const preTray = new Map(this.level.tray.contents().map((e) => [e.itemId, { kind: e.kind, at: b.trayPoint(e.itemId) }]));
     if (from && inTray) preTray.set(id, { kind, at: from });
     const events = move();
@@ -887,7 +888,7 @@ export class GameScreen implements Screen {
     const combo = this.scorer.record(events);
     const gift = combo === COMBO ? (this.mode.combo?.() ?? null) : null;
     if (gift) this.toast = { text: gift, until: this.now + 1.6 };
-    this.animate(events, kind, start, size, preTray, combo);
+    this.animate(events, kind, start, size, preTray, combo, hop && item && !b.still && !Motion.reduced ? HOP : 0);
     if (events.length > 0 && events[0]!.type !== 'blocked') {
       this.mode.moved?.();
       this.noteFinds(events);
@@ -903,13 +904,14 @@ export class GameScreen implements Screen {
     size: number,
     preTray: Map<number, { kind: string; at: Point }>,
     combo: number | null = null,
+    hop = 0,
   ): void {
     const b = this.board;
     const L = b.layout;
     const sfx = this.app.sfx;
     const fx = this.fx;
     const streak = this.scorer.currentStreak;
-    let delay = 0;
+    let delay = hop;
     let pops = 0;
     const land = () => {
       const step = streak + pops++;
@@ -926,17 +928,17 @@ export class GameScreen implements Screen {
           sfx.blocked();
           break;
         case 'toBasket':
-          b.fly(kind, from, size, () => b.slotPoint(ev.basketId, ev.slot), b.slotSize(ev.basketId, ev.slot), 0, `b${ev.basketId}:${ev.slot}`, land());
-          b.faces?.follow(from, b.slotPoint(ev.basketId, ev.slot), FLIGHT_LAND);
-          this.later(FLIGHT_LAND, () => b.faces?.landed(ev.basketId));
+          b.fly(kind, from, size, () => b.slotPoint(ev.basketId, ev.slot), b.slotSize(ev.basketId, ev.slot), 0, `b${ev.basketId}:${ev.slot}`, land(), hop);
+          b.faces?.follow(from, b.slotPoint(ev.basketId, ev.slot), hop + FLIGHT_LAND);
+          this.later(hop + FLIGHT_LAND, () => b.faces?.landed(ev.basketId));
           break;
         case 'toTray': {
-          b.fly(kind, from, size, () => b.trayPoint(ev.itemId), L.trayItemSize, 0, `t${ev.itemId}`, () => sfx.park());
-          b.faces?.follow(from, b.trayPoint(ev.itemId), FLIGHT_LAND);
+          b.fly(kind, from, size, () => b.trayPoint(ev.itemId), L.trayItemSize, 0, `t${ev.itemId}`, () => sfx.park(), hop);
+          b.faces?.follow(from, b.trayPoint(ev.itemId), hop + FLIGHT_LAND);
           // A lookalike: the basket it passed for glances at it and shakes its sign.
           const twin = this.lookedFor(ev.itemId);
           if (twin !== null) {
-            this.later(FLIGHT_LAND, () => {
+            this.later(hop + FLIGHT_LAND, () => {
               b.faces?.shy(twin, b.trayPoint(ev.itemId));
               b.shakeSign(twin);
             });
@@ -965,7 +967,8 @@ export class GameScreen implements Screen {
           });
           if (combo !== null && ev === events.filter((e) => e.type === 'basketClosed').at(-1)) {
             this.later(d + 0.1, () => {
-              fx.say(combo === COMBO ? 'Combo!' : `Combo ×${combo}!`, { x: at.x, y: ROOM_WINDOW.top + 56 }, '#ffe08a', 20);
+              // A combo is coins, in a run that has them; otherwise the tag by the shelf counts the row.
+              if (!this.mode.flows) fx.say(combo === COMBO ? 'Combo!' : `Combo ×${combo}!`, { x: at.x, y: ROOM_WINDOW.top + 56 }, '#ffe08a', 20);
               sfx.combo(combo - 3);
             });
           }
@@ -982,7 +985,7 @@ export class GameScreen implements Screen {
         case 'overflow': {
           const src = preTray.get(ev.itemId)!;
           const it = this.level.pile.get(ev.itemId)!;
-          b.fly(src.kind, src.at, L.trayItemSize, () => b.itemPoint(it), b.itemSize(it), 0.15, `p${ev.itemId}`);
+          b.fly(src.kind, src.at, L.trayItemSize, () => b.itemPoint(it), b.itemSize(it) * b.zoom.z, 0.15, `p${ev.itemId}`);
           sfx.spill();
           fx.puff({ x: VIEW_W / 2, y: L.trayY }, 10);
           b.faces?.spilled({ x: VIEW_W / 2, y: L.trayY });
@@ -991,6 +994,10 @@ export class GameScreen implements Screen {
           this.shakeUntil = this.now + 0.3;
           Motion.buzz(40, sfx.enabled);
           const left = this.level.spillsLeft;
+          if (this.mode.flows) {
+            if (left > 0) this.say(left === 1 ? 'Tray spilled! One more ends the run.' : `Tray spilled! ${left} more end the run.`);
+            break;
+          }
           const before = this.level.parts.length && this.level.partsDone < this.level.parts.length ? ' before the next break' : '';
           if (left > 0) this.say(left === 1 ? `Tray spilled! One more spill${before} ends the stop.` : `Tray spilled! ${left} more spills${before} end the stop.`);
           break;
@@ -1031,7 +1038,8 @@ export class GameScreen implements Screen {
           this.finish(ev.stars);
           break;
         case 'partDone':
-          this.takeBreak(ev.part);
+          if (this.mode.flows) this.passPart(ev.part, delay);
+          else this.takeBreak(ev.part);
           break;
         case 'failed':
           this.lose();
@@ -1152,7 +1160,7 @@ export class GameScreen implements Screen {
       const it = this.level.pile.get(id);
       if (it) this.fx.sparkle(this.board.itemPoint(it), 4);
     }
-    this.say(life ? `${this.mode.spare?.name ?? 'Second wind'}! The tray went back, and this part starts over.` : 'Second chance! The tray went back on the pile.');
+    this.say(life ? `${this.mode.spare?.name ?? 'Second wind'}! The tray went back in the room.` : 'Second chance! The tray went back on the pile.');
     this.end = null;
     this.ending = null;
     this.doneAt = null;
@@ -1179,7 +1187,19 @@ export class GameScreen implements Screen {
     if (id === null && asked) this.toast = { text: drawer ? 'Nothing on top fits a basket. Try opening a drawer.' : 'Nothing on top fits a basket. Park something in the tray.', until: this.now + 2.4 };
   }
 
-  /** A part of a long stop is done: the stall rolls up a moment later. */
+  /** A part of a long stop is done, and the tidying goes on: its keepsake lights up on the shelf, the first time. */
+  private passPart(part: number, delay: number): void {
+    if (this.autoplay || part <= (this.mode.breaksTaken ?? 0)) return;
+    this.mode.passPart?.(part, this.scorer.result());
+    const at = this.board.lightKeepsake(part - 1, delay);
+    this.later(delay, () => {
+      this.fx.sparkle(at, 10);
+      this.app.sfx.find();
+      Motion.buzz(12, this.app.sfx.enabled);
+    });
+  }
+
+  /** A part of a long stop is done, in a run with shops: the stall rolls up a moment later. */
   private takeBreak(part: number): void {
     if (this.autoplay || !this.mode.partDone) return;
     this.persist();

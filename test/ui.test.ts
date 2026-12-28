@@ -221,7 +221,7 @@ describe('screens', () => {
     app.playStop();
     await settle();
     frame(app, 2);
-    expect(screenOf(app).toast?.text).toMatch(/Tap a thing to pick it up/);
+    expect(screenOf(app).toast?.text).toBe('Tap a thing to put it away.');
   });
 
   for (const version of ['0.3.0', '0.10.1']) {

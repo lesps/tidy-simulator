@@ -4,7 +4,7 @@ import { Modifier } from '../run/Modifier';
  * House rules (called trinkets in the code): tradeoffs set before a run, as many as slots allow.
  * Their heat, shown to players as workload, sums and pays keepsakes for each finished Kitchen. A new one is one
  * entry here plus a place on the upgrade tree. A helper owned there never softens a charm that holds the
- * same thing down (`outranks`). Bargain hunter, Cozy blanket and Second wind became helpers: they are kept
+ * same thing down (`outranks`). Second look eases a run, so it takes a little off what the others pay. Bargain hunter, Cozy blanket and Second wind became helpers: they are kept
  * for runs from before the tree.
  */
 /** How much harder Deep clean makes a stop, on the difficulty curve. */
@@ -24,7 +24,7 @@ export const TRINKETS: readonly Modifier[] = [
     name: 'Long lease',
     short: 'A second Kitchen after the first',
     blurb: '3 more stops. The last one pays double.',
-    bigBlurb: 'A second Kitchen after the first, paying double.',
+    bigBlurb: 'A second Kitchen after the first, a little messier.',
     heat: 0,
     config: (c) => ({ ...c, stops: c.stops + 3, finalPayout: c.finalPayout * 2 }),
   },
@@ -36,6 +36,14 @@ export const TRINKETS: readonly Modifier[] = [
     bigBlurb: 'A smaller, messier Kitchen.',
     heat: 1,
     config: (c) => ({ ...c, stops: c.stops - 2, hardness: c.hardness + 0.12 }),
+  },
+  {
+    id: 'second_look',
+    name: 'Second look',
+    short: 'Tap twice to put a thing away',
+    blurb: 'A tap lifts a thing so you can look at it, and a second tap puts it away.',
+    heat: -1,
+    config: (c) => ({ ...c, confirm: true }),
   },
   {
     id: 'small_tray',
@@ -60,7 +68,7 @@ export const TRINKETS: readonly Modifier[] = [
     name: 'Deep clean',
     short: 'A much messier Kitchen',
     blurb: 'Piles stack two layers deeper.',
-    bigBlurb: 'A much messier Kitchen: about a quarter more to put away, and one more shop on the way.',
+    bigBlurb: 'A much messier Kitchen: about a quarter more to put away, and one more keepsake on the way.',
     heat: 2,
     // The big Kitchen's heaps are drawn, so there it's a harder stop.
     config: (c) => ({ ...c, hardness: c.hardness + DEEP_CLEAN_HARDER, mess: c.mess + DEEP_CLEAN_MESS }),
@@ -114,6 +122,6 @@ export const TRINKETS: readonly Modifier[] = [
 ];
 
 /** Charms owned from the start that aren't on the tree. */
-export const STARTER_TRINKETS = ['long_lease', 'quick_tidy'];
+export const STARTER_TRINKETS = ['long_lease', 'quick_tidy', 'second_look'];
 
 export const trinketById = (id: string) => TRINKETS.find((t) => t.id === id);
