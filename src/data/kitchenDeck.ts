@@ -1,5 +1,6 @@
 import type { Day, RoomDeck } from '../gen/deal/Dealer';
 import { p, Scene, type SceneSpec } from '../gen/deal/Scene';
+import { FURNISHINGS } from './furnishings';
 import { KITCHEN_TURNED } from './kitchenAngled';
 import { FLOOR } from './kitchenFloor';
 import { ROWS } from './kitchenShelves';
@@ -470,7 +471,7 @@ const OWNED: Record<string, number> = { kettle: 1, honey_jar: 1, salt_shaker: 2,
 const LOUD: readonly string[] = ['carrots', 'watermelon', 'pineapple', 'cabbage', 'grapes', 'bread_baguette', 'cake_stand', 'pie_dish', 'mould_fish', 'party_hat', 'teapot', 'cookie_jar', 'pitcher_glass'];
 
 export const KITCHEN_DECK: RoomDeck = {
-  set: KITCHEN_TURNED,
+  set: { ...KITCHEN_TURNED, set: { ...KITCHEN_TURNED.set, ...Object.fromEntries(FURNISHINGS.map((f) => [f.piece, f.set])) } },
   scenes: KITCHEN_SCENES,
   days: DAYS,
   owned: OWNED,
@@ -478,4 +479,5 @@ export const KITCHEN_DECK: RoomDeck = {
   // From the door on the right, past the table's end, to the front.
   way: [[505, 300], [478, 200], [470, 60], [450, -90]],
   things: { calm: 50, chaotic: 188 },
+  furnishings: FURNISHINGS,
 };

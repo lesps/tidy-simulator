@@ -5,6 +5,7 @@
  */
 import type { AngledArea, AngledArt, AngledSet, AngledTarget, SceneFile } from '../gen/AngledStop';
 import { registerMask } from '../core/Occlusion';
+import { FURNISHING_SIZES } from './furnishings';
 import scenes from './scenes/kitchen-scenes.json';
 import target from './scenes/kitchen-angled-target.json';
 import art from './scenes/kitchen-angled-art.json';
@@ -94,5 +95,5 @@ export const TURNED_GROW = 1.15;
 export const TURNED_SIZES: Record<string, number> = (() => {
   const out: Record<string, number> = Object.fromEntries(Object.entries(PLAN_SIZES).map(([k, v]) => [k, Math.round(v * TURNED_GROW)]));
   for (const data of [KITCHEN_TURNED_1, KITCHEN_TURNED]) for (const slots of Object.values(data.slots)) for (const s of slots) out[s.id] = s.px;
-  return out;
+  return { ...out, ...FURNISHING_SIZES };
 })();

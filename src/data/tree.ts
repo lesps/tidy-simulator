@@ -76,7 +76,7 @@ export const TREE: readonly TreeNode[] = [
   charm('narrow_counter', 5, { x: 283, y: 312, from: 'deep_clean' }),
   charm('bottom_pile', 6, { x: 332, y: 276, from: 'narrow_counter' }),
   charm('look_alikes', 2, { x: 234, y: 262, from: 'deep_clean' }),
-  { id: 'cat', name: 'Cat corner', bough: 'kitchen', x: 180, y: 384, icon: '', levels: [], later: true },
+  { id: 'cat', name: 'Cat corner', bough: 'kitchen', x: 180, y: 384, icon: 'tree_cat', levels: [{ cost: 14, says: 'A cat, and its toys to tidy' }] },
 ];
 
 export const treeById = (id: string) => TREE.find((n) => n.id === id);
@@ -86,9 +86,9 @@ export type TreeLevels = Readonly<Record<string, number>>;
 
 export const levelIn = (levels: TreeLevels, n: TreeNode): number => Math.min(n.levels.length, Math.max(n.free ?? 0, levels[n.id] ?? 0));
 
-/** The part of what's owned that a run takes with it: the helpers. */
+/** The part of what's owned that a run takes with it: the helpers and the furniture. */
 export function helpersIn(levels: TreeLevels): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const n of TREE) if (n.helps && levelIn(levels, n) > 0) out[n.id] = levelIn(levels, n);
+  for (const n of TREE) if ((n.helps || n.bough === 'kitchen') && levelIn(levels, n) > 0) out[n.id] = levelIn(levels, n);
   return out;
 }

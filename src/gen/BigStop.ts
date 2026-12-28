@@ -1,5 +1,6 @@
 import { CATALOG } from '../data/catalog';
 import { ROOM_INTENT } from '../data/intent';
+import { FURNISHING_POSES, furnishingById } from '../data/furnishings';
 import { KITCHEN_DECK } from '../data/kitchenDeck';
 import { KITCHEN_SET, PLAN_SIZES, TURNED_SIZES, turnedSet } from '../data/kitchenAngled';
 import { type AngledSet, BIG_ROOM, buildTargetStop, planArea, planFor, QUICK_ROOM, TURNED_QUICK, TURNED_ROOM } from './AngledStop';
@@ -78,7 +79,7 @@ const DEALS = 3;
  */
 export function buildBigStop(seed: string, profile: DifficultyProfile, artOf: (kind: string) => SpriteArt, shape: BigStopShape = {}): SceneStop {
   if (shape.deal && shape.turned) {
-    const dealer = new Dealer(KITCHEN_DECK, new Kinds(KITCHEN_DECK.set, TURNED_SIZES, artOf));
+    const dealer = new Dealer(KITCHEN_DECK, new Kinds(KITCHEN_DECK.set, TURNED_SIZES, artOf, FURNISHING_POSES));
     for (let k = 0; k < DEALS; k++) {
       const ask = k ? { ...shape.deal, seed: `${shape.deal.seed}.${k}` } : shape.deal;
       try {
@@ -100,7 +101,7 @@ function buildFrom(set: AngledSet, plan: string, seed: string, profile: Difficul
   const frame: readonly [number, number, number, { zoom: number; bottom: number; below: number; search: boolean; top?: number; leastShown?: number; floor?: number }] = shape.turned ? (shape.small ? TURNED_QUICK : TURNED_ROOM) : shape.small ? QUICK_ROOM : BIG_ROOM;
   const area = planArea(set, plan, ...frame);
   const { target, art } = shape.singles ? singlesOf(area.target, area.art) : area;
-  return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: shape.eye ? EYE_PLAYOUTS : 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k], ...(shape.categories ? { categories: { ...(shape.eye ? eyeCategories(profile.t) : kitchenCategories(profile.t)), ...(shape.two ? { also: ALSO_FITS } : {}) }, lookalikes: lookalikesFor(true, profile.lookalikes ?? 0) } : {}), ...(shape.eye ? { cover: 'eye' as const } : {}) });
+  return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: shape.eye ? EYE_PLAYOUTS : 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k], ...(shape.categories ? { categories: { ...(shape.eye ? eyeCategories(profile.t) : kitchenCategories(profile.t)), ...(shape.two ? { also: ALSO_FITS } : {}) }, lookalikes: lookalikesFor(true, profile.lookalikes ?? 0), sitsOut: (shape.deal?.owns ?? []).flatMap((id) => furnishingById(id)?.clashes ?? []) } : {}), ...(shape.eye ? { cover: 'eye' as const } : {}) });
 }
 
 /** Every picture a big stop is worked out from: all the kinds, and those drawn again for the turned camera. */

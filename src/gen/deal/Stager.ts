@@ -18,7 +18,9 @@ export interface Thing {
 }
 export interface Hand { scene: Scene; level: number; spot: Spot; mirror: boolean; /** The whole arrangement turned this far around its middle, in radians. */ turn: number; when: number;
   /** The furthest this one goes while the room's count is made up: some corners stay neat. */
-  most: number }
+  most: number;
+  /** One that furniture was bought for: it stays when the count comes down. */
+  keep?: boolean }
 
 /** The most of any one kind in a room. */
 const MOST = 6;

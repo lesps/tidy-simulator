@@ -29,7 +29,7 @@ export class Kinds {
   private readonly drawn = new Map<string, { pose: Pose; look?: string; lookPx?: number }>();
   private readonly made = new Map<string, Kind>();
 
-  constructor(set: AngledSet, private readonly sizes: Readonly<Record<string, number>>, private readonly artOf: (kind: string) => SpriteArt) {
+  constructor(set: AngledSet, private readonly sizes: Readonly<Record<string, number>>, private readonly artOf: (kind: string) => SpriteArt, /** How things the set's own plans don't show lie. */ private readonly poses: Readonly<Record<string, Pose>> = {}) {
     const seen = new Map<string, Map<string, number>>();
     for (const slots of Object.values(set.slots))
       for (const s of slots) {
@@ -49,7 +49,7 @@ export class Kinds {
     const px = this.sizes[id] ?? 40;
     const [bw, bh] = [b[2]! - b[0]!, b[3]! - b[1]!];
     const long = Math.max(bw, bh);
-    const pose = d?.pose ?? 'stand';
+    const pose = d?.pose ?? this.poses[id] ?? 'stand';
     // Drawn again for the camera, it is as wide as that drawing shows.
     const l = d?.look ? this.artOf(d.look).bbox : undefined;
     const w = l ? ((d!.lookPx ?? px) * (l[2]! - l[0]!)) / Math.max(l[2]! - l[0]!, l[3]! - l[1]!) : (px * bw) / long;

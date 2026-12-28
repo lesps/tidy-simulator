@@ -4,6 +4,7 @@
  * give the same room.
  */
 import type { AngledSet } from '../AngledStop';
+import type { Furnishing } from '../../data/furnishings';
 import { Rng } from '../Rng';
 import { drawOrder } from './DrawOrder';
 import type { Kinds } from './Kinds';
@@ -32,6 +33,8 @@ export interface RoomDeck {
   way: readonly (readonly [number, number])[];
   /** How many things a calm and a chaotic room hold. */
   things: { calm: number; chaotic: number };
+  /** Furniture that can be bought: each brings scenes and things of its own once a room has it. */
+  furnishings?: readonly Furnishing[];
 }
 
 export interface Ask {
@@ -41,6 +44,8 @@ export interface Ask {
   layout: string;
   /** Furniture not owned yet. */
   without?: string[];
+  /** Furniture bought on the upgrade tree, by its id there. */
+  owns?: string[];
   /** What was dealt lately: drawn again last. */
   recent?: Recent;
   day?: string;
@@ -76,11 +81,25 @@ export class Dealer {
       const extra = short ? this.another(tune, day, mess, hands, ask) : undefined;
       if (short && extra && (!movable.length || tune.chance(0.75))) hands.push(extra);
       else if (movable.length) tune.pick(movable).level += short ? 1 : -1;
-      else if (!short) { const spare = hands.filter((h) => h.spot.host !== 'shelf' || hands.some((o) => o !== h && o.spot.piece === h.spot.piece)); if (spare.length > 6) hands.splice(hands.indexOf(tune.pick(spare)), 1); }
+      else if (!short) { const spare = hands.filter((h) => !h.keep && (h.spot.host !== 'shelf' || hands.some((o) => o !== h && o.spot.piece === h.spot.piece))); if (spare.length > 6) hands.splice(hands.indexOf(tune.pick(spare)), 1); }
       else continue;
       made = this.stage(ask, hands, mess);
     }
     return { ask, day, hands: hands.map((h) => ({ scene: h.scene.id, level: h.level, spot: h.spot.key })), ...made };
+  }
+
+  private owned(ask: Ask): Furnishing[] {
+    return (this.from.furnishings ?? []).filter((f) => ask.owns?.includes(f.id) && f.at[ask.layout]);
+  }
+
+  private room(ask: Ask): Room {
+    return new Room(this.from.set, ask.layout, ask.without, this.owned(ask).map((f) => [f.piece, ...f.at[ask.layout]!] as const));
+  }
+
+  /** Every scene this room can hold: the deck's, and those of the furniture that was bought. */
+  private scenes(ask: Ask): readonly Scene[] {
+    const more = this.owned(ask).flatMap((f) => f.scenes);
+    return more.length ? [...this.from.scenes, ...more] : this.from.scenes;
   }
 
   private pickDay(rng: Rng, ask: Ask): Day {
@@ -92,7 +111,7 @@ export class Dealer {
   private weight(s: Scene, day: Day, ask: Ask, spot?: Spot): number {
     // A messier room had a longer day: other things happened in it too.
     const other = Math.max(0, ask.mess - 0.45) * 1.6;
-    const fits = s.threads.some((t) => day.order.includes(t));
+    const fits = s.threads.some((t) => day.order.includes(t)) || this.owned(ask).some((f) => f.scenes.includes(s));
     // One from another kind of day is still better than one the player has just put away.
     const base = s.threads.includes(day.lead) ? 6 : fits ? 2 : Math.max(0.05, other);
     // Never back in the place it had in the last few rooms, unless nothing else fits there.
@@ -111,7 +130,7 @@ export class Dealer {
   /** What the last two scenes in a place began with: a saucepan on the hob three runs running is noticed, whatever is around it. */
   private stoodAt(spot: Spot, ask: Ask): string[] {
     const here = (ask.recent?.places ?? []).filter((q) => q.startsWith(`${spot.key}|`)).slice(-2).map((q) => q.split('|')[1]);
-    return this.from.scenes.filter((s) => here.includes(s.id)).map((s) => s.spec.beats[0][0]!.kind);
+    return this.scenes(ask).filter((s) => here.includes(s.id)).map((s) => s.spec.beats[0][0]!.kind);
   }
 
   private sitsOut(ask: Ask): string[] {
@@ -131,6 +150,8 @@ export class Dealer {
   }
 
   private when(s: Scene, day: Day): number {
+    // A cat gets up to things once everyone else is done.
+    if (s.threads.includes('cat')) return day.order.length + s.when;
     const t: Thread = s.threads.includes(day.lead) ? day.lead : s.threads.find((x) => day.order.includes(x)) ?? 'breakfast';
     if (!day.order.includes(t)) return 0.9;
     return day.order.indexOf(t) + s.when;
@@ -154,7 +175,7 @@ export class Dealer {
   }
 
   private hand(rng: Rng, day: Day, mess: number, ask: Ask): Hand[] {
-    const room = new Room(this.from.set, ask.layout, ask.without);
+    const room = this.room(ask);
     const spots = room.spots();
     const hands: Hand[] = [];
     const used = new Set<string>();
@@ -163,7 +184,7 @@ export class Dealer {
       used.add(scene.id);
       hands.push({ scene, spot: this.shifted(rng, spot), ...this.levels(rng, scene, day, mess), mirror: rng.chance(0.5), turn: this.turn(rng, scene, spot), when: this.when(scene, day) });
     };
-    const fits = (host: Host, spot?: Spot) => this.from.scenes.filter((s) => !used.has(s.id) && s.fits(host) && (!spot || this.stands(s, spot)));
+    const fits = (host: Host, spot?: Spot) => this.scenes(ask).filter((s) => !used.has(s.id) && s.fits(host) && (!spot || this.stands(s, spot)));
     // What the room is about, on the table first; a second one overlaps it once the room is messier.
     const by = (h: Host) => rng.shuffle(spots.filter((s) => s.host === h));
     const tables = by('table');
@@ -184,6 +205,10 @@ export class Dealer {
     for (const s of by('lowshelf')) if (rng.chance(0.4 + mess * 0.6)) take(s, this.draw(rng, fits('lowshelf', s), day, ask, s));
     for (const s of by('seat')) if (rng.chance(0.25 + mess * 0.6)) take(s, this.draw(rng, fits('seat', s), day, ask, s));
     const floors = Math.round(lerp(1, 12, mess ** 1.15));
+    for (const f of this.owned(ask)) {
+      for (const s of spots.filter((q) => q.piece === f.piece)) take(s, this.draw(rng, f.scenes.filter((x) => !used.has(x.id) && x.fits(s.host)), day, ask, s));
+      for (let i = 0; i < Math.round(lerp(f.least[0], f.least[1], mess)); i++) { const h = this.floorHand(rng, room, day, mess, hands, ask, f.scenes); if (h) hands.push({ ...h, keep: true }); }
+    }
     for (let i = 0; i < floors; i++) { const h = this.floorHand(rng, room, day, mess, hands, ask); if (h) hands.push(h); }
     return hands;
   }
@@ -197,9 +222,9 @@ export class Dealer {
     return { ...spot, x: spot.x + (rng.next() - 0.5) * 2 * far * (x1 - x0), y: spot.y + (rng.next() - 0.5) * (y1 - y0) * 0.24 };
   }
 
-  private floorHand(rng: Rng, room: Room, day: Day, mess: number, hands: readonly Hand[], ask: Ask): Hand | undefined {
+  private floorHand(rng: Rng, room: Room, day: Day, mess: number, hands: readonly Hand[], ask: Ask, from = this.scenes(ask)): Hand | undefined {
     const used = new Set(hands.map((h) => h.scene.id));
-    const scene = this.draw(rng, this.from.scenes.filter((s) => !used.has(s.id) && s.fits('floor')), day, ask);
+    const scene = this.draw(rng, from.filter((s) => !used.has(s.id) && s.fits('floor')), day, ask);
     if (!scene) return undefined;
     const taken = hands.filter((h) => h.spot.host === 'floor');
     if (taken.length >= 2 + mess * 13) return undefined;
@@ -215,20 +240,20 @@ export class Dealer {
   }
 
   private another(rng: Rng, day: Day, mess: number, hands: readonly Hand[], ask: Ask): Hand | undefined {
-    const room = new Room(this.from.set, ask.layout, ask.without);
+    const room = this.room(ask);
     const used = new Set(hands.map((h) => h.scene.id));
     const full = new Set(hands.map((h) => h.spot.key));
     const open = rng.shuffle(room.spots().filter((s) => !full.has(s.key)));
     if (open.length && rng.chance(0.6 - mess * 0.3)) {
       const spot = open[0]!;
-      const scene = this.draw(rng, this.from.scenes.filter((s) => !used.has(s.id) && s.fits(spot.host) && this.stands(s, spot)), day, ask, spot);
+      const scene = this.draw(rng, this.scenes(ask).filter((s) => !used.has(s.id) && s.fits(spot.host) && this.stands(s, spot)), day, ask, spot);
       if (scene) return { scene, spot: this.shifted(rng, spot), ...this.levels(rng, scene, day, mess), mirror: rng.chance(0.5), turn: this.turn(rng, scene, spot), when: this.when(scene, day) };
     }
     return this.floorHand(rng, room, day, mess, hands, ask);
   }
 
   private stage(ask: Ask, hands: readonly Hand[], mess: number): { room: Room; things: Thing[] } {
-    const room = new Room(this.from.set, ask.layout, ask.without);
+    const room = this.room(ask);
     const wide = lerp(34, 0, Math.min(1, mess * 1.25));
     const way = (x: number, y: number) => {
       const line = this.from.way;
@@ -240,7 +265,8 @@ export class Dealer {
       }
       return 0;
     };
-    const st = new Stager(room, this.kinds, { ...this.from.owned, ...Object.fromEntries(this.sitsOut(ask).map((k) => [k, 0])) }, way);
+    const more = this.owned(ask);
+    const st = new Stager(room, this.kinds, { ...this.from.owned, ...Object.assign({}, ...more.map((f) => f.owned)), ...Object.fromEntries(more.flatMap((f) => f.clashes).map((k) => [k, 0])), ...Object.fromEntries(this.sitsOut(ask).map((k) => [k, 0])) }, way);
     // Each scene draws its own chance from its name, so adding one doesn't reshuffle the others.
     for (const h of [...hands].sort((a, b) => a.when - b.when || (a.scene.id < b.scene.id ? -1 : 1))) st.stage(h, Rng.fromString(`${ask.seed}:${h.scene.id}:${h.spot.key}`));
     return { room, things: st.things };

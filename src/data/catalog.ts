@@ -635,6 +635,14 @@ export const GARAGE_KINDS: ItemKind[] = [
 export const CATALOG = new ItemCatalog([
   ...KITCHEN_KINDS,
   ...LOOKALIKE_KINDS,
+  // The Cat corner's things (data/furnishings.ts).
+  { id: 'toy_mouse', name: 'Toy mouse', size: 'S' },
+  { id: 'bell_ball', name: 'Bell ball', size: 'S' },
+  { id: 'cat_fish', name: "Cat's fish", size: 'S' },
+  { id: 'feather_wand', name: 'Feather wand', size: 'M' },
+  { id: 'cat_collar', name: 'Cat collar', size: 'S' },
+  { id: 'cat_brush', name: 'Cat brush', size: 'S' },
+  { id: 'cat_treats', name: 'Cat treats', size: 'S' },
   ...KITCHEN_PLAN_KINDS,
   ...LIVING_ROOM_KINDS,
   ...BEDROOM_KINDS,

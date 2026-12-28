@@ -257,8 +257,9 @@ export class Tree {
     const text = String(b.price);
     c.font = `900 12px ${FONT}`;
     const w = c.measureText(text).width + 27;
-    const x = b.x + (b.x > 300 ? -13 : 13);
-    const y = b.y - 21;
+    // Clear of the icon, up to one side.
+    const x = b.x + (b.x > 300 ? -16 : 16);
+    const y = b.y - 26;
     softShadow(c, x - w / 2, y - 10, w, 20, 10, 4, 1.5, 0.25);
     c.fillStyle = '#fffdf8';
     c.beginPath();

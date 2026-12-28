@@ -1,6 +1,7 @@
 import { perkById } from '../data/perks';
 import { MAX_LIVES, StopTag, stopTag, YARD_SALE } from '../data/route';
 import { toolById, TOOLS } from '../data/tools';
+import { furnishingsIn } from '../data/furnishings';
 import { helpersIn, treeById, TreeLevels } from '../data/tree';
 import { trinketById } from '../data/trinkets';
 import type { BigStopShape } from '../gen/BigStop';
@@ -479,6 +480,7 @@ export class Run {
   /** How the big room at a stop is made: its camera, plan, rules and, for a dealt one, the deal. */
   bigShape(stop = this.state.stop): BigStopShape {
     const s = this.state;
+    const owns = furnishingsIn(s.tree ?? {});
     return {
       plan: this.planFor(stop),
       small: s.small,
@@ -488,7 +490,7 @@ export class Run {
       singles: s.singles,
       eye: s.eye,
       two: s.two,
-      ...(s.dealt ? { deal: { seed: this.seedFor(stop), layout: this.planFor(stop) ?? 'a', mess: this.messFor(stop), ...(s.recent ? { recent: s.recent } : {}) } } : {}),
+      ...(s.dealt ? { deal: { seed: this.seedFor(stop), layout: this.planFor(stop) ?? 'a', mess: this.messFor(stop), ...(s.recent ? { recent: s.recent } : {}), ...(owns.length ? { owns } : {}) } } : {}),
     };
   }
 

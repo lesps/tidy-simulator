@@ -475,6 +475,7 @@ export class GameScreen implements Screen {
       return;
     }
     if (!t && this.board.lifted === null && this.inRoom(press.at)) {
+      if (this.board.strokeCat(press.at)) return this.app.sfx.pop(5);
       // Two taps on an empty spot: between today's view and the whole room; zoomed in, back to today's.
       const last = this.emptyTap;
       this.emptyTap = { t: this.now, at: p };

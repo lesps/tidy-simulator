@@ -35,9 +35,10 @@ function inBox(sx: number, sy: number, b: Solid, S: (x: number, y: number, z: nu
 export class Room {
   readonly pieces = new Map<string, Piece>();
   private readonly lens: Lens;
-  constructor(readonly set: AngledSet, readonly layout: string, /** Pieces not owned yet, left out. */ without: readonly string[] = []) {
+  constructor(readonly set: AngledSet, readonly layout: string, /** Pieces not owned yet, left out. */ without: readonly string[] = [], /** Furniture bought since the plans were drawn, and where it stands. */ more: readonly (readonly [string, number, number])[] = []) {
     this.lens = lensFrom(set.camera ?? {});
     for (const [name, at] of Object.entries(set.plans[layout]!.pieces)) if (!MOVABLE.test(name) && !without.includes(name)) this.stand(name, at.x, at.y);
+    for (const [name, x, y] of more) this.stand(name, x, y);
   }
 
   /** World to screen, in the plan's 640-wide frame. */
@@ -137,6 +138,7 @@ export class Room {
       if (name.startsWith('dresser')) add('shelf', name, 'worktop', 0.5, 0.5);
       for (const b of has.filter((k) => k.startsWith('board'))) if (this.shows(name, b)) add('shelf', name, b, 0.5, 0.35);
       if (has.includes('seat')) add('seat', name, 'seat', 0.5, 0.5);
+      if (has.includes('perch')) add('perch', name, 'perch', 0.5, 0.5);
     }
     return out;
   }
@@ -152,6 +154,7 @@ export class Room {
       if (kind === 'counter' || kind === 'dresser') for (const f of [0.25, 0.75]) add(kind, p.x + p.w * f, p.y - 44);
       if (kind === 'cart') add('counter', p.x + 60, p.y - 50);
       if (kind === 'chair' || kind === 'stool') { add('chair', p.x + 20, p.y - 48); add('chair', p.x - 58, p.y + 6); }
+      if (kind === 'cattree') { add('cat', p.x + p.w * 0.35, p.y - 46); add('cat', p.x - 52, p.y + 8); add('cat', p.x + p.w + 48, p.y + 6); add('cat', p.x + p.w + 6, p.y - 74); }
       if (kind === 'rug') for (const [fx, fy] of [[0.2, 0.3], [0.55, 0.55], [0.85, 0.25]] as const) add('rug', p.x + p.w * fx, p.y + p.d * fy);
       if (kind === 'carpet') for (const [x, y] of [[p.x + 150, p.y + 310], [p.x + 240, p.y + 270], [p.x + 330, p.y + 330], [p.x + 430, p.y + 400], [p.x + 400, p.y + 300], [p.x + 190, p.y + 205], [p.x + 340, p.y + 250]] as const) add('rug', x, y);
     }
