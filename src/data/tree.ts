@@ -59,6 +59,7 @@ export const TREE: readonly TreeNode[] = [
   { id: 'cat', name: 'Cat corner', bough: 'kitchen', x: 180, y: 384, icon: 'tree_cat', levels: [{ cost: 14, says: 'A cat, and its toys to tidy' }] },
   { id: 'herbs', name: 'Herb window', bough: 'kitchen', x: 181, y: 304, from: 'cat', icon: 'tree_herbs', levels: [{ cost: 16, says: 'A sunny sill, and plants to tidy' }] },
   { id: 'letters', name: 'Letter rack', bough: 'kitchen', x: 180, y: 222, from: 'herbs', icon: 'tree_letters', levels: [{ cost: 18, says: 'A stand for the mail, and mail to tidy' }] },
+  { id: 'fridge', name: 'Fridge', bough: 'kitchen', x: 237, y: 194, from: 'letters', icon: 'tree_fridge', levels: [{ cost: 22, says: 'A cold little fridge, and ice pops to tidy' }] },
 ];
 
 /** Coins left over that make one keepsake, by level of the Cookie jar, and the most it gives a run. */

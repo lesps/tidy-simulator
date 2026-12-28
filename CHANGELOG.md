@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.51.0 (2026-12-28)
+
+- The last birdhouse grows beside the Letter rack's: 22 keepsakes put a Fridge in the Kitchen for good, a small pink one asleep on its feet with the freezer flap down. It brings seven kinds of its own (berry, twin and rocket ice pops, snow cones, lemon sorbet, bags of ice, ice packs) and a Frozen basket for them. It stands against the back wall in place of the little cart.
+- Nothing sits out for it: no other thing in the Kitchen fits a Frozen basket. A Kitchen with all four pieces has about as many things as before.
+- In the sim (512 runs each, all four pieces and no helpers, then the whole tree): plain runs win 98% and 100%, Deep clean 92% and 100%, Narrow counter with Deep clean and Bottom of the pile 70% and 98%, and all five hard charms 50% and 82%.
+
 ## 0.50.0 (2026-12-28)
 
 - A third birdhouse grows above the Herb window: 18 keepsakes put a Letter rack in the Kitchen for good, a little blue stand on the floor with two boards and a top. It brings seven kinds of its own (letters, airmail letters, postcards, stamps, padded envelopes, parcels, mailing tubes) and a Mail basket for them. Mail turns up in the rack, on the floor by the door, and half opened on the table.
