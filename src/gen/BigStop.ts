@@ -1,7 +1,10 @@
 import { CATALOG } from '../data/catalog';
 import { ROOM_INTENT } from '../data/intent';
+import { KITCHEN_DECK } from '../data/kitchenDeck';
 import { KITCHEN_SET, PLAN_SIZES, TURNED_SIZES, turnedSet } from '../data/kitchenAngled';
-import { BIG_ROOM, buildTargetStop, planArea, planFor, QUICK_ROOM, TURNED_QUICK, TURNED_ROOM } from './AngledStop';
+import { type AngledSet, BIG_ROOM, buildTargetStop, planArea, planFor, QUICK_ROOM, TURNED_QUICK, TURNED_ROOM } from './AngledStop';
+import { type Ask, DEALT, Dealer } from './deal/Dealer';
+import { Kinds } from './deal/Kinds';
 import type { DifficultyProfile } from './DifficultyCurve';
 import type { CategoryBaskets, SceneStop } from './SceneStop';
 import { ALSO_FITS, kitchenCategoryOf } from '../data/categories';
@@ -23,6 +26,8 @@ export interface BigStopShape {
   singles?: boolean;
   /** Covered is what the eye sees (runs from 0.38 on), not only what's heaped on it. */
   eye?: boolean;
+  /** The room is dealt from the deck of scenes, on the turned plan named by `layout`, not one of the art side's own plans. */
+  deal?: Ask;
   /** Some things fit two baskets (runs from 0.42 on, `ALSO_FITS`). */
   two?: boolean;
 }
@@ -52,13 +57,30 @@ export const eyeCategories = (t: number): CategoryBaskets => {
   return { ...c, mid: c.mid + EYE_BASKETS.mid, most: c.most + EYE_BASKETS.most };
 };
 
+/** Deals tried for a room before it falls back on the art side's own plan. */
+const DEALS = 3;
+
 /**
- * The big Kitchen's stop for a seed: the plan asked for (or one by the seed), the whole of it as one
- * room to look around, or the smaller cut of it.
+ * The big Kitchen's stop for a seed: a room dealt from the deck, the plan asked for (or one by the seed),
+ * the whole of it as one room to look around, or the smaller cut of it.
  */
 export function buildBigStop(seed: string, profile: DifficultyProfile, artOf: (kind: string) => SpriteArt, shape: BigStopShape = {}): SceneStop {
+  if (shape.deal && shape.turned) {
+    const dealer = new Dealer(KITCHEN_DECK, new Kinds(KITCHEN_DECK.set, TURNED_SIZES, artOf));
+    for (let k = 0; k < DEALS; k++) {
+      const ask = k ? { ...shape.deal, seed: `${shape.deal.seed}.${k}` } : shape.deal;
+      try {
+        return buildFrom(dealer.asSet(dealer.deal(ask)), DEALT, seed, profile, artOf, shape);
+      } catch {
+        // No perfect run through this one: deal again.
+      }
+    }
+  }
   const set = shape.turned ? turnedSet(shape.set) : KITCHEN_SET;
-  const plan = shape.plan && set.plans[shape.plan] ? shape.plan : planFor(set, seed);
+  return buildFrom(set, shape.plan && set.plans[shape.plan] ? shape.plan : planFor(set, seed), seed, profile, artOf, shape);
+}
+
+function buildFrom(set: AngledSet, plan: string, seed: string, profile: DifficultyProfile, artOf: (kind: string) => SpriteArt, shape: BigStopShape): SceneStop {
   const frame: readonly [number, number, number, { zoom: number; bottom: number; below: number; search: boolean; top?: number; leastShown?: number; floor?: number }] = shape.turned ? (shape.small ? TURNED_QUICK : TURNED_ROOM) : shape.small ? QUICK_ROOM : BIG_ROOM;
   const area = planArea(set, plan, ...frame);
   const { target, art } = shape.singles ? singlesOf(area.target, area.art) : area;

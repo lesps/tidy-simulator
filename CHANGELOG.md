@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A dealer that lays out a Kitchen from a deck of 74 scenes, from calm (about 60 things) to chaotic (about 175). It is built and tested but switched off: rooms are the same as before.
+
 ## 0.42.0 (2026-12-27)
 
 - Ten Kitchen things fit two baskets in new runs, as honestly as their own (Spencer's list): the tomato (Veggies or Fruit), the cookie jar (Jars or Cookies), the mixing bowl (Bowls or Baking), the muffin tin and the baking tray (Baking or Pans), the kitchen knife, the rolling pin and the measuring jug (their own or Tools), the whisk (Tools or Baking) and the oven mitt (Cloths or Baking). Held, such a thing shows both words. A tap again sends it, with both baskets on the shelf, to the one that keeps the room finishable, then the fuller one, then the left one; a drag or a tap on a basket chooses by hand. No look-alike has two, and nothing gives one away before it's sent.
