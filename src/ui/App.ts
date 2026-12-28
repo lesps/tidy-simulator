@@ -40,7 +40,7 @@ import { shade } from '../render/Paint';
 import { Sfx } from '../render/Sfx';
 import { Run } from '../run/Run';
 import { GameScreen } from './GameScreen';
-import { HomeScreen } from './HomeScreen';
+import { HomeScreen, type HomeView } from './HomeScreen';
 import { HousePlanScreen } from './HousePlanScreen';
 import { FurnishScreen } from './FurnishScreen';
 import { HouseScreen } from './HouseScreen';
@@ -214,6 +214,8 @@ export class App {
           return this.openPlan();
         case 'house':
           return this.openHouse();
+        case 'garden':
+          return this.openGarden();
         case 'box':
           return this.openBox();
         case 'settings':
@@ -345,7 +347,7 @@ export class App {
     const s = this.run?.state;
     const m = this.meta.data;
     const next = this.nextSetup();
-    const own = (r: { turned?: boolean; turnedSet?: number; sorting?: boolean; singles?: boolean; eye?: boolean; two?: boolean; dealt?: boolean; flows?: boolean }) => [!!r.turned, r.turned ? (r.turnedSet ?? 1) : 0, !!r.sorting, !!r.singles, !!r.eye, !!r.two, !!r.dealt, !!r.flows];
+    const own = (r: { turned?: boolean; turnedSet?: number; sorting?: boolean; singles?: boolean; eye?: boolean; two?: boolean; dealt?: boolean; flows?: boolean; scores?: boolean }) => [!!r.turned, r.turned ? (r.turnedSet ?? 1) : 0, !!r.sorting, !!r.singles, !!r.eye, !!r.two, !!r.dealt, !!r.flows, !!r.scores];
     const changed =
       !!s?.fresh &&
       (JSON.stringify([s.trinkets, s.tree]) !== JSON.stringify([m.equipped, next.tree]) ||
@@ -412,7 +414,7 @@ export class App {
     this.store.remove(LAST_KEY);
     if (!old || old.isOver) return;
     old.giveUp();
-    this.meta.recordRun(false, old.workload, old.pay?.total);
+    this.meta.recordRun(false, old.workload, old.pay?.total, old.score?.bare);
   }
 
   /** The plan the next run's Kitchen starts on: the one after this run's, so rooms take turns even when runs are swapped untouched. */
@@ -436,7 +438,7 @@ export class App {
       pool: angled ? [] : meta.tools,
       gentle,
       tree: meta.helpers,
-      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, dealt: true, flows: true, recent: meta.data.dealt } : {}),
+      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, dealt: true, flows: true, scores: true, recent: meta.data.dealt } : {}),
     };
   }
 
@@ -466,7 +468,7 @@ export class App {
     const run = this.run;
     if (!run || !run.isOver) return 0;
     this.lastPlan = run.planFor(0);
-    const bonus = this.meta.recordRun(run.state.status === 'won', run.workload, run.pay?.total);
+    const bonus = this.meta.recordRun(run.state.status === 'won', run.workload, run.pay?.total, run.score?.bare);
     this.run = null;
     this.saveRun();
     this.resume.save({ screen: 'home' });
@@ -690,7 +692,7 @@ export class App {
   // ---- other screens ----
 
   /** The title on screen, or a new one, looking at the title or in on the house. */
-  private title(view: 'title' | 'house'): HomeScreen {
+  private title(view: HomeView): HomeScreen {
     if (this.screen instanceof HomeScreen) {
       this.screen.look(view);
       return this.screen;
@@ -702,11 +704,16 @@ export class App {
     return home;
   }
 
-  /** Where keepsakes are spent: the house up close, or the whole plan as a list for the runs of short stops. */
+  /** Where keepsakes are spent: the upgrade tree, the garden once the tree is done, or the whole plan as a list for the runs of short stops. */
   openPlan(): void {
-    if (this.angled) return void this.title('house');
+    if (this.angled) return void this.title(this.meta.treeDone ? 'garden' : 'house');
     this.resume.save({ screen: 'plan' });
     this.show(new HousePlanScreen(this));
+  }
+
+  /** Down to the garden, or the tree while the garden is still shut. */
+  openGarden(): void {
+    this.title(this.angled && this.meta.gardenOpen ? 'garden' : 'house');
   }
 
   openHouse(): void {

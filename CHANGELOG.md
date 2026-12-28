@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.46.0 (2026-12-28)
+
+- A garden to spend keepsakes in once the upgrade tree is done. The last thing bought on the tree opens it, and the house door leads there from then on; a tap on the title's lawn goes there too. Tap a patch, tap a piece, and it's planted; swapping one later is free. Six kinds to start with, one more with every second piece until all 14 are in, then each again in two more sets of colours. A full row brings the next, so the lawn never fills. The first piece costs 8 keepsakes and every second one after it a keepsake more: 76 for 8 pieces, 324 for 24.
+- Runs have a score, shown once, when a run ends. A basket is worth 10, and 1 more for each filled in a row before it with nothing put in the tray, up to 10 more. A part of a Kitchen with no spill is worth 50. Each point of workload adds a tenth and each piece in the garden 2%. A lost run scores what it did, and Long lease its better Kitchen. Under the score is the best so far; it's kept without the garden and shown with it, so planting never wins a record.
+- Undo takes a move back from the count of baskets in a row too, so a thing parked by mistake doesn't end the row.
+- In the sim (80 runs each with the whole tree and no garden; careless, casual, careful player): a plain run averages 700, 827 and 1,027, Narrow counter with Deep clean 1,093, 1,425 and 1,817, all five hard charms 677, 1,700 and 2,375.
+- Runs already under way end without a score.
+
 ## 0.45.0 (2026-12-28)
 
 - One tap puts a thing away: it hops off its spot and flies to its basket or the tray. The second, confirming tap is now a charm, Second look, there from the start. It makes a run easier, so it takes 1 off the workload of the charms it hangs beside. A slow tap counts as a tap, right under the shelf too, and a thing held until its name shows goes back when let go. Press and drag is as before.

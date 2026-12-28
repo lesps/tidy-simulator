@@ -1135,6 +1135,8 @@ export class GameScreen implements Screen {
   private undo(): void {
     if (!this.session.undo()) return;
     this.mode.used('undo');
+    // The score takes the move back with it; in a run with coins, what a move earned stays.
+    if (this.mode.flows) this.scorer.undo();
     this.board.reset(this.session.level);
     this.lastAction = this.now;
     this.end = null;

@@ -13,6 +13,7 @@ import { Area } from '../meta/Room';
 import { makeRoute, RouteNode } from './Route';
 import { BIG_LIMITS, coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS, Modifier, RunConfig, springModifier, workloadOf } from './Modifier';
 import { Pay, payFor } from './Pay';
+import { type Marks, type Score, scoreOf } from './Score';
 import { StopTally } from './Scorer';
 import { makeOffers, Offer, rerollCost } from './Shop';
 
@@ -140,6 +141,9 @@ export interface RunState {
   parts?: number;
   /** Nothing stops it and nothing is for sale: no shop and no coins (runs from 0.45 on). Older runs keep both. */
   flows?: boolean;
+  /** It's scored when it's over (runs from 0.46 on), and what each Kitchen finished or lost earned. */
+  scores?: boolean;
+  marks?: Marks[];
 }
 
 export interface RunSetup {
@@ -177,6 +181,8 @@ export interface RunSetup {
   tree?: TreeLevels;
   /** No shop and no coins. */
   flows?: boolean;
+  /** Scored when it's over. */
+  scores?: boolean;
 }
 
 /** A big room is as long as this many short stops; a run with one has that many fewer rows less one. */
@@ -231,6 +237,9 @@ const curve = new DifficultyCurve();
 export const BASE_PAY = 3;
 /** Sweet tooth pays a coin for this many sweets put away. */
 export const SWEETS_PER_COIN = 3;
+
+const earnedBy = (t: StopTally): Marks => ({ baskets: t.points ?? 0, clean: t.clean ?? 0 });
+const marksOf = (raw: unknown): Marks[] => (Array.isArray(raw) ? raw : []).flatMap((m) => (m && typeof m.baskets === 'number' && typeof m.clean === 'number' ? [{ baskets: m.baskets, clean: m.clean }] : []));
 
 /** One trip through the house: the big Kitchen, or two; before 0.22 a handful of stops that ramp up, and before 0.45 a shop between each. */
 export class Run {
@@ -291,7 +300,7 @@ export class Run {
       ...(only && s.turned && s.eye ? { eye: true } : {}),
       ...(only && s.turned && s.eye && s.two ? { two: true } : {}),
       ...(only && s.turned && s.dealt ? { dealt: true, ...(s.recent ? { recent: s.recent } : {}) } : {}),
-      ...(only && s.flows && tree ? { flows: true } : {}),
+      ...(only && s.flows && tree ? { flows: true, ...(s.scores ? { scores: true } : {}) } : {}),
     });
   }
 
@@ -346,6 +355,7 @@ export class Run {
       ...(s.tree && typeof s.tree === 'object' ? { tree: helpersIn(s.tree) } : {}),
       ...(typeof s.parts === 'number' && s.parts > 0 ? { parts: Math.floor(s.parts) } : {}),
       ...(s.flows === true ? { flows: true } : {}),
+      ...(s.flows === true && s.scores === true ? { scores: true, marks: marksOf(s.marks) } : {}),
     };
     if (state.level) {
       // Before 0.23.1, what was bought at a break never reached the room in progress. In a run's first big
@@ -399,6 +409,18 @@ export class Run {
   /** Whether it runs from start to end with no shop and no coins. */
   get flows(): boolean {
     return this.state.flows === true;
+  }
+
+  /** What it has scored so far, the Kitchen under way included; null for a run from before there were scores. */
+  get score(): Score | null {
+    const s = this.state;
+    if (!s.scores) return null;
+    return scoreOf([...(s.marks ?? []), ...(s.scorer ? [earnedBy(s.scorer)] : [])], this.workload);
+  }
+
+  /** Keeps what a Kitchen earned, for the score at the end. */
+  private mark(t: StopTally | null): void {
+    if (this.state.scores && t) (this.state.marks ??= []).push(earnedBy(t));
   }
 
   /** Whether what the next basket wants is shown. */
@@ -690,6 +712,7 @@ export class Run {
     this.state.parts = (this.state.parts ?? 0) + 1;
     this.state.coins += coins;
     this.state.bestStreak = Math.max(this.state.bestStreak, t.bestStreak);
+    this.mark(t);
     const tag = this.tagAt();
     this.state.results.push({ area: this.area, stars: t.stars, coins: total, lost: false, ...(tag.id !== 'plain' ? { tag: tag.id } : {}) });
     if (tag.id === 'helper') this.state.lives = Math.min(MAX_LIVES, this.state.lives + 1);
@@ -707,6 +730,7 @@ export class Run {
   /** Ends the run where it stands, as not won. What was found and earned on the way is kept. */
   giveUp(): void {
     if (this.isOver) return;
+    this.mark(this.state.scorer);
     this.clearParts();
     this.state.level = null;
     this.state.scorer = null;
@@ -731,6 +755,7 @@ export class Run {
     this.state.results.push({ area: this.area, stars: 0, coins: this.state.partCoins ?? 0, lost: true, ...(this.tagAt().id !== 'plain' ? { tag: this.tagAt().id } : {}) });
     const whole = this.isBig ? BIG_UNITS - (this.state.breaks ?? 0) * (BIG_UNITS / 3) : 1;
     this.state.progress = (this.state.progress ?? this.state.stop) + whole;
+    this.mark(this.state.scorer);
     this.clearParts();
     if (this.state.lives > 0) {
       this.state.lives--;

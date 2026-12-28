@@ -1,11 +1,13 @@
 import { perkById } from '../data/perks';
 import { toolById } from '../data/tools';
 import { trinketById } from '../data/trinkets';
+import type { Meta } from '../meta/Meta';
 import { PlaySession } from '../meta/PlaySession';
 import { Room } from '../meta/Room';
 import { iconFor, perkIcon, workloadIcon } from '../render/Icons';
 import type { Point } from '../render/Layout';
 import { Run } from '../run/Run';
+import { gardenTimes, withGarden } from '../run/Score';
 import { StopTally } from '../run/Scorer';
 import type { App } from './App';
 import { Stall } from './Stall';
@@ -21,6 +23,29 @@ export interface Ending {
   over: boolean;
   /** Keepsakes it earned. */
   keepsakes?: number;
+  score?: ScoreCard;
+}
+
+/** What a run scored, with today's garden in it, and the best before it with the same. */
+export interface ScoreCard {
+  readonly total: number;
+  readonly best: number;
+  /** It beats every run before it, garden aside. */
+  readonly record: boolean;
+  readonly baskets: number;
+  readonly parts: number;
+  /** What each of these multiplies it by; 1 for nothing. */
+  readonly workload: number;
+  readonly garden: number;
+}
+
+/** A run's score as the end of it shows it; nothing for one that earned none, or from before there were scores. */
+function cardOf(run: Run, meta: Meta): { score?: ScoreCard } {
+  const s = run.score;
+  if (!s || s.bare <= 0) return {};
+  const best = meta.data.records.bestScore;
+  const n = meta.planted;
+  return { score: { total: withGarden(s.bare, n), best: withGarden(best, n), record: s.bare > best, baskets: s.baskets, parts: s.parts, workload: s.workload, garden: gardenTimes(n) } };
 }
 
 /** A house rule, head start or lasting tool, as the pause screen lists it. */
@@ -212,8 +237,9 @@ export class RunMode implements PlayMode {
     meta.noteStreak(t.bestStreak);
     this.app.saveRun();
     if (!r.isOver) return { go: 'Next room', run: () => this.app.openRun(), over: false };
+    const card = cardOf(r, meta);
     keepsakes += this.app.finishRun();
-    return { go: 'Play again', run: (from) => this.app.newRun(from), over: true, keepsakes };
+    return { go: 'Play again', run: (from) => this.app.newRun(from), over: true, keepsakes, ...card };
   }
 
   get confirms(): boolean {
@@ -301,12 +327,13 @@ export class RunMode implements PlayMode {
     // With nothing left that could save it, the run is over now. Otherwise it waits, and leaving it for a
     // new one keeps the way back open.
     let keepsakes = 0;
+    const card = cardOf(r, this.app.meta);
     if (!saved) {
       r.loseStop();
       this.app.saveRun();
       keepsakes = this.app.finishRun();
     }
-    return { go: 'New run', over: true, run: (from) => this.app.newRun(from), keepsakes };
+    return { go: 'New run', over: true, run: (from) => this.app.newRun(from), keepsakes, ...card };
   }
 
   back(): void {
