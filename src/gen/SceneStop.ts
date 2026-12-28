@@ -176,6 +176,8 @@ export function buildSceneStop(
     categories?: CategoryBaskets;
     /** The share of things turned into lookalikes (sorting stops only). */
     lookalikes?: number;
+    /** Kinds that nothing may be turned into: they'd fit another basket of this room as well. */
+    sitsOut?: readonly string[];
     /** 'eye': covered is what the eye sees (new runs from 0.38). */
     cover?: 'eye';
   } = {},
@@ -209,7 +211,7 @@ export function buildSceneStop(
     // At the angled camera every stop is as full as the picture; gentler stops get friendlier baskets instead.
     const filled = fill(opts.angled ? slots : keepSlots(slots, profile.t, r, thin), catalog, artOf, opts, r);
     const { kept } = filled;
-    const items = opts.lookalikes ? toLookalikes(filled.items, opts.lookalikes, catalog, artOf, r.fork('lookalikes')) : filled.items;
+    const items = opts.lookalikes ? toLookalikes(filled.items, opts.lookalikes, catalog, artOf, r.fork('lookalikes'), opts.sitsOut) : filled.items;
     if (items.length < 6) continue;
     const k = { ...profile, trayCapacity: profile.trayCapacity + trayExtra, outOfOrder, window, traySlack, ...(buried ? { buried } : {}) };
     const opener = opts.search ? { opener: profile.t < 0.3 ? 6 : 0 } : undefined;
@@ -795,9 +797,9 @@ export function categoryBasketsFor(
  * with its size and pose, and is drawn as the twin until its own art is in. Deeper things are picked
  * more often, so few turn up early in the room.
  */
-export function toLookalikes(items: readonly Item[], share: number, catalog: ItemCatalog, artOf: (kind: string) => SpriteArt, rng: Rng): Item[] {
+export function toLookalikes(items: readonly Item[], share: number, catalog: ItemCatalog, artOf: (kind: string) => SpriteArt, rng: Rng, sitsOut: readonly string[] = []): Item[] {
   const fakesOf = new Map<string, string[]>();
-  for (const k of catalog.all()) if (k.imitates) (fakesOf.get(k.imitates) ?? fakesOf.set(k.imitates, []).get(k.imitates)!).push(k.id);
+  for (const k of catalog.all()) if (k.imitates && !sitsOut.includes(k.id)) (fakesOf.get(k.imitates) ?? fakesOf.set(k.imitates, []).get(k.imitates)!).push(k.id);
   // Those the plans place themselves (the pencil, the party blowers) count toward the share.
   const placed = items.filter((it) => catalog.has(it.kind) && catalog.get(it.kind).imitates).length;
   const want = Math.max(0, Math.round(share * items.length) - placed);

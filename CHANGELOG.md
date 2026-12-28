@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.48.0 (2026-12-28)
+
+- The birdhouse on the upgrade tree is open: 14 keepsakes put a Cat corner in the Kitchen for good, a scratching post with a cat asleep on top. It brings seven kinds of its own to tidy (a toy mouse, bell balls, felt fish, a feather wand, a brush, collars, tins of treats) and a basket for them, left about the room in small messes of their own. A Kitchen has about as many things as before. The cat wakes when something moves nearby, watches it go, and likes to be stroked with a tap; it's never in the way of a thing to tidy.
+- What would fit a Cat basket just as well (yarn, a bouncy ball, a yo-yo, ping pong balls, the felt cupcake) stays out of a Kitchen with the corner in it, so every thing still has one basket.
+- The garden opens once every helper and charm is grown. Furniture doesn't count, so new pieces never push it further away, and a garden that's open stays open. The house door stays on the tree while there's furniture to buy, and a tap on the lawn leads to the garden.
+- In the sim (160 runs each, the corner alone, then with the whole tree): plain runs win 100% and 100%, Narrow counter with Deep clean 89% and 100%, with Bottom of the pile too 68% and 93%, and all five hard charms 61% and 89%.
+- Runs already under way keep the Kitchen they were dealt.
+
 ## 0.47.0 (2026-12-28)
 
 - Charms cost more, so each one is earned: Deep clean 8 keepsakes (from 3), Look-alikes 10 (from 2), Narrow counter 14 (from 5) and Bottom of the pile 18 (from 6). The hooks go up with them: 5, 8, 12 and 16 (from 3, 6, 10 and 15). An ordinary run pays 3, so a charm takes about three to six runs. What's already on a tree stays, at the price it was bought for.

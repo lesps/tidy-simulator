@@ -62,7 +62,6 @@ export function treeScene(meta: Meta): TreeScene {
       levels: n.levels.length,
       ...(n.from ? { from: n.from } : {}),
       ...(next && meta.canGrow(n) ? { price: next.cost } : {}),
-      ...(n.later ? { shut: true } : {}),
     };
   });
   const bought = (n: TreeNode) => meta.level(n.id) - (n.free ?? 0);
@@ -93,7 +92,7 @@ export class TreeView {
 
   private sizeOf(p: Pick): { w: number; h: number } {
     if ('room' in p) return this.meta.rooms.includes(p.room.id) ? CARD : SHUT;
-    return p.node.later ? SHUT : p.node.id === 'tray' ? PICTURE : BUBBLE;
+    return p.node.id === 'tray' ? PICTURE : BUBBLE;
   }
 
   /** The bubble for a pick and the point its tail is at: over it, or under it where there's no room above. */
@@ -210,7 +209,6 @@ export class TreeView {
     ctx.fill();
     const cx = b.x + b.w / 2;
     if ('room' in p) this.drawRoom(ctx, p.room, b, cx);
-    else if (p.node.later) this.drawShut(ctx, p.node.name, b, cx);
     else this.drawNode(ctx, p.node, b, cx);
     ctx.restore();
   }

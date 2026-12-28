@@ -2,8 +2,8 @@
  * Copies the sprites listed in an art manifest into public/art.
  * Usage: npm run art -- <art folder>   (defaults to ART_DIR or ../art)
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { syncAngled, syncAngledSet, syncTurnedSet } from './angled';
 
 const src = resolve(process.argv[2] ?? process.env.ART_DIR ?? '../art');
@@ -13,14 +13,22 @@ interface Entry {
   fileHD?: string;
   /** Made here, not in the art folder. */
   local?: boolean;
+  /** Made here by a script of its own (scripts/cat-corner.cjs). */
+  made?: string;
+  zoom?: { dir: string };
 }
 const manifest = JSON.parse(readFileSync(join(src, 'manifest.json'), 'utf8')) as { items: Record<string, Entry>; ui: Record<string, Entry> };
 
 // Pictures made here (the Kitchen seen through the house's window, the small icons of scripts/icons.cjs) aren't in the art folder: keep them.
-const own: Record<string, { entry: Entry; files: [string, Buffer][] }> = {};
+const own: { section: 'items' | 'ui'; id: string; entry: Entry; files: [string, Buffer][] }[] = [];
 if (existsSync(join(dest, 'manifest.json'))) {
-  const was = JSON.parse(readFileSync(join(dest, 'manifest.json'), 'utf8')) as { ui: Record<string, Entry> };
-  for (const [id, entry] of Object.entries(was.ui)) if (entry.local) own[id] = { entry, files: [entry.file, entry.fileHD].flatMap((f) => (f ? [[f, readFileSync(join(dest, f))] as [string, Buffer]] : [])) };
+  const was = JSON.parse(readFileSync(join(dest, 'manifest.json'), 'utf8')) as { items: Record<string, Entry>; ui: Record<string, Entry> };
+  for (const section of ['items', 'ui'] as const)
+    for (const [id, entry] of Object.entries(was[section]))
+      if (entry.local || entry.made) {
+        const tiles = entry.made && entry.zoom ? readdirSync(join(dest, entry.zoom.dir)).filter((f) => f.startsWith(`${basename(entry.file, '.png')}_z`)).map((f) => `${entry.zoom!.dir}${f}`) : [];
+        own.push({ section, id, entry, files: [entry.file, entry.fileHD, ...tiles].flatMap((f) => (f ? [[f, readFileSync(join(dest, f))] as [string, Buffer]] : [])) });
+      }
 }
 
 // Every picture the manifest lists must be there before anything here is removed (the art may be mid-save).
@@ -42,9 +50,9 @@ for (const section of [manifest.items, manifest.ui]) {
     count++;
   }
 }
-for (const [id, { entry, files }] of Object.entries(own)) {
+for (const { section, id, entry, files } of own) {
   // What's made here wins, until the art folder's own is meant to take over (drop its `local` mark then).
-  manifest.ui[id] = entry;
+  manifest[section][id] = entry;
   for (const [file, bytes] of files) {
     // An earlier set's folder may be gone from the art folder: make it again.
     mkdirSync(dirname(join(dest, file)), { recursive: true });

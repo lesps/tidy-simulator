@@ -3,8 +3,8 @@
  * adds to it, so a messier version is the same moment further along, never a different one.
  * Only the dealer and the stager ever see a scene: once a room is staged there are only things.
  */
-export type Thread = 'everyday' | 'breakfast' | 'groceries' | 'baking' | 'supper' | 'washing' | 'tea' | 'children' | 'party';
-export type Host = 'table' | 'worktop' | 'hob' | 'shelf' | 'lowshelf' | 'seat' | 'floor';
+export type Thread = 'everyday' | 'breakfast' | 'groceries' | 'baking' | 'supper' | 'washing' | 'tea' | 'children' | 'party' | 'cat';
+export type Host = 'table' | 'worktop' | 'hob' | 'shelf' | 'lowshelf' | 'seat' | 'perch' | 'floor';
 
 export interface Part {
   kind: string;
@@ -37,7 +37,7 @@ export interface SceneSpec {
   /** A bag, crate, box or basket it brings with it. */
   prop?: 'bag' | 'tote' | 'crate' | 'basket' | 'box';
   /** Floor scenes: the piece it happened next to. */
-  by?: ('table' | 'counter' | 'chair' | 'rug' | 'dresser' | 'door')[];
+  by?: ('table' | 'counter' | 'chair' | 'rug' | 'dresser' | 'door' | 'cat')[];
   beats: [Part[], Part[], Part[], Part[]];
 }
 

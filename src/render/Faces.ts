@@ -307,6 +307,11 @@ export class Faces {
     }
   }
 
+  /** Something is on the move: carried, or on its way to a basket or the tray. */
+  get watching(): boolean {
+    return this.focus !== null || this.flights.length > 0;
+  }
+
   private toward(f: Face, p: Point): { gx: number; gy: number } {
     const dx = p.x - f.at.x;
     const dy = p.y - f.at.y;

@@ -3,6 +3,7 @@ import { Basket } from '../src/core/Basket';
 import { BasketQueue } from '../src/core/BasketQueue';
 import { KITCHEN } from '../src/data/rooms';
 import { SHOP_STOCK, toolById, TOOLS } from '../src/data/tools';
+import { furnishingById } from '../src/data/furnishings';
 import { JAR, levelIn, TREE, treeById } from '../src/data/tree';
 import { trinketById } from '../src/data/trinkets';
 import { emptyMeta, Meta } from '../src/meta/Meta';
@@ -44,8 +45,7 @@ describe('the upgrade tree', () => {
     for (const n of TREE) {
       if (n.from) expect(treeById(n.from), n.id).toBeTruthy();
       if (n.charm) expect(trinketById(n.charm), n.id).toBeTruthy();
-      if (n.later) continue;
-      expect(!!n.helps || !!n.charm || !!n.hooks, n.id).toBe(true);
+      expect(!!n.helps || !!n.charm || !!n.hooks || !!furnishingById(n.id), n.id).toBe(true);
       n.levels.forEach((l, i) => {
         expect(l.says.length, l.says).toBeGreaterThan(3);
         if (i >= (n.free ?? 0)) expect(l.cost, `${n.id} ${i + 1}`).toBeGreaterThan(0);
@@ -112,7 +112,7 @@ describe('the upgrade tree', () => {
     expect(Meta.clean({ ...m.data, tree: { undo: 9, nowhere: 2, tray: -1 } }).tree).toEqual({ undo: 3 });
   });
 
-  it('can be bought whole, and what is shut stays shut', () => {
+  it('can be bought whole, once', () => {
     const m = rich();
     growAll(m);
     for (const n of TREE) expect(m.level(n.id), n.id).toBe(n.levels.length);

@@ -437,11 +437,21 @@ export function buildTargetStop(
   return stop;
 }
 
+/** One piece of a furniture set: its size, its art's box around it, where things rest on it, and its layers. */
+export interface SetPiece {
+  size: { w: number; d: number; h: number };
+  pad: number;
+  base: number;
+  container: boolean;
+  surfaces: Record<string, [number, number, number, number, number]>;
+  layers: { layer: 'body' | 'front'; id: string; w: number; h: number }[];
+}
+
 /** The art side's furniture set, room plans and their slots, as synced. */
 export interface AngledSet {
   /** The art side's camera notes for these plans: square-on (dx, dy, F) or turned (theta, elevation, ...). */
   camera?: Parameters<typeof lensFrom>[0];
-  set: Record<string, { size: { w: number; d: number; h: number }; pad: number; base: number; container: boolean; surfaces: Record<string, [number, number, number, number, number]>; layers: { layer: 'body' | 'front'; id: string; w: number; h: number }[] }>;
+  set: Record<string, SetPiece>;
   plans: Record<string, { name: string; backWall: number; room: { id: string; topLeft: [number, number] }; pieces: Record<string, { x: number; y: number; ranks?: Partial<Record<'body' | 'front', number>> }> }>;
   slots: Record<string, AngledTarget['slots']>;
   bundles?: Bundles;

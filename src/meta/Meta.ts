@@ -241,9 +241,9 @@ export class Meta {
     return this.level(n.id) > 0 || !n.from || this.level(n.from) > 0;
   }
 
-  /** What a node grows into next, or null when it's fully grown or not here yet. */
+  /** What a node grows into next, or null when it's fully grown. */
   nextLevel(n: TreeNode): TreeLevel | null {
-    return n.later ? null : (n.levels[this.level(n.id)] ?? null);
+    return n.levels[this.level(n.id)] ?? null;
   }
 
   canGrow(n: TreeNode): boolean {
@@ -273,12 +273,12 @@ export class Meta {
 
   /** Whether everything on the tree that can be had is. */
   get treeDone(): boolean {
-    return TREE.every((n) => n.later || this.level(n.id) >= n.levels.length);
+    return TREE.every((n) => this.level(n.id) >= n.levels.length);
   }
 
-  /** The garden opens when the tree is done, and stays open when more joins the tree. */
+  /** The garden opens once every helper and charm is grown, and then stays open. Furniture doesn't count, so new pieces never push it further away. */
   private openGate(): void {
-    if (this.treeDone) this.data.gate = true;
+    if (TREE.every((n) => n.bough === 'kitchen' || this.level(n.id) >= n.levels.length)) this.data.gate = true;
   }
 
   get gardenOpen(): boolean {
