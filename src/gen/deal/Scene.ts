@@ -3,8 +3,8 @@
  * adds to it, so a messier version is the same moment further along, never a different one.
  * Only the dealer and the stager ever see a scene: once a room is staged there are only things.
  */
-export type Thread = 'everyday' | 'breakfast' | 'groceries' | 'baking' | 'supper' | 'washing' | 'tea' | 'children' | 'party' | 'cat';
-export type Host = 'table' | 'worktop' | 'hob' | 'shelf' | 'lowshelf' | 'seat' | 'perch' | 'floor';
+export type Thread = 'everyday' | 'breakfast' | 'groceries' | 'baking' | 'supper' | 'washing' | 'tea' | 'children' | 'party' | 'cat' | 'garden';
+export type Host = 'table' | 'worktop' | 'hob' | 'shelf' | 'lowshelf' | 'seat' | 'perch' | 'sill' | 'floor';
 
 export interface Part {
   kind: string;

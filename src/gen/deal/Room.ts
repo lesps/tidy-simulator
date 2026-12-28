@@ -57,7 +57,7 @@ export class Room {
 
   stand(name: string, x: number, y: number): Piece {
     const s = this.set.set[name]!;
-    const p: Piece = { name, x, y, w: s.size.w, d: s.size.d, h: s.size.h, split: s.container, rug: /^(rug|runner|carpet)$/.test(name), hung: name.startsWith('wallshelf') };
+    const p: Piece = { name, x, y, w: s.size.w, d: s.size.d, h: s.size.h, split: s.container, rug: /^(rug|runner|carpet)$/.test(name), hung: name.startsWith('wallshelf') || !!s.hung };
     this.pieces.set(name, p);
     return p;
   }
@@ -139,6 +139,7 @@ export class Room {
       for (const b of has.filter((k) => k.startsWith('board'))) if (this.shows(name, b)) add('shelf', name, b, 0.5, 0.35);
       if (has.includes('seat')) add('seat', name, 'seat', 0.5, 0.5);
       if (has.includes('perch')) add('perch', name, 'perch', 0.5, 0.5);
+      if (has.includes('sill')) add('sill', name, 'sill', 0.5, 0.4);
     }
     return out;
   }

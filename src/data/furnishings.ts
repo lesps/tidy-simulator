@@ -2,6 +2,7 @@ import { registerMask } from '../core/Occlusion';
 import { p, Scene, type SceneSpec } from '../gen/deal/Scene';
 import type { Pose } from '../gen/deal/Kinds';
 import type { SetPiece } from '../gen/AngledStop';
+import { HERB_WINDOW } from './herbWindow';
 import catPost from './scenes/cat-corner.json';
 
 /**
@@ -15,6 +16,8 @@ export interface Furnishing {
   readonly piece: string;
   readonly set: SetPiece;
   readonly at: Readonly<Record<string, readonly [number, number]>>;
+  /** Pieces of a room plan that make way for it. */
+  readonly instead?: Readonly<Record<string, readonly string[]>>;
   readonly scenes: readonly Scene[];
   /** The fewest of its scenes on the floor of a calm and a chaotic room. */
   readonly least: readonly [number, number];
@@ -137,7 +140,7 @@ export const CAT_CORNER: Furnishing = {
   clashes: ['ping_pong_ball', 'yo_yo', 'bouncy_ball', 'felt_cupcake', 'yarn_ball'],
 };
 
-export const FURNISHINGS: readonly Furnishing[] = [CAT_CORNER];
+export const FURNISHINGS: readonly Furnishing[] = [CAT_CORNER, HERB_WINDOW];
 for (const f of FURNISHINGS) for (const l of f.set.layers as { id: string; w: number; h: number; mask?: string }[]) if (l.mask) registerMask(l.id, l.w, l.h, l.mask);
 
 export const furnishingById = (id: string) => FURNISHINGS.find((f) => f.id === id);

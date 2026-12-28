@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.49.0 (2026-12-28)
+
+- A second birdhouse grows above the Cat corner: 16 keepsakes put a Herb window in the Kitchen for good, a planter's sill under a big window with herbs drying from its rail. It brings seven kinds of its own (pots of basil, cactus and daisies, seedlings, seed packets, a watering can, a plant mister) and a Plants basket for them. There's always something growing on the sill.
+- Nothing sits out for it: no other thing in the Kitchen fits a Plants basket. A Kitchen with both pieces has about as many things as before.
+- In the sim (128 runs each, both pieces and no helpers, then the whole tree): plain runs win 96% and 100%, Narrow counter with Deep clean and Bottom of the pile 64% and 98%, and all five hard charms 62% and 89%.
+
 ## 0.48.0 (2026-12-28)
 
 - The birdhouse on the upgrade tree is open: 14 keepsakes put a Cat corner in the Kitchen for good, a scratching post with a cat asleep on top. It brings seven kinds of its own to tidy (a toy mouse, bell balls, felt fish, a feather wand, a brush, collars, tins of treats) and a basket for them, left about the room in small messes of their own. A Kitchen has about as many things as before. The cat wakes when something moves nearby, watches it go, and likes to be stroked with a tap; it's never in the way of a thing to tidy.

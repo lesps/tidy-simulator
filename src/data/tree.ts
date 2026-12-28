@@ -57,6 +57,7 @@ export const TREE: readonly TreeNode[] = [
   charm('bottom_pile', 18, { x: 332, y: 276, from: 'narrow_counter' }),
   charm('look_alikes', 10, { x: 234, y: 262, from: 'deep_clean' }),
   { id: 'cat', name: 'Cat corner', bough: 'kitchen', x: 180, y: 384, icon: 'tree_cat', levels: [{ cost: 14, says: 'A cat, and its toys to tidy' }] },
+  { id: 'herbs', name: 'Herb window', bough: 'kitchen', x: 181, y: 304, from: 'cat', icon: 'tree_herbs', levels: [{ cost: 16, says: 'A sunny sill, and plants to tidy' }] },
 ];
 
 /** Coins left over that make one keepsake, by level of the Cookie jar, and the most it gives a run. */

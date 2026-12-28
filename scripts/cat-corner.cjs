@@ -3,29 +3,7 @@
  * public/art and its manifest. Needs @napi-rs/canvas on NODE_PATH. Run: node scripts/cat-corner.cjs
  * The cat itself is drawn live by src/render/Cat.ts. Then run `npm run shapes` for the outlines.
  */
-const fs = require('fs');
-const path = require('path');
-const { createCanvas, Path2D } = require('@napi-rs/canvas');
-
-const ART = path.join(__dirname, '../public/art');
-const LINE = '#9a6a6e';
-
-function kit(c) {
-  c.lineJoin = 'round';
-  c.lineCap = 'round';
-  const ink = (path2d, f, st = LINE, w = 1.3) => {
-    if (f) { c.fillStyle = f; c.fill(path2d); }
-    if (st) { c.strokeStyle = st; c.lineWidth = w; c.stroke(path2d); }
-  };
-  const P = (d, f, st, w) => ink(new Path2D(d), f, st, w);
-  const C = (x, y, r, f, st, w, ry = r) => { const p = new Path2D(); p.ellipse(x, y, r, ry, 0, 0, 7); ink(p, f, st, w); };
-  const R = (x, y, w, h, r, f, st, lw) => { const p = new Path2D(); p.roundRect(x, y, w, h, r); ink(p, f, st, lw); };
-  const lg = (y0, y1, ...s) => { const g = c.createLinearGradient(0, y0, 0, y1); s.forEach((q, i) => g.addColorStop(i / (s.length - 1), q)); return g; };
-  const at = (x, y, a, f) => { c.save(); c.translate(x, y); c.rotate(a); f(); c.restore(); };
-  const paw = (x, y, s, f) => { C(x, y + 1.2 * s, 2.5 * s, f, null, 0, 2.1 * s); for (const [dx, dy] of [[-2.9, -1.2], [-1.05, -2.9], [1.05, -2.9], [2.9, -1.2]]) C(x + dx * s, y + dy * s, 1.05 * s, f, null, 0, 1.3 * s); };
-  const shine = (x, y, r, ry = r, a = 0.45) => C(x, y, r, `rgba(255,255,255,${a})`, null, 0, ry);
-  return { c, P, C, R, lg, at, paw, shine };
-}
+const { LINE, EDGE, kit, solid, S, pieceAt, drawThing, publish, Path2D } = require('./furnishing-art.cjs');
 
 /** Each thing around (0, 0): its box, its size in the room (the longest side), and how it's drawn. */
 const THINGS = {
@@ -75,45 +53,16 @@ const THINGS = {
   } },
 };
 
-const SCALE = 10;
-function drawThing(t, s) {
-  const [w, h] = [t.w + 2, t.h + 2];
-  const cv = createCanvas(Math.round(w * s), Math.round(h * s));
-  const c = cv.getContext('2d');
-  c.setTransform(s, 0, 0, s, (w / 2) * s, (h / 2) * s);
-  t.draw(kit(c));
-  return cv;
-}
-/** The drawn box in the thing's own px. */
-function boxOf(cv, s) {
-  const { data, width, height } = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height);
-  let [x0, y0, x1, y1] = [width, height, 0, 0];
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 96) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  return [x0 / s, y0 / s, x1 / s, y1 / s];
-}
-
 // ------------------------------------------------------------------ the scratching post, at the turned camera
-const CAM = { theta: (32 * Math.PI) / 180, e: 0.62, k: 0.86 };
-const [COS, SIN] = [Math.cos(CAM.theta), Math.sin(CAM.theta)];
-const S = (x, y, z = 0) => [COS * x + SIN * y, CAM.e * SIN * x - CAM.e * COS * y - CAM.k * z];
 /** `h` leaves room above the bed for the cat, which is drawn live but hides what's behind it like the rest. */
-const POST = { size: { w: 78, d: 60, h: 128 }, pad: 16, perch: [40, 74, 8, 52, 50], bed: [27, 30, 86] };
-const { w: W, d: D, h: H } = POST.size;
-const LAYER = { w: Math.ceil(COS * W + SIN * D + 32), base: +(CAM.e * COS * D + CAM.k * H + 16).toFixed(2), h: Math.ceil(CAM.e * COS * D + CAM.k * H + CAM.e * SIN * W + 32) };
+const BED = [27, 30, 86];
+/** Where the cat lies, as src/render/Cat.ts draws it, from the middle of its bed: solid, like the post. */
+const CAT = [[2, -7, 24, 13], [-10, -19, 15, 15]];
+const POST = { name: 'cattree', size: { w: 78, d: 60, h: 128 }, pad: 16, surfaces: { perch: [40, 74, 8, 52, 50] }, draw: drawPost, also: CAT.map(([x, y, rx, ry]) => [S(...BED)[0] + x, S(...BED)[1] + y, rx, ry]) };
 
 function drawPost(c) {
   const { P, C } = kit(c);
-  const EDGE = '#b08a88';
-  const flat = (x, y, z, f) => { c.save(); const [a, b] = S(x, y, z); c.transform(COS, CAM.e * SIN, SIN, -CAM.e * COS, a, b); f(); c.restore(); };
-  /** A round-cornered slab lying flat: its side below, its top above. */
-  const slab = (x0, x1, y0, y1, z0, z1, r, top, side) => {
-    const shape = () => { const p = new Path2D(); p.roundRect(x0, y0, x1 - x0, y1 - y0, r); return p; };
-    const lay = (z, f, line) => flat(0, 0, z, () => { const p = shape(); if (line) { c.strokeStyle = EDGE; c.lineWidth = line; c.stroke(p); } if (f) { c.fillStyle = f; c.fill(p); } });
-    for (let z = z0; z <= z1; z += 0.5) lay(z, null, 2.6);
-    for (let z = z0; z < z1; z += 0.5) lay(z, side);
-    lay(z1, EDGE); lay(z1, top);
-    flat(0, 0, z1, () => { const p = new Path2D(); p.roundRect(x0 + 3, y0 + 3, x1 - x0 - 6, y1 - y0 - 6, Math.max(1, r - 3)); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.2; c.stroke(p); });
-  };
+  const { flat, slab } = solid(c);
   /** A post wound with rope. */
   const pole = (x, y, z0, z1, r) => {
     const [ax, ay] = S(x, y, z0); const [, by] = S(x, y, z1);
@@ -140,29 +89,6 @@ function drawPost(c) {
   const [px, py] = S(76, 10, 46);
   P(`M${px - 3} ${py + 3}V${py + 17}`, null, EDGE, 1.1); C(px - 3, py + 20, 4.4, '#ffd98a', EDGE, 1);
 }
-function postAt(s) {
-  const cv = createCanvas(LAYER.w * s, LAYER.h * s);
-  const c = cv.getContext('2d');
-  c.setTransform(s, 0, 0, s, POST.pad * s, LAYER.base * s);
-  drawPost(c);
-  return cv;
-}
-
-/** Where the cat lies, as src/render/Cat.ts draws it, from the middle of its bed: solid, like the post. */
-const CAT = [[2, -7, 24, 13], [-10, -19, 15, 15]];
-/** The post's solid pixels, one bit per room px, as scripts/angled.ts has them for the art side's pieces. */
-function maskOf(cv, s) {
-  const { data } = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height);
-  const bits = new Uint8Array(Math.ceil((LAYER.w * LAYER.h) / 8));
-  const [bx, by] = S(...POST.bed);
-  for (let y = 0; y < LAYER.h; y++)
-    for (let x = 0; x < LAYER.w; x++) {
-      let on = CAT.some(([cx, cy, rx, ry]) => ((x + 0.5 - POST.pad - bx - cx) / rx) ** 2 + ((y + 0.5 - LAYER.base - by - cy) / ry) ** 2 < 1);
-      for (let j = 0; j < s && !on; j++) for (let i = 0; i < s; i++) if (data[((y * s + j) * cv.width + x * s + i) * 4 + 3] > 96) { on = true; break; }
-      if (on) bits[(y * LAYER.w + x) >> 3] |= 1 << ((y * LAYER.w + x) & 7);
-    }
-  return Buffer.from(bits).toString('base64');
-}
 
 /** The Cat corner on the upgrade tree. */
 function icon({ P, C, lg }) {
@@ -172,36 +98,7 @@ function icon({ P, C, lg }) {
   for (const x of [8, 24]) C(x, 20, 2, 'rgba(255,138,160,.55)', null, 0, 1.4);
   P('M14.600 19.500H17.400L16 21Z', '#ff8fab', null); P('M16 21Q14.500 23.500 12.500 22.500M16 21Q17.500 23.500 19.500 22.500', null, LINE, 1.2);
 }
-function iconAt(px) {
-  const cv = createCanvas(px, px);
-  const c = cv.getContext('2d');
-  c.scale(px / 32, px / 32);
-  icon(kit(c));
-  return cv;
-}
 
-module.exports = { THINGS, drawThing, boxOf, postAt, POST, LAYER, SCALE, S };
+module.exports = { THINGS, drawThing, postAt: (s) => pieceAt(POST, s), POST };
 
-if (require.main === module) {
-  const file = path.join(ART, 'manifest.json');
-  const text = fs.readFileSync(file, 'utf8');
-  const m = JSON.parse(text);
-  for (const [id, t] of Object.entries(THINGS)) {
-    const hd = drawThing(t, SCALE);
-    fs.writeFileSync(path.join(ART, `items/${id}.png`), drawThing(t, 1).toBuffer('image/png'));
-    fs.writeFileSync(path.join(ART, `items/${id}@${SCALE}x.png`), hd.toBuffer('image/png'));
-    const b = boxOf(hd, SCALE);
-    const [w, h] = [t.w + 2, t.h + 2];
-    m.items[id] = { file: `items/${id}.png`, fileHD: `items/${id}@${SCALE}x.png`, hdScale: SCALE, name: t.name, w, h, anchor: [w / 2, h / 2], bbox: [Math.floor(b[0]), Math.floor(b[1]), Math.ceil(b[2]), Math.ceil(b[3])], footprintRadius: +(Math.hypot(b[2] - b[0], b[3] - b[1]) / 2 * 0.84).toFixed(2), sizeClass: t.px > 50 ? 'M' : 'S', color: t.color, screenPx: t.px, room: 'kitchen', category: 'cat', style: 'kawaii-b', made: 'cat-corner' };
-  }
-  const id = 'trn4_kitchen_set_cattree_body';
-  fs.writeFileSync(path.join(ART, 'turned4/kitchen_set_cattree_body.png'), postAt(4).toBuffer('image/png'));
-  fs.writeFileSync(path.join(ART, 'turned4/zoom/kitchen_set_cattree_body_z0_0.png'), postAt(8).toBuffer('image/png'));
-  m.ui[id] = { file: 'turned4/kitchen_set_cattree_body.png', fileHD: 'turned4/kitchen_set_cattree_body.png', set: 4, hdScale: 4, name: 'cattree body', w: LAYER.w, h: LAYER.h, anchor: [0, 0], view: 'turned', room: 'kitchen', zoom: { scale: 8, tile: 1024, cols: 1, rows: 1, dir: 'turned4/zoom/' }, made: 'cat-corner' };
-  fs.writeFileSync(path.join(ART, 'ui/tree_cat.png'), iconAt(32).toBuffer('image/png'));
-  fs.writeFileSync(path.join(ART, 'ui/tree_cat@8x.png'), iconAt(256).toBuffer('image/png'));
-  m.ui.tree_cat = { file: 'ui/tree_cat.png', fileHD: 'ui/tree_cat@8x.png', hdScale: 8, name: 'Cat corner', w: 32, h: 32, anchor: [16, 16], bbox: [4, 3, 28, 28], local: true };
-  const piece = { size: POST.size, pad: POST.pad, base: LAYER.base, container: false, surfaces: { perch: POST.perch }, layers: [{ layer: 'body', id, w: LAYER.w, h: LAYER.h, mask: maskOf(postAt(4), 4) }] };
-  fs.writeFileSync(path.join(__dirname, '../src/data/scenes/cat-corner.json'), JSON.stringify(piece));
-  fs.writeFileSync(file, JSON.stringify(m, null, /\n( +)/.exec(text)?.[1].length) + (text.endsWith('\n') ? '\n' : ''));
-}
+if (require.main === module) publish({ id: 'cat', name: 'Cat corner', made: 'cat-corner', category: 'cat', piece: POST, things: THINGS, icon });
