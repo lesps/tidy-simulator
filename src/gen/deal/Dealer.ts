@@ -153,8 +153,8 @@ export class Dealer {
   private when(s: Scene, day: Day): number {
     // A cat gets up to things once everyone else is done.
     if (s.threads.includes('cat')) return day.order.length + s.when;
-    // The plants are watered before anyone else is up.
-    if (s.threads.includes('garden')) return s.when - 1;
+    // The plants are watered and the mail comes before anyone else is up.
+    if (s.threads.includes('garden') || s.threads.includes('mail')) return s.when - 1;
     const t: Thread = s.threads.includes(day.lead) ? day.lead : s.threads.find((x) => day.order.includes(x)) ?? 'breakfast';
     if (!day.order.includes(t)) return 0.9;
     return day.order.indexOf(t) + s.when;
