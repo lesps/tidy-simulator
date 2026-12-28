@@ -1,6 +1,7 @@
 import { perkById } from '../data/perks';
 import { MAX_LIVES, StopTag, stopTag, YARD_SALE } from '../data/route';
 import { toolById, TOOLS } from '../data/tools';
+import { helpersIn, treeById, TreeLevels } from '../data/tree';
 import { trinketById } from '../data/trinkets';
 import type { BigStopShape } from '../gen/BigStop';
 import { type Recent, readRecent } from '../gen/deal/Recent';
@@ -10,7 +11,8 @@ import { Rng } from '../gen/Rng';
 import { SessionState } from '../meta/PlaySession';
 import { Area } from '../meta/Room';
 import { makeRoute, RouteNode } from './Route';
-import { BIG_LIMITS, coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS, Modifier, RunConfig, springModifier } from './Modifier';
+import { BIG_LIMITS, coinMultiplier, foldConfig, foldProfile, heatOf, LIMITS, Modifier, RunConfig, springModifier, workloadOf } from './Modifier';
+import { Pay, payFor } from './Pay';
 import { StopTally } from './Scorer';
 import { makeOffers, Offer, rerollCost } from './Shop';
 
@@ -129,6 +131,13 @@ export interface RunState {
   dealt?: boolean;
   /** What was dealt lately, for its next Kitchen to differ from. */
   recent?: Recent;
+  /**
+   * The helpers owned on the upgrade tree when it started (runs from 0.44 on, even with none): its parts and
+   * workload pay keepsakes, and coins are the same at any workload. Older runs keep the rules they began with.
+   */
+  tree?: Record<string, number>;
+  /** Parts of its Kitchens finished: a keepsake each. */
+  parts?: number;
 }
 
 export interface RunSetup {
@@ -162,6 +171,8 @@ export interface RunSetup {
   dealt?: boolean;
   /** What was dealt lately, in earlier runs. */
   recent?: Recent;
+  /** Levels owned on the upgrade tree. */
+  tree?: TreeLevels;
 }
 
 /** A big room is as long as this many short stops; a run with one has that many fewer rows less one. */
@@ -222,7 +233,8 @@ export class Run {
   private constructor(readonly state: RunState) {}
 
   static start(s: RunSetup): Run {
-    const mods = modsOf(s.trinkets, s.perk, s.spring ?? 0);
+    const tree = s.tree && helpersIn(s.tree);
+    const mods = modsOf(s.trinkets, s.perk, s.spring ?? 0, tree);
     const config = foldConfig(mods);
     // With a big room the run keeps about its length in moves: the big room takes the place of
     // BIG_UNITS short stops, in the middle row, and short stops come before and after it.
@@ -264,6 +276,7 @@ export class Run {
       level: null,
       scorer: null,
       fresh: true,
+      ...(tree ? { tree } : {}),
       ...(s.gentle ? { gentle: true } : {}),
       ...(big ? { big } : {}),
       ...(only && s.plans?.length ? { plans: areas.map((_, i) => s.plans![i % s.plans!.length]!) } : {}),
@@ -325,6 +338,8 @@ export class Run {
       ...(s.turned === true && s.eye === true ? { eye: true } : {}),
       ...(s.turned === true && s.eye === true && s.two === true ? { two: true } : {}),
       ...(s.turned === true && s.dealt === true ? { dealt: true, ...recentOf(s.recent) } : {}),
+      ...(s.tree && typeof s.tree === 'object' ? { tree: helpersIn(s.tree) } : {}),
+      ...(typeof s.parts === 'number' && s.parts > 0 ? { parts: Math.floor(s.parts) } : {}),
     };
     if (state.level) {
       // Before 0.23.1, what was bought at a break never reached the room in progress. In a run's first big
@@ -344,7 +359,7 @@ export class Run {
   }
 
   get mods(): Modifier[] {
-    return modsOf(this.state.trinkets, this.state.perk, this.state.spring ?? 0);
+    return modsOf(this.state.trinkets, this.state.perk, this.state.spring ?? 0, this.state.tree);
   }
 
   get config(): RunConfig {
@@ -355,8 +370,29 @@ export class Run {
     return heatOf(this.mods);
   }
 
+  /** What its charms add up to, as players see it. */
+  get workload(): number {
+    return this.state.tree ? workloadOf(this.mods) : this.heat;
+  }
+
+  /** What coins are multiplied by: workload pays keepsakes instead since the upgrade tree. */
   get multiplier(): number {
-    return coinMultiplier(this.heat);
+    return this.state.tree ? 1 : coinMultiplier(this.heat);
+  }
+
+  /** The keepsakes it pays once it's over, won or not; null for a run from before the upgrade tree. */
+  get pay(): Pay | null {
+    const s = this.state;
+    if (!s.tree) return null;
+    const won = s.status === 'won';
+    // In the big Kitchen alone each Kitchen tidied pays its workload; a run of short stops pays it once.
+    const kitchens = this.onlyBig ? s.results.filter((r) => !r.lost).length : won ? 1 : 0;
+    return payFor({ parts: s.parts ?? 0, kitchens, workload: this.workload, coins: won ? s.coins : 0, jar: this.config.jar });
+  }
+
+  /** Whether what the next basket wants is shown. */
+  get showsNext(): boolean {
+    return this.config.list;
   }
 
   get stopCount(): number {
@@ -483,12 +519,13 @@ export class Run {
     return `run:${this.state.seed}:${stop}`;
   }
 
-  /** Bought tools that change the board are applied after the level is made, so they only ever help (never below what the level was made with). */
+  /** Helpers from the upgrade tree and bought tools that change the board are applied after the level is made, so they only ever help (never below what the level was made with). */
   withTools(spec: LevelSpec): LevelSpec {
+    const { tray, baskets } = this.config;
     return {
       ...spec,
-      trayCapacity: this.widen(spec.trayCapacity, this.held('bigger_tray'), this.most.tray),
-      window: this.widen(spec.window, this.held('wider_counter'), this.most.window),
+      trayCapacity: this.widen(spec.trayCapacity, tray + this.held('bigger_tray'), this.most.tray),
+      window: this.widen(spec.window, baskets + this.held('wider_counter'), this.most.window),
     };
   }
 
@@ -537,6 +574,8 @@ export class Run {
     if (this.state.status !== 'playing') return;
     // Coins paid at breaks stay paid; the stop starts over from its first part.
     if (this.state.breaks) this.state.progress = (this.state.progress ?? this.state.stop) - this.state.breaks * (BIG_UNITS / 3);
+    // Its parts are done again, and pay their keepsakes once.
+    if (this.state.breaks) this.state.parts = Math.max(0, (this.state.parts ?? 0) - this.state.breaks);
     this.clearParts();
     this.state.status = 'map';
     this.state.level = null;
@@ -599,6 +638,7 @@ export class Run {
     s.partCoins = (s.partCoins ?? 0) + coins;
     s.paid = { combos: t.combos, sweets: t.sweets, parks: t.parks, fromTray: t.fromTray ?? 0, sets: t.sets ?? 0 };
     s.breaks = (s.breaks ?? 0) + 1;
+    s.parts = (s.parts ?? 0) + 1;
     s.progress = (s.progress ?? s.stop) + BIG_UNITS / 3;
     s.bestStreak = Math.max(s.bestStreak, t.bestStreak);
     s.status = 'shop';
@@ -620,6 +660,7 @@ export class Run {
     const total = coins + (this.state.partCoins ?? 0);
     this.state.progress = this.isBig ? (this.state.progress ?? this.state.stop) + BIG_UNITS / 3 : (this.state.progress ?? this.state.stop) + 1;
     this.clearParts();
+    this.state.parts = (this.state.parts ?? 0) + 1;
     this.state.coins += coins;
     this.state.bestStreak = Math.max(this.state.bestStreak, t.bestStreak);
     const tag = this.tagAt();
@@ -807,10 +848,15 @@ export class Run {
   }
 }
 
-export function modsOf(trinkets: readonly string[], perk: string | null, spring = 0): Modifier[] {
+/** The helpers owned on the upgrade tree, as one thing that changes a run. */
+export function treeModifier(levels: TreeLevels): Modifier {
+  return { id: 'tree', name: 'Helpers', blurb: 'What the upgrade tree gives every run.', heat: 0, config: (c) => Object.entries(levels).reduce((acc, [id, n]) => treeById(id)?.helps?.(acc, n) ?? acc, c) };
+}
+
+export function modsOf(trinkets: readonly string[], perk: string | null, spring = 0, tree?: TreeLevels): Modifier[] {
   const mods = trinkets.map(trinketById).filter((m): m is Modifier => !!m);
   const p = perk ? perkById(perk) : undefined;
-  return [...mods, ...(p ? [p] : []), ...(spring > 0 ? [springModifier(spring)] : [])];
+  return [...mods, ...(p ? [p] : []), ...(spring > 0 ? [springModifier(spring)] : []), ...(tree ? [treeModifier(tree)] : [])];
 }
 
 const recentOf = (x: unknown): Pick<RunState, 'recent'> => {

@@ -2,8 +2,10 @@ import { Modifier } from '../run/Modifier';
 
 /**
  * House rules (called trinkets in the code): tradeoffs set before a run, as many as slots allow.
- * Their heat, shown to players as workload, sums and sets the coin multiplier. A new one is one
- * entry here plus a house plan node.
+ * Their heat, shown to players as workload, sums and pays keepsakes for each finished Kitchen. A new one is one
+ * entry here plus a place on the upgrade tree. A helper owned there never softens a charm that holds the
+ * same thing down (`outranks`). Bargain hunter, Cozy blanket and Second wind became helpers: they are kept
+ * for runs from before the tree.
  */
 /** How much harder Deep clean makes a stop, on the difficulty curve. */
 export const DEEP_CLEAN_HARDER = 0.06;
@@ -20,7 +22,7 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'long_lease',
     name: 'Long lease',
-    short: 'A second Kitchen, paying double',
+    short: 'A second Kitchen after the first',
     blurb: '3 more stops. The last one pays double.',
     bigBlurb: 'A second Kitchen after the first, paying double.',
     heat: 0,
@@ -29,32 +31,34 @@ export const TRINKETS: readonly Modifier[] = [
   {
     id: 'quick_tidy',
     name: 'Quick tidy',
-    short: 'Smaller, messier, half the keepsakes',
+    short: 'A smaller, messier Kitchen',
     blurb: '2 fewer stops, each one messier.',
-    bigBlurb: 'A smaller, messier Kitchen. 3 stars there earns half the keepsakes.',
+    bigBlurb: 'A smaller, messier Kitchen.',
     heat: 1,
     config: (c) => ({ ...c, stops: c.stops - 2, hardness: c.hardness + 0.12 }),
   },
   {
     id: 'small_tray',
     name: 'Small tray',
-    short: 'One less tray slot',
+    short: 'Only 4 tray slots',
     blurb: 'One less tray slot.',
     heat: 2,
+    outranks: 'tray',
     profile: (p) => ({ ...p, trayCapacity: p.trayCapacity - 1 }),
   },
   {
     id: 'narrow_counter',
     name: 'Narrow counter',
-    short: 'One less basket',
+    short: 'Only 2 baskets',
     blurb: 'One less basket on screen.',
     heat: 3,
+    outranks: 'baskets',
     profile: (p) => ({ ...p, window: p.window - 1 }),
   },
   {
     id: 'deep_clean',
     name: 'Deep clean',
-    short: 'Piles go two layers deeper',
+    short: 'A much messier Kitchen',
     blurb: 'Piles stack two layers deeper.',
     bigBlurb: 'A much messier Kitchen: about a quarter more to put away, and one more shop on the way.',
     heat: 2,
@@ -109,6 +113,7 @@ export const TRINKETS: readonly Modifier[] = [
   },
 ];
 
-export const STARTER_TRINKETS = ['long_lease', 'quick_tidy', 'small_tray', 'cozy_blanket'];
+/** Charms owned from the start that aren't on the tree. */
+export const STARTER_TRINKETS = ['long_lease', 'quick_tidy'];
 
 export const trinketById = (id: string) => TRINKETS.find((t) => t.id === id);

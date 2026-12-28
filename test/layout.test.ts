@@ -301,7 +301,7 @@ describe('text fits on an iPhone screen', () => {
     app.home();
     look('home, first time');
     drawer('the charm drawer');
-    house('house');
+    house('the tree');
     sheet('recipe box', 'openBox');
     sheet('settings', 'openSettings');
     sheet('settings, a backup that won\'t load', 'openSettings', (s) => (s.message = "That file isn't a Tidy Simulator backup."));
@@ -309,7 +309,7 @@ describe('text fits on an iPhone screen', () => {
     sheet('settings, a backup to load', 'openSettings', (s) => (s.loaded = makeBackup(app.store, new Date())));
     // Plenty of keepsakes, a room and a slot bought, trinkets worn: every row state shows.
     app.meta.data.bonusKeepsakes = 40;
-    app.meta.buy('slot_2');
+    app.meta.grow('hooks');
     app.meta.buy('room_living_room');
     app.meta.toggleTrinket('long_lease');
     app.meta.toggleTrinket('small_tray');
@@ -317,17 +317,25 @@ describe('text fits on an iPhone screen', () => {
     app.home();
     look('home, run going');
     drawer('the charm drawer, charms worn');
-    const { TRINKETS } = await import('../src/data/trinkets');
-    const { PERKS } = await import('../src/data/perks');
-    for (const [type, id] of [...TRINKETS.map((t) => ['charm', t.id]), ...PERKS.map((p) => ['perk', p.id]), ['slot'], ['more']]) drawer(`the charm drawer on ${id ?? type}`, { type, id });
-    house('house, some bought');
-    const yard = app.screen.yard;
-    const { PLAN } = await import('../src/data/plan');
+    const { TREE } = await import('../src/data/tree');
+    const { trinketById } = await import('../src/data/trinkets');
+    const whole = Object.fromEntries(TREE.map((n) => [n.id, n.levels.length]));
+    const had = app.meta.data.tree;
+    app.meta.data.tree = whole;
+    for (const id of app.meta.trinkets) drawer(`the charm drawer on ${trinketById(id)!.name}`, id);
+    app.meta.data.tree = had;
+    house('the tree, some bought');
+    const { tree } = app.screen;
     const { RUN_ROOMS } = await import('../src/data/rooms');
     app.meta.data.bought.push('style_living_room_b');
-    // The bubble covers the house and the stall, so only what's in it is measured.
-    for (const pick of [...PLAN.filter((n) => n.unlock.type === 'tool').map((node) => ({ type: 'tool', node })), ...RUN_ROOMS.map((room) => ({ type: 'room', room }))])
-      over(`the bubble for ${'node' in pick ? pick.node.name : pick.room.name}`, { update: () => {}, draw: (c) => yard.drawBubble(c, pick) });
+    // The bubble covers the tree, so only what's in it is measured: with nothing owned, and at every level.
+    for (const at of [0, 1, 2, 3, 4])
+      for (const node of TREE) {
+        app.meta.data.tree = { [node.id]: Math.min(at, node.levels.length) };
+        over(`the bubble for ${node.name} at ${at}`, { update: () => {}, draw: (c) => tree.drawBubble(c, { node }) });
+      }
+    app.meta.data.tree = had;
+    for (const room of RUN_ROOMS) over(`the bubble for ${room.name}`, { update: () => {}, draw: (c) => tree.drawBubble(c, { room }) });
     app.openRun();
     look('run map');
     expect(report).toEqual({});
@@ -352,7 +360,6 @@ describe('text fits on an iPhone screen', () => {
     };
     pages('fresh');
     app.meta.data.bonusKeepsakes = 40;
-    app.meta.buy('slot_2');
     app.meta.buy('room_living_room');
     app.meta.data.bought.push('style_kitchen_b', 'style_kitchen_c');
     pages('some bought');

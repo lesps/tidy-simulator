@@ -1,14 +1,16 @@
 import { DEFAULT_STYLE, STYLES, StyleId } from '../data/furniture';
 import { RUN_ROOMS } from '../data/rooms';
-import { PERKS } from '../data/perks';
-import { PLAN, planById, PlanNode, SPRING_PREFIX, springCost, springNode } from '../data/plan';
-import { STARTER_TOOLS, TOOLS } from '../data/tools';
+import { PLAN, planById, PlanNode } from '../data/plan';
+import { SHOP_STOCK } from '../data/tools';
+import { helpersIn, levelIn, TREE, treeById, TreeLevel, TreeNode } from '../data/tree';
 import { STARTER_TRINKETS, TRINKETS } from '../data/trinkets';
 import { type Recent, readRecent } from '../gen/deal/Recent';
 import { keepsakesForStars } from './Legacy';
+import { fromOldPlan, mergeOwned, type Owned } from './OldPlan';
 import { readJson, Store } from './Store';
 
-export const META_VERSION = 1;
+/** 2 since the upgrade tree (0.44): what the house plan sold moved there. */
+export const META_VERSION = 2;
 const KEY = 'meta';
 
 export interface Records {
@@ -20,17 +22,21 @@ export interface Records {
   bestCoins: number;
 }
 
-/** What lasts between runs. Nothing here makes a level easier; it only widens choice. */
+/** What lasts between runs. */
 export interface MetaData {
   version: number;
   bought: string[];
+  /** Upgrade tree: levels owned, and keepsakes paid, by node. */
+  tree: Record<string, number>;
+  paid: Record<string, number>;
   equipped: string[];
-  perk: string | null;
   /** Item kinds she has put away at least once: the recipe box. */
   found: string[];
-  /** `${areaId}@${heat tier}`: earned by 3-starring an area at that heat. */
+  /** `${areaId}@${heat tier}`: a keepsake each, for 3 stars there in a run from before the upgrade tree. */
   keepsakes: string[];
-  /** Keepsakes earned by finishing runs, beyond the area ones. */
+  /** Areas left with 3 stars since: they flower in the window box, and pay nothing by themselves. */
+  tidied: string[];
+  /** Keepsakes paid by runs, beyond the area ones. */
   bonusKeepsakes: number;
   /** Keepsakes carried over from the stars of the fixed Kitchen levels earlier versions had. */
   fromStars: number;
@@ -40,16 +46,13 @@ export interface MetaData {
   movement?: 'none' | 'some' | 'lots';
   /** Room id -> the furniture style picked for it; rooms not listed use Classic. */
   furniture: Record<string, string>;
-  /** Spring cleaning levels bought, and the level picked for the next run. */
-  spring: number;
-  springOn: number;
   /** What the last Kitchens were dealt, so that the next one is another room. */
   dealt?: Recent;
   /** When a backup was last exported, in ms. */
   lastExport: number | null;
 }
 
-export type BuyCheck = 'ok' | 'bought' | 'locked' | 'feat' | 'soon' | 'points';
+export type BuyCheck = 'ok' | 'bought' | 'locked' | 'soon' | 'points';
 
 /** Workload (heat) tiers for keepsakes: 3 stars at workload 4 earns the 0, 2 and 4 keepsakes for that area; spring cleaning takes them past 8. */
 export const heatTiers = (heat: number) => Array.from({ length: Math.max(0, Math.floor(heat / 2)) + 1 }, (_, i) => i * 2);
@@ -58,16 +61,16 @@ export function emptyMeta(): MetaData {
   return {
     version: META_VERSION,
     bought: [],
+    tree: {},
+    paid: {},
     equipped: [],
-    perk: null,
     found: [],
     keepsakes: [],
+    tidied: [],
     bonusKeepsakes: 0,
     fromStars: 0,
     records: { runs: 0, runsWon: 0, bestHeat: -99, bestStreak: 0, bestCoins: 0 },
     sound: true,
-    spring: 0,
-    springOn: 0,
     lastExport: null,
     furniture: {},
   };
@@ -79,6 +82,19 @@ function cleanStyles(x: unknown): Record<string, string> {
   const rooms = new Set(RUN_ROOMS.map((r) => r.id));
   const out: Record<string, string> = {};
   for (const [room, style] of Object.entries(x as Record<string, unknown>)) if (rooms.has(room) && STYLES.some((s) => s.id === style)) out[room] = style as string;
+  return out;
+}
+
+/** Levels owned on the tree, as far as this version's tree goes. */
+function cleanOwned(tree: unknown, paid: unknown): Owned {
+  const out: Owned = { tree: {}, paid: {} };
+  for (const n of TREE) {
+    const level = Math.min(n.levels.length, Math.floor(num((tree as Record<string, unknown> | null)?.[n.id], 0)));
+    if (level <= 0) continue;
+    out.tree[n.id] = level;
+    const cost = num((paid as Record<string, unknown> | null)?.[n.id], 0);
+    if (cost > 0) out.paid[n.id] = cost;
+  }
   return out;
 }
 
@@ -106,13 +122,15 @@ export class Meta {
     const r = raw as Partial<MetaData>;
     const rec = (r.records ?? {}) as Partial<Records>;
     const dealt = readRecent(r.dealt);
+    const owned = r.tree && typeof r.tree === 'object' ? { tree: r.tree, paid: r.paid ?? {} } : fromOldPlan(strings(r.bought), num(rec.runs, 0));
     return {
       version: META_VERSION,
       bought: strings(r.bought).filter((id) => planById(id)),
+      ...cleanOwned(owned.tree, owned.paid),
       equipped: strings(r.equipped).filter((id) => TRINKETS.some((t) => t.id === id)),
-      perk: typeof r.perk === 'string' && PERKS.some((p) => p.id === r.perk) ? r.perk : null,
       found: strings(r.found),
       keepsakes: strings(r.keepsakes),
+      tidied: strings(r.tidied),
       bonusKeepsakes: Math.max(0, num(r.bonusKeepsakes, 0)),
       fromStars: Math.max(0, num(r.fromStars, 0)),
       records: {
@@ -127,8 +145,6 @@ export class Meta {
       ...(dealt ? { dealt } : {}),
       lastExport: typeof r.lastExport === 'number' ? r.lastExport : null,
       furniture: cleanStyles(r.furniture),
-      spring: Math.max(0, Math.floor(num(r.spring, 0))),
-      springOn: Math.max(0, Math.min(Math.floor(num(r.springOn, 0)), Math.floor(num(r.spring, 0)))),
     };
   }
 
@@ -140,12 +156,13 @@ export class Meta {
       ...x,
       ...(x.movement ?? y.movement ? { movement: x.movement ?? y.movement } : {}),
       bought: [...new Set([...x.bought, ...y.bought])],
+      ...mergeOwned(x, y),
       found: [...new Set([...x.found, ...y.found])],
       keepsakes: [...new Set([...x.keepsakes, ...y.keepsakes])],
+      tidied: [...new Set([...x.tidied, ...y.tidied])],
       bonusKeepsakes: Math.max(x.bonusKeepsakes, y.bonusKeepsakes),
       furniture: { ...y.furniture, ...x.furniture },
       fromStars: Math.max(x.fromStars, y.fromStars),
-      spring: Math.max(x.spring, y.spring),
       records: {
         runs: Math.max(x.records.runs, y.records.runs),
         runsWon: Math.max(x.records.runsWon, y.records.runsWon),
@@ -160,7 +177,7 @@ export class Meta {
     return this.store.save(KEY, JSON.stringify(this.data));
   }
 
-  // ---- house plan ----
+  // ---- keepsakes ----
 
   get earned(): number {
     return this.data.keepsakes.length + this.data.bonusKeepsakes + this.data.fromStars;
@@ -177,50 +194,71 @@ export class Meta {
   }
 
   get spent(): number {
-    let spring = 0;
-    for (let i = 0; i < this.data.spring; i++) spring += springCost(i);
-    return this.data.bought.reduce((s, id) => s + (planById(id)?.cost ?? 0), 0) + spring;
+    const tree = Object.values(this.data.paid).reduce((sum, n) => sum + n, 0);
+    return this.data.bought.reduce((sum, id) => sum + (planById(id)?.cost ?? 0), 0) + tree;
   }
 
-  /** The next spring cleaning level to buy. */
-  get springNode(): PlanNode {
-    return springNode(this.data.spring);
-  }
-
-  /** Picks the spring cleaning level for the next run, from none up to what's bought. */
-  setSpring(level: number): void {
-    this.data.springOn = Math.max(0, Math.min(this.data.spring, Math.floor(level)));
-    this.save();
-  }
-
-  /** Keepsakes free to spend on the plan. */
+  /** Keepsakes free to spend. */
   get points(): number {
     return Math.max(0, this.earned - this.spent);
   }
+
+  // ---- upgrade tree ----
+
+  /** The level owned of a node on the upgrade tree. */
+  level(id: string): number {
+    const n = treeById(id);
+    return n ? levelIn(this.data.tree, n) : 0;
+  }
+
+  /** Whether a node has grown far enough to be seen: it's owned, or what it grows from is. */
+  shown(n: TreeNode): boolean {
+    return this.level(n.id) > 0 || !n.from || this.level(n.from) > 0;
+  }
+
+  /** What a node grows into next, or null when it's fully grown or not here yet. */
+  nextLevel(n: TreeNode): TreeLevel | null {
+    return n.later ? null : (n.levels[this.level(n.id)] ?? null);
+  }
+
+  canGrow(n: TreeNode): boolean {
+    const next = this.nextLevel(n);
+    return !!next && this.shown(n) && this.points >= next.cost;
+  }
+
+  /** Spends keepsakes on a node's next level. A new charm goes on by itself while there's a hook free. */
+  grow(id: string): boolean {
+    const n = treeById(id);
+    if (!n || !this.canGrow(n)) return false;
+    const { cost } = this.nextLevel(n)!;
+    this.data.tree[id] = this.level(id) + 1;
+    this.data.paid[id] = (this.data.paid[id] ?? 0) + cost;
+    if (n.charm && this.data.equipped.length < this.slots) this.data.equipped.push(n.charm);
+    this.save();
+    return true;
+  }
+
+  /** The helpers a run starts with. */
+  get helpers(): Record<string, number> {
+    return helpersIn(this.data.tree);
+  }
+
+  // ---- house plan (rooms and furniture styles, for the old square-on game) ----
 
   isBought(id: string): boolean {
     return this.data.bought.includes(id);
   }
 
   check(node: PlanNode): BuyCheck {
-    if (node.unlock.type === 'spring') return node.id !== this.springNode.id ? 'bought' : this.points < node.cost ? 'points' : 'ok';
     if (this.isBought(node.id)) return 'bought';
     if (node.unlock.type === 'room' && !this.roomReady(node.unlock.id)) return 'soon';
     if (node.unlock.type === 'style' && !this.styleReady(node.unlock.room, node.unlock.style)) return 'soon';
     if (!node.requires.every((r) => this.isBought(r))) return 'locked';
-    if (node.feat && this.data.records[node.feat.stat] < node.feat.min) return 'feat';
     if (this.points < node.cost) return 'points';
     return 'ok';
   }
 
   buy(id: string): boolean {
-    if (id.startsWith(SPRING_PREFIX)) {
-      if (id !== this.springNode.id || this.check(this.springNode) !== 'ok') return false;
-      this.data.spring++;
-      this.data.springOn = this.data.spring;
-      this.save();
-      return true;
-    }
     const node = planById(id);
     if (!node || this.check(node) !== 'ok') return false;
     this.data.bought.push(id);
@@ -228,35 +266,29 @@ export class Meta {
     return true;
   }
 
-  private unlocked(type: string): string[] {
-    return this.data.bought.flatMap((id) => {
-      const u = planById(id)?.unlock;
-      return u && u.type === type && 'id' in u ? [u.id] : [];
-    });
-  }
-
+  /** Hooks for charms. */
   get slots(): number {
-    return 1 + this.data.bought.filter((id) => planById(id)?.unlock.type === 'slot').length;
+    return 1 + TREE.reduce((sum, n) => sum + (n.hooks ? this.level(n.id) : 0), 0);
   }
 
+  /** Charms owned: two from the start, the rest from the tree. */
   get trinkets(): string[] {
-    const open = new Set([...STARTER_TRINKETS, ...this.unlocked('trinket')]);
+    const open = new Set([...STARTER_TRINKETS, ...TREE.flatMap((n) => (n.charm && this.level(n.id) > 0 ? [n.charm] : []))]);
     return TRINKETS.filter((t) => open.has(t.id)).map((t) => t.id);
   }
 
+  /** What the shop can offer. */
   get tools(): string[] {
-    const open = new Set([...STARTER_TOOLS, ...this.unlocked('tool')]);
-    return TOOLS.filter((t) => open.has(t.id)).map((t) => t.id);
-  }
-
-  get perks(): string[] {
-    const open = new Set(this.unlocked('perk'));
-    return PERKS.filter((p) => open.has(p.id)).map((p) => p.id);
+    return [...SHOP_STOCK];
   }
 
   /** Rooms in the run deck: the Kitchen always, others once bought and drawn. */
   get rooms(): string[] {
-    return ['kitchen', ...this.unlocked('room').filter((id) => this.roomReady(id))];
+    const open = this.data.bought.flatMap((id) => {
+      const u = planById(id)?.unlock;
+      return u?.type === 'room' ? [u.id] : [];
+    });
+    return ['kitchen', ...open.filter((id) => this.roomReady(id))];
   }
 
   // ---- furniture ----
@@ -286,7 +318,7 @@ export class Meta {
     return true;
   }
 
-  // ---- trinkets and perk for the next run ----
+  // ---- charms for the next run ----
 
   toggleTrinket(id: string): boolean {
     const eq = this.data.equipped;
@@ -304,14 +336,8 @@ export class Meta {
     return this.toggleTrinket(id);
   }
 
-  setPerk(id: string | null): void {
-    this.data.perk = id && this.perks.includes(id) ? id : null;
-    this.save();
-  }
-
   private fitEquipped(): void {
     this.data.equipped = this.data.equipped.filter((id) => this.trinkets.includes(id)).slice(0, this.slots);
-    if (this.data.perk && !this.perks.includes(this.data.perk)) this.data.perk = null;
   }
 
   // ---- recipe box, keepsakes and records ----
@@ -329,8 +355,7 @@ export class Meta {
     return this.data.found.includes(kind);
   }
 
-  /** 3 stars at an area earns its keepsakes up to the run's heat tier. Returns how many are new. */
-  /** Keepsakes for 3 stars at an area: one per workload tier, and a big room's worth of short stops' as many again. */
+  /** Keepsakes for 3 stars at an area, for a run from before the upgrade tree: one per workload tier, and a big room's worth of short stops' as many again. */
   awardKeepsakes(areaId: string, stars: number, heat: number, worth = 1): number {
     if (stars < 3) return 0;
     const ids = heatTiers(heat).flatMap((t) => Array.from({ length: Math.max(1, worth) }, (_, k) => (k === 0 ? `${areaId}@${t}` : `${areaId}#${k + 1}@${t}`)));
@@ -342,7 +367,14 @@ export class Meta {
   }
 
   hasKeepsake(areaId: string, tier = 0): boolean {
-    return this.data.keepsakes.includes(`${areaId}@${tier}`);
+    return this.data.keepsakes.includes(`${areaId}@${tier}`) || (tier === 0 && this.data.tidied.includes(areaId));
+  }
+
+  /** An area left with 3 stars: it flowers in the window box from then on. */
+  noteTidied(areaId: string, stars: number): void {
+    if (stars < 3 || this.hasKeepsake(areaId)) return;
+    this.data.tidied.push(areaId);
+    this.save();
   }
 
   noteStreak(streak: number): void {
@@ -351,20 +383,18 @@ export class Meta {
     this.save();
   }
 
-  /** A finished run: a keepsake for getting through it, and records. */
-  recordRun(won: boolean, heat: number, coins: number): number {
+  /** A run that's over: its records, and what it pays. One from before the upgrade tree pays a keepsake for getting through it. */
+  recordRun(won: boolean, workload: number, coins: number, pay: number = won ? 1 : 0): number {
     const r = this.data.records;
     r.runs++;
     r.bestCoins = Math.max(r.bestCoins, coins);
-    let bonus = 0;
     if (won) {
       r.runsWon++;
-      r.bestHeat = Math.max(r.bestHeat, heat);
-      bonus = 1;
-      this.data.bonusKeepsakes += bonus;
+      r.bestHeat = Math.max(r.bestHeat, workload);
     }
+    this.data.bonusKeepsakes += pay;
     this.save();
-    return bonus;
+    return pay;
   }
 
   setMovement(m: 'none' | 'some' | 'lots'): void {
@@ -385,6 +415,6 @@ export class Meta {
 
   /** All plan nodes, for the plan screen. */
   get plan(): readonly PlanNode[] {
-    return [...PLAN, this.springNode];
+    return PLAN;
   }
 }

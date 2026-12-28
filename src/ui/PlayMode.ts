@@ -53,9 +53,13 @@ export interface PlayMode {
   win(tally: StopTally): Ending;
   canRescue(): boolean;
   rescue(): void;
-  /** A spare life that keeps a lost big room going where it was (Second wind), spent when used. */
+  /** A spare life that keeps a lost big room going where it was, spent when used. */
   carryOn?(): boolean;
   readonly canCarryOn?: boolean;
+  /** What that life is: the Broom from the upgrade tree, or Second wind in a run from before it. */
+  readonly spare?: { readonly name: string; readonly icon: string };
+  /** What the next basket wants is shown (Shopping list). */
+  readonly showsNext?: boolean;
   /** The level is lost; `saved` when something held could still save it. */
   lose(saved: boolean): Ending;
   back(): void;
@@ -194,7 +198,11 @@ export class RunMode implements PlayMode {
     const plan = r.isBig ? r.planFor() : undefined;
     r.finishStop(t);
     const meta = this.app.meta;
-    let keepsakes = meta.awardKeepsakes(plan ? `${area}/${plan}` : area, t.stars, r.heat, worth);
+    const where = plan ? `${area}/${plan}` : area;
+    let keepsakes = 0;
+    // Its parts and its workload pay keepsakes when the run is over; one from before the upgrade tree pays by its stars.
+    if (r.pay) meta.noteTidied(where, t.stars);
+    else keepsakes = meta.awardKeepsakes(where, t.stars, r.heat, worth);
     meta.noteStreak(t.bestStreak);
     this.app.saveRun();
     if (!r.isOver) return { go: 'Next room', run: () => this.app.openRun(), over: false };
@@ -241,6 +249,14 @@ export class RunMode implements PlayMode {
     return this.run.canCarryOn;
   }
 
+  get spare(): { name: string; icon: string } {
+    return this.run.state.trinkets.includes('second_wind') ? { name: 'Second wind', icon: 'trinket_second_wind' } : { name: 'Broom', icon: 'tool_neat_freak' };
+  }
+
+  get showsNext(): boolean {
+    return this.run.showsNext;
+  }
+
   carryOn(): boolean {
     const ok = this.run.carryOn();
     if (ok) this.app.saveRun();
@@ -264,12 +280,13 @@ export class RunMode implements PlayMode {
     }
     // With nothing left that could save it, the run is over now. Otherwise it waits, and leaving it for a
     // new one keeps the way back open.
+    let keepsakes = 0;
     if (!saved) {
       r.loseStop();
       this.app.saveRun();
-      this.app.finishRun();
+      keepsakes = this.app.finishRun();
     }
-    return { go: 'New run', over: true, run: (from) => this.app.newRun(from) };
+    return { go: 'New run', over: true, run: (from) => this.app.newRun(from), keepsakes };
   }
 
   back(): void {

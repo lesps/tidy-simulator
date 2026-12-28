@@ -1,5 +1,5 @@
 /**
- * The cottage on its hill: the title, the house up close, and what stands behind the stall between rooms.
+ * The cottage on its hill: the title, the house under its upgrade tree, and what stands behind the stall between rooms.
  * All of it is drawn here as shapes, in the title's 360 x 690 frame. What stays still is kept as one
  * picture and only made again when a room, a keepsake or the screen changes; the sky, the sun and the
  * smoke are drawn every frame. Each room has its own opening, in its own shape. An open room has its light
@@ -22,15 +22,21 @@ export interface CottageView {
   readonly s: number;
   readonly x: number;
   readonly y: number;
+  /** Where the sun stands on screen, and how big, where that isn't its place on the title. */
+  readonly sun?: Point & { readonly s: number };
 }
 
-/** The title, the house up close, and small behind the stall. */
+/** The title, the house from further back with the upgrade tree on its roof, and small behind the stall. */
 export const TITLE_VIEW: CottageView = { s: 1, x: 0, y: 0 };
-export const YARD_VIEW: CottageView = { s: 1.12, x: -7, y: -34 };
+export const TREE_VIEW: CottageView = { s: 0.57, x: 8, y: 132, sun: { x: 44, y: 112, s: 0.8 } };
 export const STALL_VIEW: CottageView = { s: 0.62, x: 0, y: -232 };
 
 /** Part of the way from one view to another. */
-export const between = (a: CottageView, b: CottageView, k: number): CottageView => ({ s: a.s + (b.s - a.s) * k, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+export const between = (a: CottageView, b: CottageView, k: number): CottageView => {
+  const mix = (p: number, q: number) => p + (q - p) * k;
+  const [m, n] = [sunOf(a), sunOf(b)];
+  return { s: mix(a.s, b.s), x: mix(a.x, b.x), y: mix(a.y, b.y), sun: { x: mix(m.x, n.x), y: mix(m.y, n.y), s: mix(m.s, n.s) } };
+};
 
 /** How one room looks from outside: curtains drawn until it's open, then a light and its keepsakes in order. */
 export interface RoomLook {
@@ -60,7 +66,7 @@ const OPENINGS: Readonly<Record<string, Opening>> = {
   garage: { x: 272, y: 458, w: 28, h: 19, shape: 'arch', curtain: '#ffd9e2', frame: 2.2, sill: [286, 478, 28] },
 };
 /** The doorstep's middle: the point the camera moves about. */
-const STEP: Point = { x: VIEW_W / 2, y: 512 };
+export const STEP: Point = { x: VIEW_W / 2, y: 512 };
 /** The cottage with its garden room, on the title. */
 const WALLS: Box = { x: 34, y: 184, w: 292, h: 330 };
 /** What a finger needs, in frame px: 44 points on the smallest phone, which draws the frame at 0.94. */
@@ -81,6 +87,7 @@ const BLOOM = 0.45;
 const MOST_PIXELS = 12e6;
 
 const place = (v: CottageView, p: Point): Point => ({ x: STEP.x + v.x + (p.x - STEP.x) * v.s, y: STEP.y + v.y + (p.y - STEP.y) * v.s });
+const sunOf = (v: CottageView): Point & { s: number } => v.sun ?? { ...place(v, SUN), s: v.s };
 const placeBox = (v: CottageView, b: Box): Box => ({ ...place(v, b), w: b.w * v.s, h: b.h * v.s });
 
 /** A room's opening as seen from a view. */
@@ -156,12 +163,12 @@ export class Cottage {
     this.greet(o, lively);
     this.opening = this.opening.filter((f) => now < f.at + BLOOM);
     drawSky(ctx, edge);
+    this.drawSun(ctx, faces, view);
     ctx.save();
     ctx.translate(STEP.x + view.x, STEP.y + view.y);
     ctx.scale(view.s, view.s);
     ctx.translate(-STEP.x, -STEP.y);
-    this.drawSun(ctx, faces, view);
-    drawSmoke(ctx, lively ? now : null, view.s <= 1);
+    drawSmoke(ctx, lively ? now : null);
     const l = this.still(ctx, o, edge);
     ctx.drawImage(l.canvas, l.x, l.y, l.w, l.h);
     for (const f of this.opening) {
@@ -174,11 +181,15 @@ export class Cottage {
 
   private drawSun(ctx: Ctx, faces: Faces, view: CottageView): void {
     const b = new Brush(ctx);
+    const at = sunOf(view);
+    ctx.save();
+    ctx.translate(at.x, at.y);
+    ctx.scale(at.s, at.s);
+    ctx.translate(-SUN.x, -SUN.y);
     b.glow(SUN.x, SUN.y, 62, 62, '255, 226, 130', 0.75, 0.16);
     b.disc(SUN.x, SUN.y, 23, b.shade(SUN.y - 23, SUN.y + 23, '#ffe58c', '#ffcf5e'), '#c8965a');
     const f = faces.get(0, 'sun');
-    f.at = place(view, SUN);
-    ctx.save();
+    f.at = at;
     ctx.translate(SUN.x, SUN.y + 2);
     faces.draw(ctx, f, SUN_FACE);
     ctx.restore();
@@ -312,17 +323,16 @@ function drawSky(ctx: Ctx, e: { left: number; right: number; top: number; bottom
   for (let x = -150, i = 0; x > e.left - 40; x -= 210, i++) cloud(x, 210 - (i % 3) * 50, 0.65 + (i % 2) * 0.35);
 }
 
-/** Puffs that rise and thin out from the chimney; `now` null keeps them where they are. Up close only the first two fit under the signs above. */
-function drawSmoke(ctx: Ctx, now: number | null, tall: boolean): void {
+/** Puffs that rise and thin out from the chimney; `now` null keeps them where they are. */
+function drawSmoke(ctx: Ctx, now: number | null): void {
   const b = new Brush(ctx);
   const t = now === null ? 0.12 : (now / 7) % 1;
-  const reach = tall ? 1 : 0.5;
   for (let i = 0; i < 4; i++) {
     const k = (t + i / 4) % 1;
-    const y = 180 - 62 * k * reach;
-    const x = 233 + 40 * k * k * reach + Math.sin(k * 5) * 3;
+    const y = 180 - 62 * k;
+    const x = 233 + 40 * k * k + Math.sin(k * 5) * 3;
     const a = Math.min(1, k * 8) * (1 - k) ** 0.7;
-    b.disc(x, y, 4.5 + 7 * k * (tall ? 1 : 0.7), `rgba(255, 255, 255, ${0.95 * a})`, null);
+    b.disc(x, y, 4.5 + 7 * k, `rgba(255, 255, 255, ${0.95 * a})`, null);
   }
 }
 

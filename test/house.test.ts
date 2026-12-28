@@ -54,7 +54,7 @@ const press = (app: Any, x: number, y: number) => {
   app.screen.pointerUp({ x, y });
 };
 
-/** The house up close, with keepsakes to spend. */
+/** The house under its upgrade tree, with keepsakes to spend. */
 async function house(points = 20) {
   const { app, store } = await boot();
   app.meta.data.bonusKeepsakes = points;
@@ -62,18 +62,17 @@ async function house(points = 20) {
   frame(app, 2);
   app.openPlan();
   frame(app, 8);
-  return { app, store, home: app.screen as Any, yard: app.screen.yard as Any };
+  return { app, store, home: app.screen as Any, tree: app.screen.tree as Any };
 }
 
-const SHELF_Y = 588;
-const STOCK = async () => (await import('../src/data/plan')).PLAN.filter((n) => n.unlock.type === 'tool');
-const bubble = (yard: Any) => {
-  const b = yard.bubble(yard.picked);
+const branch = async (id: string) => (await import('../src/data/tree')).treeById(id)!;
+const bubble = (tree: Any) => {
+  const b = tree.bubble(tree.picked);
   return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
 };
 
-describe('the house up close', () => {
-  it('is the title with the camera moved in, one tap there and one back, with no new page', async () => {
+describe('the house under its tree', () => {
+  it('is the title with the camera further back, one tap there and one back, with no new page', async () => {
     const { app } = await boot();
     app.home();
     frame(app, 2);
@@ -96,86 +95,135 @@ describe('the house up close', () => {
     expect(app.run).not.toBeNull();
   });
 
-  it('a tap on a tool says what it does and buys nothing; a tap on the bubble buys it once', async () => {
-    const { app, yard } = await house();
-    const [first] = await STOCK();
-    const before = app.meta.points;
-    press(app, yard.stockX(0), SHELF_Y);
+  it('opens with a tap on the tree over the roof, or on the house', async () => {
+    for (const [x, y] of [[100, 120], [166, 300]] as const) {
+      const { app } = await boot();
+      app.home();
+      frame(app, 2);
+      press(app, x, y);
+      frame(app, 8);
+      expect(app.screen.view).toBe('house');
+    }
+  });
+
+  it('a tap on a branch says what it gives and buys nothing; a tap on the bubble buys it, one level at a time', async () => {
+    const { app, tree } = await house(8);
+    const undo = await branch('undo');
+    press(app, undo.x, undo.y);
     frame(app, 3);
-    expect(yard.picked.node.id).toBe(first!.id);
-    expect(app.meta.isBought(first!.id)).toBe(false);
-    const at = bubble(yard);
+    expect(tree.picked.node.id).toBe('undo');
+    expect(app.meta.level('undo')).toBe(0);
+    const at = bubble(tree);
     press(app, at.x, at.y);
-    expect(app.meta.isBought(first!.id)).toBe(true);
-    expect(app.meta.points).toBe(before - first!.cost);
+    expect(app.meta.level('undo')).toBe(1);
+    expect(app.meta.points).toBe(7);
     press(app, at.x, at.y);
-    expect(app.meta.points).toBe(before - first!.cost);
-    expect(app.meta.tools).toContain((first!.unlock as { id: string }).id);
+    expect(app.meta.level('undo')).toBe(2);
+    expect(app.meta.points).toBe(2);
+    // Nothing left for the next level: the tap buys nothing.
+    press(app, at.x, at.y);
+    expect(app.meta.level('undo')).toBe(2);
+    expect(app.meta.points).toBe(2);
+    frame(app, 3);
   });
 
-  it('sells nothing there are no keepsakes for, or that waits for something else', async () => {
-    const stock = await STOCK();
+  it('buys nothing there are no keepsakes for, and shows no branch whose own is still to be had', async () => {
     const poor = await house(0);
-    press(poor.app, poor.yard.stockX(0), SHELF_Y);
-    let at = bubble(poor.yard);
+    const [undo, magnifier] = [await branch('undo'), await branch('magnifier')];
+    press(poor.app, undo.x, undo.y);
+    const at = bubble(poor.tree);
     press(poor.app, at.x, at.y);
-    expect(poor.app.meta.data.bought).toEqual([]);
-    const { app, yard } = await house();
-    const i = stock.findIndex((n) => n.requires.length > 0);
-    press(app, yard.stockX(i), SHELF_Y);
-    at = bubble(yard);
-    press(app, at.x, at.y);
-    expect(app.meta.isBought(stock[i]!.id)).toBe(false);
+    expect(poor.app.meta.data.tree).toEqual({});
+    const { app, tree } = await house();
+    press(app, magnifier.x, magnifier.y);
+    expect(tree.picked).toBeNull();
+    const { treeScene } = await import('../src/ui/TreeView');
+    expect(treeScene(app.meta).branches.map((b) => b.id)).not.toContain('magnifier');
+    app.meta.grow('undo');
+    expect(treeScene(app.meta).branches.map((b) => b.id)).toContain('magnifier');
   });
 
-  it('puts every tool the plan has on the stall, with room for a finger each', async () => {
-    const { yard } = await house();
-    const n = (await STOCK()).length;
-    for (let i = 1; i < n; i++) expect(yard.stockX(i) - yard.stockX(i - 1)).toBeGreaterThanOrEqual(44);
-    expect(yard.stockX(0)).toBeGreaterThan(24);
-    expect(yard.stockX(n - 1)).toBeLessThan(336);
+  it('prices only what can be had now, and grows from a sapling to a whole tree', async () => {
+    const { app } = await house(4);
+    const { treeScene } = await import('../src/ui/TreeView');
+    const { TREE } = await import('../src/data/tree');
+    const priced = () => treeScene(app.meta).branches.filter((b) => b.price !== undefined).map((b) => b.id);
+    expect(treeScene(app.meta).grown).toBe(0);
+    expect(priced()).toEqual(['undo', 'hooks', 'deep_clean']);
+    app.meta.data.bonusKeepsakes = 1000;
+    for (let i = 0; i < 200; i++) if (!TREE.some((n) => app.meta.grow(n.id))) break;
+    expect(treeScene(app.meta).grown).toBe(1);
+    expect(priced()).toEqual([]);
+  });
+
+  it('an owned charm goes on its hook and comes off it from its branch', async () => {
+    const { app, tree } = await house(0);
+    const small = await branch('small_tray');
+    press(app, small.x, small.y);
+    frame(app, 3);
+    const at = bubble(tree);
+    press(app, at.x, at.y);
+    expect(app.meta.data.equipped).toEqual(['small_tray']);
+    press(app, at.x, at.y);
+    expect(app.meta.data.equipped).toEqual([]);
+  });
+
+  it('every bubble stays on screen and clear of its branch', async () => {
+    const { app, tree } = await house(0);
+    const { TREE } = await import('../src/data/tree');
+    app.meta.data.tree = Object.fromEntries(TREE.map((n) => [n.id, n.levels.length]));
+    for (const n of TREE) {
+      tree.picked = null;
+      press(app, n.x, n.y);
+      expect(tree.picked?.node?.id, n.id).toBe(n.id);
+      const b = tree.bubble(tree.picked);
+      expect(b.x).toBeGreaterThanOrEqual(10);
+      expect(b.x + b.w).toBeLessThanOrEqual(350);
+      expect(b.y).toBeGreaterThanOrEqual(40);
+      expect(b.y + b.h <= n.y - 20 || b.y >= n.y + 20, n.id).toBe(true);
+    }
   });
 
   it('sells no rooms and no furniture while the Kitchen is the only room to play', async () => {
-    const { app, yard } = await house(200);
+    const { app, tree } = await house(200);
     const { RUN_ROOMS } = await import('../src/data/rooms');
     for (const room of RUN_ROOMS) {
-      yard.picked = { type: 'room', room };
-      const at = bubble(yard);
+      tree.picked = { room };
+      const at = bubble(tree);
       press(app, at.x, at.y);
     }
     expect(app.meta.data.bought).toEqual([]);
   });
 
   it('a tap on a window says which room it is, on a card that stays on screen and clear of the window', async () => {
-    const { app, yard } = await house();
-    const { openingOf, YARD_VIEW } = await import('../src/render/Cottage');
+    const { app, tree } = await house();
+    const { openingOf, TREE_VIEW } = await import('../src/render/Cottage');
     const { RUN_ROOMS } = await import('../src/data/rooms');
     app.meta.roomReady = () => true;
     app.meta.data.bought.push(...RUN_ROOMS.map((r) => `room_${r.id}`));
     for (const room of RUN_ROOMS) {
-      yard.picked = null;
-      const o = openingOf(room.id, YARD_VIEW)!;
+      tree.picked = null;
+      const o = openingOf(room.id, TREE_VIEW)!;
       press(app, o.x + o.w / 2, o.y + o.h / 2);
       frame(app, 3);
-      expect(yard.picked?.room.id).toBe(room.id);
-      const b = yard.bubble(yard.picked);
-      expect(b.x).toBeGreaterThanOrEqual(12);
-      expect(b.x + b.w).toBeLessThanOrEqual(348);
-      expect(b.y).toBeGreaterThanOrEqual(44);
+      expect(tree.picked?.room.id).toBe(room.id);
+      const b = tree.bubble(tree.picked);
+      expect(b.x).toBeGreaterThanOrEqual(10);
+      expect(b.x + b.w).toBeLessThanOrEqual(350);
+      expect(b.y).toBeGreaterThanOrEqual(40);
       expect(b.y + b.h <= o.y || b.y >= o.y + o.h).toBe(true);
     }
   });
 
   it('a room with a second look already owned still changes to it with a tap', async () => {
-    const { app, yard } = await house();
+    const { app, tree } = await house();
     const { RUN_ROOMS } = await import('../src/data/rooms');
     // Its art isn't loaded here, which would keep it shut.
     app.meta.roomReady = () => true;
     app.meta.data.bought.push('room_living_room', 'style_living_room_b');
     const was = app.meta.styleFor('living_room');
-    yard.picked = { type: 'room', room: RUN_ROOMS.find((r) => r.id === 'living_room') };
-    const at = bubble(yard);
+    tree.picked = { room: RUN_ROOMS.find((r) => r.id === 'living_room') };
+    const at = bubble(tree);
     press(app, at.x, at.y);
     expect(app.meta.styleFor('living_room')).not.toBe(was);
     press(app, at.x, at.y);

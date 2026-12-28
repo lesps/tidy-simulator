@@ -20,6 +20,13 @@ export interface RunConfig {
   freeRerolls: number;
   /** Tools in hand at the start, by tool id. */
   startTools: Readonly<Record<string, number>>;
+  /** Tray slots and baskets owned on the upgrade tree: added once a level is made, so they only ever help. */
+  tray: number;
+  baskets: number;
+  /** What the next basket wants is shown (Shopping list). */
+  list: boolean;
+  /** Coins left at the end of a finished run that make one keepsake (Cookie jar); 0 without one. */
+  jar: number;
 }
 
 export const BASE_CONFIG: RunConfig = {
@@ -33,6 +40,10 @@ export const BASE_CONFIG: RunConfig = {
   startCoins: 0,
   freeRerolls: 0,
   startTools: {},
+  tray: 0,
+  baskets: 0,
+  list: false,
+  jar: 0,
 };
 
 /** Hard limits a stack of trinkets can't push past, so every level stays playable. */
@@ -56,9 +67,14 @@ export interface Modifier {
   readonly bigBlurb?: string;
   /** How much harder it makes a run. Negative eases it and lowers the coin multiplier. */
   readonly heat: number;
+  /** What it holds down whatever is owned on the upgrade tree: a charm outranks a helper. */
+  readonly outranks?: 'tray' | 'baskets';
   config?(c: RunConfig): RunConfig;
   profile?(p: DifficultyProfile): DifficultyProfile;
 }
+
+/** What the charms hung add up to, however many: what a finished Kitchen pays in keepsakes on top of its parts. */
+export const workloadOf = (mods: readonly Modifier[]): number => Math.max(0, mods.reduce((sum, m) => sum + m.heat, 0));
 
 /** Total heat: the house rules' (capped at HEAT_CAP), plus spring cleaning's on top. */
 export function heatOf(mods: readonly Modifier[]): number {
@@ -74,14 +90,22 @@ export function springModifier(level: number): Modifier {
   return { id: SPRING_ID, name: 'Spring cleaning', blurb: `Spring cleaning ${level}.`, heat: level, config: (c) => ({ ...c, hardness: c.hardness + 0.02 * level }) };
 }
 
-/** Coins earned are multiplied by this: 1 + a fifth per point of heat, never below a half. */
+/** Coins earned in a run from before the upgrade tree are multiplied by this: 1 + a fifth per point of heat, never below a half. */
 export function coinMultiplier(heat: number): number {
   return Math.max(0.5, 1 + 0.2 * heat);
 }
 
 export function foldConfig(mods: readonly Modifier[], base: RunConfig = BASE_CONFIG): RunConfig {
   const c = mods.reduce((acc, m) => (m.config ? m.config({ ...acc }) : acc), { ...base });
-  return { ...c, stops: clamp(c.stops, LIMITS.stopsMin, LIMITS.stopsMax), lives: Math.max(0, c.lives), shopOffers: clamp(c.shopOffers, 1, 5) };
+  const held = new Set(mods.map((m) => m.outranks));
+  return {
+    ...c,
+    stops: clamp(c.stops, LIMITS.stopsMin, LIMITS.stopsMax),
+    lives: Math.max(0, c.lives),
+    shopOffers: clamp(c.shopOffers, 1, 5),
+    tray: held.has('tray') ? 0 : c.tray,
+    baskets: held.has('baskets') ? 0 : c.baskets,
+  };
 }
 
 /**

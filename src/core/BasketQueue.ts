@@ -30,11 +30,16 @@ export class BasketQueue {
    */
   visible(): Basket[] {
     while (this.firstOpen < this.baskets.length && this.baskets[this.firstOpen]!.isFull) this.firstOpen++;
+    return this.shownWithout();
+  }
+
+  /** What is on screen, or would be with one basket gone. */
+  private shownWithout(gone?: Basket): Basket[] {
     const out: Basket[] = [];
     const cats = new Set<string>();
     for (let i = this.firstOpen; i < this.baskets.length && out.length < this.window; i++) {
       const b = this.baskets[i]!;
-      if (b.isFull) continue;
+      if (b.isFull || b === gone) continue;
       const c = b.category;
       if (c !== undefined) {
         if (cats.has(c)) continue;
@@ -48,6 +53,21 @@ export class BasketQueue {
   /** The baskets that will slide in next, in order. */
   upcoming(count = 1): Basket[] {
     return this.open().slice(this.window, this.window + count);
+  }
+
+  /**
+   * What slides in next. That can hang on which basket closes first, since one waits while another of its
+   * category is on show: so each that could, the one behind the basket nearest to full first.
+   */
+  next(): Basket[] {
+    const shown = this.visible();
+    const left = (b: Basket) => b.wants.length - b.filled.filter(Boolean).length;
+    const out: Basket[] = [];
+    for (const b of [...shown].sort((p, q) => left(p) - left(q))) {
+      const n = this.shownWithout(b).find((x) => !shown.includes(x));
+      if (n && !out.includes(n)) out.push(n);
+    }
+    return out;
   }
 
   wants(kind: string, count = 1): boolean {

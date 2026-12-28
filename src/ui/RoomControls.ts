@@ -17,6 +17,8 @@ const TOOL_GAP = 50;
 const NEW_RUN = { x: 12, y: BAR_Y - 100, w: 176, h: 60 };
 const HOME = { x: 220, y: BAR_Y - 70, r: 25 };
 const SOUND = { x: 280, y: BAR_Y - 70, r: 25 };
+/** The Shopping list's note, by the pause button. */
+const NOTE = { x: 60, h: 36, most: 140 };
 const BACK = { x: VIEW_W / 2 - 124, y: TRAY_TOP - 54, w: 248, h: 42 };
 
 const TOOL_ICON: Record<ToolId, string> = { undo: 'tool_undo', magnifier: 'tool_magnifier', peek: 'tool_peek' };
@@ -34,6 +36,8 @@ export interface RoomActions {
   sound(): boolean;
   toggleSound(): void;
   gear(): Gear[];
+  /** What the baskets that come next ask for (Shopping list); nothing without one. */
+  coming?(): string[];
   /** What tells of a new version of the game, and takes it. */
   notice(): UpdateNotice;
   update(): void;
@@ -174,7 +178,19 @@ export class RoomControls {
       }
     }
     if (!this.paused) this.drawPause(ctx);
+    if (!quiet && !this.paused && this.ring === 0 && !this.room.notice().open) this.drawNote(ctx);
     if (!this.paused && this.ring === 0) this.room.notice().drawByPause(ctx, this.pause, false, quiet);
+  }
+
+  /** The Shopping list: what the next basket wants, or both it could be. */
+  private drawNote(ctx: CanvasRenderingContext2D): void {
+    const words = this.room.coming?.() ?? [];
+    if (words.length === 0) return;
+    const size = words.length > 1 ? 13 : 16;
+    const w = Math.min(NOTE.most, Math.max(...words.map((t) => Text.width(ctx, t, size, 900))) + 50);
+    paper(ctx, NOTE.x, BAR_Y - NOTE.h / 2, w, NOTE.h, 12);
+    this.assets.get('tree_list').drawIcon(ctx, NOTE.x + 19, BAR_Y, 24);
+    words.forEach((t, i) => Text.draw(ctx, t, NOTE.x + 36, BAR_Y + 1 + (i - (words.length - 1) / 2) * 15, { size, weight: 900, align: 'left', color: INK, maxW: w - 46 }));
   }
 
   private drawPause(ctx: CanvasRenderingContext2D): void {

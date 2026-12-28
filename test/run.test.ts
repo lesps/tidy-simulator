@@ -294,36 +294,28 @@ describe('trinket stacks', () => {
 describe('the house plan', () => {
   const ready = (id: string) => id === 'living_room';
 
-  it('starts with one trinket slot, the starter tools and no perks', () => {
+  it('starts with one hook, the shop’s whole stock and the Kitchen', () => {
     const m = new Meta(new MemoryStore(), ready);
     expect(m.slots).toBe(1);
     expect(m.tools).toContain('undo');
     expect(m.tools).not.toContain('neat_freak');
-    expect(m.perks).toEqual([]);
     expect(m.rooms).toEqual(['kitchen']);
   });
 
   it('spends keepsakes, needs a node before the one after it, and opens rooms only once drawn', () => {
     const m = new Meta(new MemoryStore(), ready);
-    expect(m.buy('slot_2')).toBe(false);
+    const at = (id: string) => m.check(PLAN.find((n) => n.id === id)!);
+    expect(at('room_living_room')).toBe('points');
     m.awardKeepsakes('kitchen:counter', 3, 8);
     expect(m.points).toBe(5);
-    expect(m.check(PLAN.find((n) => n.id === 'slot_3')!)).toBe('locked');
-    expect(m.buy('slot_2')).toBe(true);
-    expect(m.slots).toBe(2);
-    expect(m.points).toBe(3);
-    expect(m.check(PLAN.find((n) => n.id === 'room_bathroom')!)).toBe('soon');
+    expect(at('style_living_room_b')).toBe('locked');
+    expect(at('room_bathroom')).toBe('soon');
     expect(m.buy('room_living_room')).toBe(true);
+    expect(m.points).toBe(2);
+    expect(at('room_living_room')).toBe('bought');
     expect(m.rooms).toEqual(['kitchen', 'living_room']);
-  });
-
-  it('holds feat nodes until the feat is done', () => {
-    const m = new Meta(new MemoryStore());
-    m.data.bonusKeepsakes = 10;
-    expect(m.check(PLAN.find((n) => n.id === 'tool_neat_freak')!)).toBe('feat');
-    m.noteStreak(5);
-    expect(m.buy('tool_neat_freak')).toBe(true);
-    expect(m.tools).toContain('neat_freak');
+    expect(m.buy('style_living_room_b')).toBe(true);
+    expect(m.points).toBe(0);
   });
 
   it('equips trinkets up to the slots it has', () => {
@@ -345,8 +337,6 @@ describe('the house plan', () => {
     for (const n of PLAN) {
       for (const r of n.requires) expect(PLAN.some((x) => x.id === r)).toBe(true);
       const u = n.unlock;
-      if (u.type === 'tool') expect(toolById(u.id)).toBeTruthy();
-      if (u.type === 'trinket') expect(TRINKETS.some((t) => t.id === u.id)).toBe(true);
       if (u.type === 'room') expect(rooms.has(u.id)).toBe(true);
     }
   });
@@ -583,32 +573,7 @@ describe('tools that combo', () => {
   });
 });
 
-describe('spring cleaning', () => {
-  it('is bought with keepsakes, a level at a time, each a keepsake dearer, and never runs out', () => {
-    const m = new Meta(new MemoryStore());
-    m.data.bonusKeepsakes = 200;
-    const before = m.points;
-    for (let i = 0; i < 12; i++) {
-      const node = m.springNode;
-      expect(node.cost).toBe(3 + i);
-      expect(m.check(node)).toBe('ok');
-      expect(m.buy(node.id)).toBe(true);
-    }
-    expect(m.data.spring).toBe(12);
-    expect(before - m.points).toBe([...Array(12).keys()].reduce((s, i) => s + 3 + i, 0));
-    expect(m.plan.some((n) => n.id === m.springNode.id)).toBe(true);
-    m.data.bonusKeepsakes = 0;
-    expect(m.check(m.springNode)).toBe('points');
-    // Chosen per run, up to what's bought; it survives a reload.
-    m.setSpring(5);
-    expect(m.data.springOn).toBe(5);
-    m.setSpring(99);
-    expect(m.data.springOn).toBe(12);
-    const back = new Meta(new MemoryStore());
-    back.data = Meta.clean(JSON.parse(JSON.stringify(m.data)));
-    expect(back.data.spring).toBe(12);
-  });
-
+describe('spring cleaning, in runs from before the upgrade tree', () => {
   it('adds workload on top of the house rules: harder stops, more coins, and keepsakes past workload 8', () => {
     const base = Run.start({ seed: 's', trinkets: ['small_tray', 'narrow_counter', 'quick_tidy', 'deep_clean', 'look_alikes'], perk: null, areas: KITCHEN.areas, pool: [] });
     const spring = Run.start({ seed: 's', trinkets: ['small_tray', 'narrow_counter', 'quick_tidy', 'deep_clean', 'look_alikes'], perk: null, areas: KITCHEN.areas, pool: [], spring: 4 });

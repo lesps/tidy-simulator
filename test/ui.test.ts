@@ -142,7 +142,8 @@ describe('screens', () => {
     app.openSetup();
     frame(app);
     // The charm drawer: the first charm goes on the rail, and Play starts the run.
-    press(screenOf(app), 61, 146);
+    const peg = screenOf(app).doors.drawer.peg(0);
+    press(screenOf(app), peg.x, peg.y);
     frame(app);
     expect(app.meta.data.equipped.length).toBe(1);
     press(screenOf(app), 150, 654);

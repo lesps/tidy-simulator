@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.44.0 (2026-12-28)
+
+- An upgrade tree grows on the cottage's roof, in place of the stall on the lawn. Keepsakes buy its branches: helpers that work in every run (Undo, Magnifier, Peek, a Broom that saves a lost room once, a Bigger tray to 7 slots, a 4th basket, a Shopping list that shows what the next basket wants, a Haggler, a Cookie jar), and challenges (the charms, and up to five hooks for them). A branch shows once what it grows from is owned, only what can be had now has a price on it, and the tree leafs out from a sapling as it's bought. All of it costs 197 keepsakes: about 53 ordinary runs or 20 hard ones in the sim, where the stall sold out after three.
+- Every run pays: a keepsake for each part of a Kitchen finished, won or not, and the charms' workload on top for each Kitchen finished. Before, an ordinary run paid 5 the first time in each layout and 1 after that. Three stars still leave a flower in the window box.
+- A charm outranks a helper: Small tray and Narrow counter hold the tray at 4 and the baskets at 2 whatever is owned. In the sim (160 runs each, nothing owned, then the whole tree): plain runs win 99% and 100%, Narrow counter with Deep clean 89% and 99%, with Bottom of the pile too 75% and 97%, with Small tray too 68% and 91%, and all five hard charms 59% and 87%.
+- The charm drawer holds only the charms owned, their hooks, and what they add up to: workload, and the keepsakes it pays. Coins no longer change with workload.
+- The shop keeps the seven tools that help in the room. Those that only made coins are gone, with Sorting tray.
+- Saves carry over. Hooks, charms, Wider counter, Toolbelt, Haggler, Second wind (now the Broom) and Bargain hunter (now the Haggler's second level) are kept on the tree at the price paid. What was spent on the retired tools, Clean streak (in every shop now), Pocket change and spring cleaning comes back as keepsakes, and anyone who has finished a run gets the first Bigger tray for the Cozy blanket. Runs already under way keep their rules and pay to the end.
+
 ## 0.43.0 (2026-12-27)
 
 - New runs play in a Kitchen dealt from a deck of 174 scenes, so no two are the same: another day, other scenes, and nothing where it was in the last few rooms. What lay on the floor, the tops and the hob stays away for at least three runs, a cupboard shelf for two, and big or bright things (carrots, a watermelon) turn up in at most one run of three. Runs already under way keep their room.
