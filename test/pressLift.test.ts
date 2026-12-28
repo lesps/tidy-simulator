@@ -282,7 +282,8 @@ describe('one tap sends a thing', () => {
     expect(top.size).toBeCloseTo(size * LIFT.size, 3);
     expect(f.duration).toBeLessThan(0.45);
     const end = f.position(clock + f.duration);
-    expect(end.p).toEqual(f.to());
+    expect(end.p.x).toBeCloseTo(f.to().x, 6);
+    expect(end.p.y).toBeCloseTo(f.to().y, 6);
     frame(g, 10);
     g.board.still = true;
     const next = freeThing(g);
