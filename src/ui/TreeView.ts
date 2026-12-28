@@ -114,8 +114,8 @@ export class TreeView {
   }
 
   private hit(p: Point): Hit | null {
-    if (p.x >= GO.x && p.x <= GO.x + GO.w && p.y >= GO.y - 3 && p.y <= GO.y + GO.h + 6) return 'go';
-    if (Math.hypot(p.x - BACK.x, p.y - BACK.y) < BACK.r + 7) return 'back';
+    if (onGo(p)) return 'go';
+    if (onBack(p)) return 'back';
     if (this.picked) {
       const b = this.bubble(this.picked);
       if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return 'act';
@@ -181,15 +181,7 @@ export class TreeView {
   /** `k` is how far the camera has come, 0 to 1. */
   draw(ctx: Ctx, k: number): void {
     const { app } = this.host;
-    ctx.save();
-    ctx.translate(0, (1 - k) * 90);
-    ctx.globalAlpha = k;
-    const dy = this.pressed === 'go' ? 2 : 0;
-    pill(ctx, GO.x, GO.y + dy, GO.w, GO.h);
-    Text.draw(ctx, this.host.go, VIEW_W / 2, GO.y + dy + GO.h / 2 + 1, { size: 21, weight: 900, color: '#fff' });
-    disc(ctx, BACK.x, BACK.y + (this.pressed === 'back' ? 1.5 : 0), BACK.r);
-    line(ctx, [[BACK.x + 3.5, BACK.y - 8], [BACK.x - 4, BACK.y], [BACK.x + 3.5, BACK.y + 8]], 3.6, INK);
-    ctx.restore();
+    drawFoot(ctx, this.host.go, k, this.pressed === 'go', this.pressed === 'back');
     ctx.save();
     ctx.globalAlpha = k;
     app.assets.get('ui_keepsake').drawIcon(ctx, 28, 20, 27);
@@ -292,6 +284,22 @@ export class TreeView {
       line(ctx, [[x - d * 2, y - 4.5], [x + d * 2.5, y], [x - d * 2, y + 4.5]], 2.4, INK);
     }
   }
+}
+
+/** The two buttons at the foot of the tree and of the garden: into a run, and back to the title. */
+export const onGo = (p: Point) => p.x >= GO.x && p.x <= GO.x + GO.w && p.y >= GO.y - 3 && p.y <= GO.y + GO.h + 6;
+export const onBack = (p: Point) => Math.hypot(p.x - BACK.x, p.y - BACK.y) < BACK.r + 7;
+
+export function drawFoot(ctx: Ctx, label: string, k: number, go: boolean, back: boolean): void {
+  ctx.save();
+  ctx.translate(0, (1 - k) * 90);
+  ctx.globalAlpha = k;
+  const dy = go ? 2 : 0;
+  pill(ctx, GO.x, GO.y + dy, GO.w, GO.h);
+  Text.draw(ctx, label, VIEW_W / 2, GO.y + dy + GO.h / 2 + 1, { size: 21, weight: 900, color: '#fff' });
+  disc(ctx, BACK.x, BACK.y + (back ? 1.5 : 0), BACK.r);
+  line(ctx, [[BACK.x + 3.5, BACK.y - 8], [BACK.x - 4, BACK.y], [BACK.x + 3.5, BACK.y + 8]], 3.6, INK);
+  ctx.restore();
 }
 
 /** The tray itself with `n` slots, the last of them the one it would gain. */

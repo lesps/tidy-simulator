@@ -7,12 +7,13 @@ export type ResumePoint =
   | { screen: 'plan' }
   | { screen: 'box' }
   | { screen: 'house' }
+  | { screen: 'garden' }
   | { screen: 'setup' }
   | { screen: 'settings' };
 
 const KEY = 'resume';
 /** A place left in the old fixed levels (`level`) isn't one any more, so it opens at home. */
-const SCREENS = ['run', 'home', 'plan', 'house', 'box', 'setup', 'settings'];
+const SCREENS = ['run', 'home', 'plan', 'house', 'garden', 'box', 'setup', 'settings'];
 
 export class Resume {
   constructor(private readonly store: Store) {}

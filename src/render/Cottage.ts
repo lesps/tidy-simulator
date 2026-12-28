@@ -29,6 +29,8 @@ export interface CottageView {
 /** The title, the house from further back with the upgrade tree on its roof, and small behind the stall. */
 export const TITLE_VIEW: CottageView = { s: 1, x: 0, y: 0 };
 export const TREE_VIEW: CottageView = { s: 0.57, x: 8, y: 132, sun: { x: 44, y: 112, s: 0.8 } };
+/** Down by the garden gate: the doorstep near the top and the lawn below it. */
+export const GARDEN_VIEW: CottageView = { s: 0.62, x: -4, y: -292, sun: { x: 44, y: 96, s: 0.7 } };
 export const STALL_VIEW: CottageView = { s: 0.62, x: 0, y: -232 };
 
 /** Part of the way from one view to another. */
@@ -72,9 +74,12 @@ const WALLS: Box = { x: 34, y: 184, w: 292, h: 330 };
 /** What a finger needs, in frame px: 44 points on the smallest phone, which draws the frame at 0.94. */
 export const FINGER = 47;
 
+/** The lawn's colour where it's nearest. */
+const LAWN = '#8fd38a';
 /** The sky's colour at the top of the screen. */
 export const SKY_TOP = '#bfe3fb';
-const LINE = '#9a6a6e';
+/** The thin line round everything drawn here. */
+export const LINE = '#9a6a6e';
 const FRAME = '#fffaf2';
 const PETALS = ['#ff8fab', '#ffffff', '#ffd56b'];
 const HEARTS = ['#ffc94f', '#ffc94f', '#ff9f7a'];
@@ -171,6 +176,12 @@ export class Cottage {
     drawSmoke(ctx, lively ? now : null);
     const l = this.still(ctx, o, edge);
     ctx.drawImage(l.canvas, l.x, l.y, l.w, l.h);
+    // On the way down to the garden the lawn goes on below the picture.
+    const foot = (edge.bottom - STEP.y - view.y) / view.s + STEP.y;
+    if (foot > l.y + l.h) {
+      ctx.fillStyle = LAWN;
+      ctx.fillRect(l.x, l.y + l.h - 1, l.w, foot - l.y - l.h + 2);
+    }
     for (const f of this.opening) {
       const k = Math.max(0, Math.min(1, (now - f.at) / BLOOM));
       const e = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
@@ -226,7 +237,7 @@ export class Cottage {
 }
 
 /** Short words for shapes with a fill and a thin line. */
-class Brush {
+export class Brush {
   constructor(readonly c: Ctx) {
     c.lineJoin = 'round';
     c.lineCap = 'round';
@@ -260,6 +271,12 @@ class Brush {
 
   shape(d: string, fill: string | CanvasGradient | null, stroke: string | null = LINE, width = 1.5): Path2D {
     return this.path(new Path2D(d), fill, stroke, width);
+  }
+
+  box(x: number, y: number, w: number, h: number, r: number, fill: string | CanvasGradient | null, stroke: string | null = LINE, width = 1.5): void {
+    const p = new Path2D();
+    p.roundRect(x, y, w, h, r);
+    this.path(p, fill, stroke, width);
   }
 
   disc(x: number, y: number, r: number, fill: string | CanvasGradient, stroke: string | null = LINE, width = 1.5, ry = r): void {
@@ -340,7 +357,7 @@ function drawGround(b: Brush, l: number, r: number, bottom: number): void {
   const down = `V${bottom + 20}H${l - 20}Z`;
   b.shape(`M${l - 20} 486C-50 470 -30 480 -10 470C60 405 120 430 180 440S320 392 372 430C400 446 420 440 ${r + 20} 462${down}`, '#d3efcf', null);
   b.shape(`M${l - 20} 512C-60 515 -40 520 -10 500C40 455 90 470 140 480S300 440 372 476C400 490 430 480 ${r + 20} 496${down}`, '#bfe8bb', null);
-  b.shape(`M${l - 20} 566C-70 546 -30 532 -10 520C70 474 130 468 185 468S310 476 372 522C400 538 430 545 ${r + 20} 566${down}`, b.shade(470, bottom, '#a9e09f', '#8fd38a'), null);
+  b.shape(`M${l - 20} 566C-70 546 -30 532 -10 520C70 474 130 468 185 468S310 476 372 522C400 538 430 545 ${r + 20} 566${down}`, b.shade(470, bottom, '#a9e09f', LAWN), null);
   tree(b, 30, 512, 1.02, '#a5e0a0', '#7ccb8d');
   tree(b, 347, 500, 0.72, '#b4e6a4', '#8bd394');
   for (let x = 470, i = 0; x < r + 40; x += 150, i++) tree(b, x, 552 + (i % 2) * 14, 0.8 + (i % 3) * 0.14, '#a5e0a0', '#7ccb8d');
@@ -512,8 +529,17 @@ function flower(b: Brush, o: Opening, i: number, k = 1): void {
   });
 }
 
+/** By the gate, in front of the fence. */
+export function letterbox(b: Brush): void {
+  b.shape('M246 596V560H251V596Z', '#c08a62');
+  b.shape('M232 561V549A10 10 0 0 1 242 539H258A10 10 0 0 1 268 549V561Z', '#ffd77a');
+  b.shape('M232 561V549A9 9 0 0 1 250 549V561Z', '#ffe7a8');
+  b.shape('M262 545V532H271V538H264', null, '#f08a9d', 2.6);
+}
+
 function drawGarden(b: Brush, l: number, r: number): void {
-  b.shape('M160 512H200C204 530 226 540 222 562C218 586 196 600 206 640C212 664 216 690 222 760H126C134 690 132 660 140 636C150 606 172 590 172 568C172 546 156 534 160 512Z', '#fdebd3', '#d9b79b', 1.3);
+  // It passes the gate straight down, where the garden's own path takes over from it (PATH_FROM in Garden.ts).
+  b.shape('M160 512H200C203 531 222 546 222 573C222 596 198 606 206 640C212 664 216 690 222 760H126C134 690 132 660 140 636C150 606 172 597 172 573C172 548 158 533 160 512Z', '#fdebd3', '#d9b79b', 1.3);
   for (const [x, y, rx, ry] of [[182, 524, 9, 3.4], [196, 543, 10, 4], [190, 562, 12, 4.6], [204, 574, 8, 3.4], [180, 588, 12, 5], [186, 610, 12, 5.4], [160, 617, 11, 5]] as const) b.disc(x, y, rx, '#f3d7ba', null, 0, ry);
   bush(b, 66, 511, 0.86, '#fff');
   bush(b, 238, 512, 0.72, '#ffb3c4');
@@ -530,11 +556,7 @@ function drawGarden(b: Brush, l: number, r: number): void {
   };
   fence(102, l - 14, (x) => 574 - 0.06 * (Math.max(x, 0) - 6));
   fence(258, r + 14, (x) => 569 + 0.07 * (Math.min(x, 360) - 262));
-  // The letterbox.
-  b.shape('M246 596V560H251V596Z', '#c08a62');
-  b.shape('M232 561V549A10 10 0 0 1 242 539H258A10 10 0 0 1 268 549V561Z', '#ffd77a');
-  b.shape('M232 561V549A9 9 0 0 1 250 549V561Z', '#ffe7a8');
-  b.shape('M262 545V532H271V538H264', null, '#f08a9d', 2.6);
+  letterbox(b);
   const meadow: [number, number, number, string][] = [[22, 600, 1.15, '#ff9fb8'], [42, 609, 1, '#fff'], [66, 597, 1.1, '#c6b5f2'], [96, 606, 1.15, '#ff9fb8'], [118, 594, 0.9, '#fff'], [286, 604, 1.15, '#fff'], [306, 594, 1, '#ff9fb8'], [332, 605, 1.15, '#c6b5f2'], [232, 606, 0.9, '#ff9fb8']];
   const more = ['#ff9fb8', '#fff', '#c6b5f2'];
   for (let x = 372, i = 0; x < r; x += 27, i++) meadow.push([x, 594 + ((i * 7) % 5) * 4, 1, more[i % 3]!]);

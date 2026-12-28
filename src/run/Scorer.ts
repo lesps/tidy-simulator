@@ -2,8 +2,8 @@ import type { Basket } from '../core/Basket';
 import type { ItemCatalog } from '../core/ItemCatalog';
 import { TapEvent } from '../core/Level';
 import { isSweet } from '../data/tools';
+import { basketScore } from './Score';
 
-/** Baskets closed in a row, without parking anything, that make a combo. */
 /** Filled from one family (one variety group, like muffins) or all of one kind. */
 export function isMatchingSet(b: Pick<Basket, 'got'>, catalog: ItemCatalog): boolean {
   const got = b.got.filter((k): k is string => !!k);
@@ -14,6 +14,7 @@ export function isMatchingSet(b: Pick<Basket, 'got'>, catalog: ItemCatalog): boo
   return g !== undefined && got.every((k) => groupOf(k) === g);
 }
 
+/** Baskets closed in a row, without parking anything, that make a combo. */
 export const COMBO = 4;
 
 /** What happened in one level, for coins, records and the recipe box. */
@@ -29,6 +30,11 @@ export interface StopTally {
   fromTray?: number;
   /** Baskets filled from one family (Matching set). */
   sets?: number;
+  /** What the baskets filled score. */
+  points?: number;
+  /** Parts finished with no spill in them, and whether the one under way has had one. */
+  clean?: number;
+  spilled?: boolean;
 }
 
 export interface ScorerRules {
@@ -44,7 +50,9 @@ export interface ScorerRules {
  */
 export class Scorer {
   private streak = 0;
-  private readonly tally: StopTally = { stars: 0, combos: 0, bestStreak: 0, parks: 0, sweets: 0, kinds: [] };
+  /** How it stood before each move that can be taken back. */
+  private readonly before: (StopTally & { streak: number })[] = [];
+  private tally: StopTally = { stars: 0, combos: 0, bestStreak: 0, parks: 0, sweets: 0, kinds: [] };
 
   constructor(
     readonly kindOf: (itemId: number) => string | undefined,
@@ -65,6 +73,8 @@ export class Scorer {
   /** Feeds one move's events; returns the streak length when this move just made a combo. */
   record(events: readonly TapEvent[]): number | null {
     let combo: number | null = null;
+    const first = events[0]?.type;
+    if (first && first !== 'blocked' && first !== 'refused') this.before.push(this.toState());
     for (const ev of events) {
       if (ev.type === 'toTray') {
         this.tally.parks++;
@@ -80,14 +90,29 @@ export class Scorer {
       } else if (ev.type === 'basketClosed') {
         if (this.rules.isSet?.(ev.basketId)) this.tally.sets = (this.tally.sets ?? 0) + 1;
         this.streak++;
+        this.tally.points = (this.tally.points ?? 0) + basketScore(this.streak);
         this.tally.bestStreak = Math.max(this.tally.bestStreak, this.streak);
         if (this.streak === COMBO) {
           this.tally.combos++;
           combo = this.streak;
         } else if (this.streak > COMBO) combo = this.streak;
-      } else if (ev.type === 'complete') this.tally.stars = ev.stars;
+      } else if (ev.type === 'overflow') this.tally.spilled = true;
+      if (ev.type === 'partDone' || ev.type === 'complete') {
+        if (!this.tally.spilled) this.tally.clean = (this.tally.clean ?? 0) + 1;
+        delete this.tally.spilled;
+      }
+      if (ev.type === 'complete') this.tally.stars = ev.stars;
     }
     return combo;
+  }
+
+  /** The last move was taken back: its baskets and what it did to the row go with it. */
+  undo(): void {
+    const was = this.before.pop();
+    if (!was) return;
+    const { streak, ...tally } = was;
+    this.streak = streak;
+    this.tally = tally;
   }
 
   result(): StopTally {

@@ -1,5 +1,6 @@
 import { DEFAULT_STYLE, STYLES, StyleId } from '../data/furniture';
 import { RUN_ROOMS } from '../data/rooms';
+import { plotsFor, priceOf, seedById, SEEDS, seedsOpen } from '../data/garden';
 import { PLAN, planById, PlanNode } from '../data/plan';
 import { SHOP_STOCK } from '../data/tools';
 import { helpersIn, levelIn, TREE, treeById, TreeLevel, TreeNode } from '../data/tree';
@@ -19,6 +20,8 @@ export interface Records {
   /** Highest heat of a finished run; -99 before any. */
   bestHeat: number;
   bestStreak: number;
+  /** The best score of a run, as it was played: the garden is added when it's shown. */
+  bestScore: number;
 }
 
 /** What lasts between runs. */
@@ -28,6 +31,11 @@ export interface MetaData {
   /** Upgrade tree: levels owned, and keepsakes paid, by node. */
   tree: Record<string, number>;
   paid: Record<string, number>;
+  /** The garden: what is planted on each patch, and the keepsakes it all cost. */
+  garden: Record<string, string>;
+  gardenPaid: number;
+  /** The tree was done once, so the way to the garden stays open. */
+  gate?: boolean;
   equipped: string[];
   /** Item kinds she has put away at least once: the recipe box. */
   found: string[];
@@ -62,13 +70,15 @@ export function emptyMeta(): MetaData {
     bought: [],
     tree: {},
     paid: {},
+    garden: {},
+    gardenPaid: 0,
     equipped: [],
     found: [],
     keepsakes: [],
     tidied: [],
     bonusKeepsakes: 0,
     fromStars: 0,
-    records: { runs: 0, runsWon: 0, bestHeat: -99, bestStreak: 0 },
+    records: { runs: 0, runsWon: 0, bestHeat: -99, bestStreak: 0, bestScore: 0 },
     sound: true,
     lastExport: null,
     furniture: {},
@@ -97,8 +107,18 @@ function cleanOwned(tree: unknown, paid: unknown): Owned {
   return out;
 }
 
+/** Known pieces on patches the garden has, and what they cost. */
+function cleanGarden(raw: unknown, paid: unknown): Pick<MetaData, 'garden' | 'gardenPaid'> {
+  const all = raw && typeof raw === 'object' ? Object.entries(raw as Record<string, unknown>).filter(([, id]) => typeof id === 'string' && seedById(id)) : [];
+  const last = plotsFor(all.length);
+  const garden = Object.fromEntries(all.filter(([k]) => /^\d+$/.test(k) && Number(k) < last)) as Record<string, string>;
+  return { garden, gardenPaid: Object.keys(garden).length ? Math.max(0, num(paid, 0)) : 0 };
+}
+
 const strings = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === 'string'))] : []);
 const num = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+
+const gardenOf = (d: MetaData) => ({ garden: d.garden, gardenPaid: d.gardenPaid });
 
 export class Meta {
   data: MetaData;
@@ -112,6 +132,7 @@ export class Meta {
   ) {
     this.data = Meta.clean(readJson(store, KEY));
     this.fitEquipped();
+    this.openGate();
   }
 
   /** Keeps whatever is readable and known in saved data; ids this version doesn't know are dropped. */
@@ -126,6 +147,8 @@ export class Meta {
       version: META_VERSION,
       bought: strings(r.bought).filter((id) => planById(id)),
       ...cleanOwned(owned.tree, owned.paid),
+      ...cleanGarden(r.garden, r.gardenPaid),
+      ...(r.gate === true ? { gate: true } : {}),
       equipped: strings(r.equipped).filter((id) => TRINKETS.some((t) => t.id === id)),
       found: strings(r.found),
       keepsakes: strings(r.keepsakes),
@@ -137,6 +160,7 @@ export class Meta {
         runsWon: num(rec.runsWon, 0),
         bestHeat: num(rec.bestHeat, -99),
         bestStreak: num(rec.bestStreak, 0),
+        bestScore: Math.max(0, num(rec.bestScore, 0)),
       },
       sound: r.sound !== false,
       ...(r.movement === 'none' || r.movement === 'some' || r.movement === 'lots' ? { movement: r.movement } : {}),
@@ -155,6 +179,9 @@ export class Meta {
       ...(x.movement ?? y.movement ? { movement: x.movement ?? y.movement } : {}),
       bought: [...new Set([...x.bought, ...y.bought])],
       ...mergeOwned(x, y),
+      // Two gardens can't be planted on one lawn: the fuller one stays, with what it cost.
+      ...gardenOf(Object.keys(y.garden).length > Object.keys(x.garden).length ? y : x),
+      ...(x.gate || y.gate ? { gate: true } : {}),
       found: [...new Set([...x.found, ...y.found])],
       keepsakes: [...new Set([...x.keepsakes, ...y.keepsakes])],
       tidied: [...new Set([...x.tidied, ...y.tidied])],
@@ -166,6 +193,7 @@ export class Meta {
         runsWon: Math.max(x.records.runsWon, y.records.runsWon),
         bestHeat: Math.max(x.records.bestHeat, y.records.bestHeat),
         bestStreak: Math.max(x.records.bestStreak, y.records.bestStreak),
+        bestScore: Math.max(x.records.bestScore, y.records.bestScore),
       },
     };
   }
@@ -192,7 +220,7 @@ export class Meta {
 
   get spent(): number {
     const tree = Object.values(this.data.paid).reduce((sum, n) => sum + n, 0);
-    return this.data.bought.reduce((sum, id) => sum + (planById(id)?.cost ?? 0), 0) + tree;
+    return this.data.bought.reduce((sum, id) => sum + (planById(id)?.cost ?? 0), 0) + tree + this.data.gardenPaid;
   }
 
   /** Keepsakes free to spend. */
@@ -231,6 +259,7 @@ export class Meta {
     this.data.tree[id] = this.level(id) + 1;
     this.data.paid[id] = (this.data.paid[id] ?? 0) + cost;
     if (n.charm && this.data.equipped.length < this.slots) this.data.equipped.push(n.charm);
+    this.openGate();
     this.save();
     return true;
   }
@@ -238,6 +267,54 @@ export class Meta {
   /** The helpers a run starts with. */
   get helpers(): Record<string, number> {
     return helpersIn(this.data.tree);
+  }
+
+  // ---- garden ----
+
+  /** Whether everything on the tree that can be had is. */
+  get treeDone(): boolean {
+    return TREE.every((n) => n.later || this.level(n.id) >= n.levels.length);
+  }
+
+  /** The garden opens when the tree is done, and stays open when more joins the tree. */
+  private openGate(): void {
+    if (this.treeDone) this.data.gate = true;
+  }
+
+  get gardenOpen(): boolean {
+    return this.data.gate === true;
+  }
+
+  /** Pieces in the garden: each adds to every score. */
+  get planted(): number {
+    return Object.keys(this.data.garden).length;
+  }
+
+  get plots(): number {
+    return plotsFor(this.planted);
+  }
+
+  get plantPrice(): number {
+    return priceOf(this.planted);
+  }
+
+  /** The first patch with nothing on it: there always is one. */
+  get nextPlot(): number {
+    for (let i = 0; ; i++) if (!(i in this.data.garden)) return i;
+  }
+
+  /** Puts a piece on a patch. A new one is paid for; one patch's piece can be swapped for another for nothing. */
+  plant(plot: number, seed: string): boolean {
+    const n = this.planted;
+    const i = SEEDS.findIndex((s) => s.id === seed);
+    if (!this.gardenOpen || i < 0 || i >= seedsOpen(n) || !Number.isInteger(plot) || plot < 0 || plot >= this.plots) return false;
+    if (!(plot in this.data.garden)) {
+      if (this.points < this.plantPrice) return false;
+      this.data.gardenPaid += this.plantPrice;
+    }
+    this.data.garden[plot] = seed;
+    this.save();
+    return true;
   }
 
   // ---- house plan (rooms and furniture styles, for the old square-on game) ----
@@ -380,14 +457,15 @@ export class Meta {
     this.save();
   }
 
-  /** A run that's over: its records, and what it pays. One from before the upgrade tree pays a keepsake for getting through it. */
-  recordRun(won: boolean, workload: number, pay: number = won ? 1 : 0): number {
+  /** A run that's over: its records, its score as it was played, and what it pays. One from before the upgrade tree pays a keepsake for getting through it. */
+  recordRun(won: boolean, workload: number, pay: number = won ? 1 : 0, score = 0): number {
     const r = this.data.records;
     r.runs++;
     if (won) {
       r.runsWon++;
       r.bestHeat = Math.max(r.bestHeat, workload);
     }
+    r.bestScore = Math.max(r.bestScore, score);
     this.data.bonusKeepsakes += pay;
     this.save();
     return pay;

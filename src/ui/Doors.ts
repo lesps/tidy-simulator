@@ -4,6 +4,7 @@ import { Motion } from '../render/Motion';
 import { disc, INK, paper, pill, softShadow, WHITE } from '../render/Paint';
 import type { App } from './App';
 import { CharmDrawer } from './CharmDrawer';
+import { bloom } from './GardenView';
 import { Text } from './Text';
 
 type Ctx = CanvasRenderingContext2D;
@@ -162,7 +163,9 @@ export class Doors {
   private drawHouse(ctx: Ctx, x: number, y: number): void {
     const a = this.app.assets;
     disc(ctx, x, y, DOOR.r);
-    a.get('ui_house').drawIcon(ctx, x, y - 1, 34);
+    // With the tree done, keepsakes go to the garden.
+    if (this.app.angled && this.app.meta.treeDone) bloom(ctx, x, y + 0.5, 15.5);
+    else a.get('ui_house').drawIcon(ctx, x, y - 1, 34);
     const e = this.host.earned;
     const since = this.now - (this.born ?? this.now) - 0.7;
     const landed = !e || Motion.reduced ? (e?.n ?? 0) : Math.max(0, Math.min(e.n, Math.floor((since - FLY) / FLY_GAP) + 1));
