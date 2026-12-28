@@ -204,7 +204,7 @@ describe('a Kitchen on screen', () => {
     frame(app, 40);
     expect(run.pay.total).toBe(parts + 1);
     expect(app.meta.points).toBe(parts + 1);
-    expect(words.join(' ')).not.toMatch(/coin|shop/i);
+    expect(words.join(' ')).not.toMatch(/coin|shop|combo/i);
   }, 60000);
 
   it('undoing the move that finished a part, and doing it again, pays once', async () => {

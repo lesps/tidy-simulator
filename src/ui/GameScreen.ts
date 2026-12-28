@@ -967,7 +967,8 @@ export class GameScreen implements Screen {
           });
           if (combo !== null && ev === events.filter((e) => e.type === 'basketClosed').at(-1)) {
             this.later(d + 0.1, () => {
-              fx.say(combo === COMBO ? 'Combo!' : `Combo ×${combo}!`, { x: at.x, y: ROOM_WINDOW.top + 56 }, '#ffe08a', 20);
+              // A combo is coins, in a run that has them; otherwise the tag by the shelf counts the row.
+              if (!this.mode.flows) fx.say(combo === COMBO ? 'Combo!' : `Combo ×${combo}!`, { x: at.x, y: ROOM_WINDOW.top + 56 }, '#ffe08a', 20);
               sfx.combo(combo - 3);
             });
           }
