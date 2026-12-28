@@ -188,6 +188,9 @@ export function shelfWall(ctx: Ctx, wall: string, y: number, bleed: { top: numbe
   ctx.fillRect(x, -bleed.top - 4, w, y + bleed.top + 4);
 }
 
+/** The point `t` along the shelf's edge, 0 to 1. */
+export const shelfAt = (t: number, y: number) => ({ x: 12 + (VIEW_W - 24) * t, y: y + 7 });
+
 export function shelfPlank(ctx: Ctx, y: number, h: number, bleed: { left: number; right: number }, done: number, pegs: readonly number[]): void {
   const x = -bleed.left - 2;
   const w = VIEW_W + bleed.left + bleed.right + 4;
@@ -210,7 +213,7 @@ export function shelfPlank(ctx: Ctx, y: number, h: number, bleed: { left: number
   for (const t of pegs) {
     ctx.fillStyle = done >= t - 1e-6 ? CREAM : HOLE;
     ctx.beginPath();
-    ctx.arc(x0 + len * t, y + 7, 4.4, 0, Math.PI * 2);
+    ctx.arc(shelfAt(t, y).x, y + 7, 4.4, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineWidth = 1.2;
     ctx.strokeStyle = EDGE;

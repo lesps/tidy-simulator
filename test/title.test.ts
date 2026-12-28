@@ -124,7 +124,7 @@ describe('the charm drawer', () => {
     frame(app, 5);
     return { app, store, d: () => app.screen.doors.drawer };
   };
-  // Pegs run three to a row, in the order of the rules: Long lease, Quick tidy, Small tray.
+  // Pegs run three to a row, in the order of the rules: Long lease, Quick tidy, Second look, Small tray.
   const peg = (app: Any, i: number) => {
     const at = app.screen.doors.drawer.peg(i);
     tap(app, at.x, at.y);
@@ -134,15 +134,15 @@ describe('the charm drawer', () => {
     const { app } = await open();
     peg(app, 0);
     expect(app.meta.data.equipped).toEqual(['long_lease']);
-    peg(app, 2);
+    peg(app, 3);
     expect(app.meta.data.equipped).toEqual(['small_tray']);
-    peg(app, 2);
+    peg(app, 3);
     expect(app.meta.data.equipped).toEqual([]);
   });
 
   it('holds the charms owned and nothing for sale: more grow on the upgrade tree', async () => {
     const { app, d } = await open(30);
-    expect(d().charms).toEqual(['long_lease', 'quick_tidy', 'small_tray']);
+    expect(d().charms).toEqual(['long_lease', 'quick_tidy', 'second_look', 'small_tray']);
     expect(d().hooks).toBe(1);
     app.meta.grow('deep_clean');
     app.meta.grow('hooks');
@@ -150,7 +150,7 @@ describe('the charm drawer', () => {
     expect(d().charms).toContain('deep_clean');
     expect(d().hooks).toBe(2);
     const spent = app.meta.spent;
-    for (let i = 0; i < 4; i++) peg(app, i);
+    for (let i = 0; i < 5; i++) peg(app, i);
     expect(app.meta.spent).toBe(spent);
   });
 
@@ -160,9 +160,9 @@ describe('the charm drawer', () => {
     app.meta.data.tree = Object.fromEntries(TREE.map((n) => [n.id, n.levels.length]));
     frame(app);
     const at = d().charms.map((_: string, i: number) => d().peg(i));
-    expect(at.length).toBe(7);
+    expect(at.length).toBe(8);
     for (const a of at) for (const b of at) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(80);
-    for (let i = 0; i < 7; i++) peg(app, i);
+    for (let i = 0; i < 8; i++) peg(app, i);
     expect(app.meta.data.equipped.length).toBe(5);
     for (let i = 1; i < 5; i++) expect(d().hookX(i) - d().hookX(i - 1)).toBeGreaterThanOrEqual(47);
   });
@@ -181,7 +181,7 @@ describe('the charm drawer', () => {
 
   it('starts the next run from its own button', async () => {
     const { app } = await open();
-    peg(app, 2);
+    peg(app, 3);
     tap(app, 153, 654);
     await settle();
     expect(app.screen.constructor.name).toBe('GameScreen');

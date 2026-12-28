@@ -19,7 +19,6 @@ export interface Records {
   /** Highest heat of a finished run; -99 before any. */
   bestHeat: number;
   bestStreak: number;
-  bestCoins: number;
 }
 
 /** What lasts between runs. */
@@ -69,7 +68,7 @@ export function emptyMeta(): MetaData {
     tidied: [],
     bonusKeepsakes: 0,
     fromStars: 0,
-    records: { runs: 0, runsWon: 0, bestHeat: -99, bestStreak: 0, bestCoins: 0 },
+    records: { runs: 0, runsWon: 0, bestHeat: -99, bestStreak: 0 },
     sound: true,
     lastExport: null,
     furniture: {},
@@ -138,7 +137,6 @@ export class Meta {
         runsWon: num(rec.runsWon, 0),
         bestHeat: num(rec.bestHeat, -99),
         bestStreak: num(rec.bestStreak, 0),
-        bestCoins: num(rec.bestCoins, 0),
       },
       sound: r.sound !== false,
       ...(r.movement === 'none' || r.movement === 'some' || r.movement === 'lots' ? { movement: r.movement } : {}),
@@ -168,7 +166,6 @@ export class Meta {
         runsWon: Math.max(x.records.runsWon, y.records.runsWon),
         bestHeat: Math.max(x.records.bestHeat, y.records.bestHeat),
         bestStreak: Math.max(x.records.bestStreak, y.records.bestStreak),
-        bestCoins: Math.max(x.records.bestCoins, y.records.bestCoins),
       },
     };
   }
@@ -384,10 +381,9 @@ export class Meta {
   }
 
   /** A run that's over: its records, and what it pays. One from before the upgrade tree pays a keepsake for getting through it. */
-  recordRun(won: boolean, workload: number, coins: number, pay: number = won ? 1 : 0): number {
+  recordRun(won: boolean, workload: number, pay: number = won ? 1 : 0): number {
     const r = this.data.records;
     r.runs++;
-    r.bestCoins = Math.max(r.bestCoins, coins);
     if (won) {
       r.runsWon++;
       r.bestHeat = Math.max(r.bestHeat, workload);

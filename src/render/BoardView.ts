@@ -8,7 +8,7 @@ import { AssetLoader, type Sprite } from './AssetLoader';
 import { Animator, Flight, Glide } from './Animator';
 import { BoardLayout, FRAME_H, Insets, Point, ROOM_WINDOW, SHELF_H, SHELF_Y, TRAY_H, TRAY_TOP, TRAY_X, VIEW_W, WantSpot } from './Layout';
 import { easeBack, Motion } from './Motion';
-import { disc, FONT, INK, LEAF, line, paper, shade, WHITE, shelfPlank, shelfWall, trayBoard, wallOf } from './Paint';
+import { disc, FONT, INK, LEAF, line, paper, shade, WHITE, shelfAt, shelfPlank, shelfWall, trayBoard, wallOf } from './Paint';
 import { furnitureOver } from '../core/Occlusion';
 import { kitchenCategorySign } from '../data/categories';
 import { BASKET_FACE, faceCastOf, Faces } from './Faces';
@@ -84,6 +84,9 @@ const BAND_BOTTOM = ROOM_WINDOW.bottom;
 const EDGE_Y = (BAND_TOP + BAND_BOTTOM) / 2;
 /** A fling slows by this much a second. */
 const FLING_DRAG = 5;
+/** A keepsake on the shelf's edge: how large, and how long it pops for when it's lit. */
+const KEEPSAKE = 15;
+const KEEPSAKE_POP = 0.45;
 
 /** How high above its resting place an item is while it drops in: a fall, then one small bounce. */
 function dropOffset(t: number): number {
@@ -681,9 +684,9 @@ export class BoardView {
     this.hidden.delete(key);
   }
 
-  fly(kind: string, from: Point, fromSize: number, to: () => Point, toSize: number, delay: number, reveal: string, onLand?: (at: Point) => void): void {
+  fly(kind: string, from: Point, fromSize: number, to: () => Point, toSize: number, delay: number, reveal: string, onLand?: (at: Point) => void, hop = 0): void {
     this.hide(reveal);
-    this.animator.fly(new Flight(kind, from, to, fromSize, toSize, this.now + delay, 0.3, () => {
+    this.animator.fly(new Flight(kind, from, to, fromSize, toSize, this.now + delay, 0.3 + hop, () => {
       this.hidden.delete(reveal);
       // Landing in a basket: the slot pops and the basket dips.
       const slot = /^b(\d+):\d+$/.exec(reveal);
@@ -692,7 +695,7 @@ export class BoardView {
         this.bobs.set(Number(slot[1]), this.now);
       }
       onLand?.(to());
-    }));
+    }, hop));
   }
 
   /** A dust puff where a dusty item was wiped. */
@@ -1341,7 +1344,29 @@ export class BoardView {
       ctx.globalAlpha = 1;
     }
     const all = this.level.queue.baskets.length || 1;
-    shelfPlank(ctx, SHELF_Y, SHELF_H, this.bleed, this.progress, this.level.parts.map((n) => n / all));
+    const pegs = this.level.parts.map((n) => n / all);
+    shelfPlank(ctx, SHELF_Y, SHELF_H, this.bleed, this.progress, this.keepsakes ? [] : pegs);
+    if (this.keepsakes) [...pegs, 1].forEach((t, i) => this.drawKeepsake(ctx, i, t));
+  }
+
+  /** Each part of the room is a keepsake on the shelf's edge, there to be lit as the shelf fills. */
+  keepsakes = false;
+  private readonly lit = new Map<number, number>();
+
+  /** One more part is done: its keepsake lights up and pops after `delay`. Returns where it is. */
+  lightKeepsake(i: number, delay: number): Point {
+    this.lit.set(i, this.now + delay);
+    const all = this.level.queue.baskets.length || 1;
+    return shelfAt((this.level.parts[i] ?? all) / all, SHELF_Y);
+  }
+
+  private drawKeepsake(ctx: CanvasRenderingContext2D, i: number, t: number): void {
+    const { x, y } = shelfAt(t, SHELF_Y);
+    const since = this.now - (this.lit.get(i) ?? -9);
+    const k = this.calm ? 1 : Math.max(0, Math.min(1, since / KEEPSAKE_POP));
+    const on = this.progress >= t - 1e-6 && since >= 0;
+    disc(ctx, x, y, KEEPSAKE / 2 + 1.5);
+    this.assets.get('ui_keepsake').drawIcon(ctx, x, y, KEEPSAKE * (1 + 0.7 * Math.sin(k * Math.PI) * (1 - k * 0.5)), on ? 1 : 0.3);
   }
 
   /**

@@ -118,17 +118,12 @@ describe('carrying a thing is easy', () => {
     expect(g.board.drag.lift).toBeGreaterThanOrEqual(20);
   });
 
-  it('a sloppy tap that slid a little still lifts the thing, and a tap again puts it away', async () => {
+  it('a sloppy tap that slid a little still puts the thing away', async () => {
     const { g } = await kitchen();
     const { id, at } = freeThing(g);
     down(g, 1, at);
     move(g, 1, { x: at.x + 8, y: at.y + 4 });
     up(g, 1, { x: at.x + 8, y: at.y + 4 });
-    frame(g, 1);
-    expect(g.board.lifted).toBe(id);
-    down(g, 1, at);
-    move(g, 1, { x: at.x + 6, y: at.y + 4 });
-    up(g, 1, { x: at.x + 6, y: at.y + 4 });
     frame(g, 8);
     expect(g.level.pile.get(id)).toBeUndefined();
   });

@@ -54,6 +54,10 @@ async function room(moves = 0, store?: import('../src/meta/Store').Store) {
   const { app, store: s } = await boot(store);
   app.startRun();
   await settle();
+  // As 0.44 made it.
+  const { SHOP_STOCK } = await import('../src/data/tools');
+  delete app.run.state.flows;
+  app.run.state.pool = [...SHOP_STOCK];
   frame(app, 2);
   void moves;
   return { app, store: s };
@@ -78,6 +82,7 @@ const tap = (app: Any, x: number, y: number) => {
 const thing = (app: Any, i: number) => tap(app, (360 / app.run.state.offers.length) * (i + 0.5), 390);
 const go = (app: Any) => tap(app, 220, 660);
 
+/** The shop there was partway through a run until 0.45: a run begun with it keeps it to the end. */
 describe('the stall', () => {
   it('rolls up over the room at a break, and one tap goes back to tidying', async () => {
     const { app } = await atStall();
