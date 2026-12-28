@@ -66,7 +66,8 @@ describe('the upgrade tree', () => {
       const from = n.from && treeById(n.from)!;
       if (from) expect(cost, n.id).toBeGreaterThan(from.levels[0]!.cost);
     }
-    for (const n of TREE) for (const l of n.levels) expect(l.cost, n.id).toBeLessThanOrEqual(20);
+    // The Fridge, last of the furniture, is the dearest: about seven ordinary runs.
+    for (const n of TREE) for (const l of n.levels) expect(l.cost, n.id).toBeLessThanOrEqual(n.id === 'fridge' ? 22 : 20);
     expect(treeById('undo')!.levels[0]!.cost).toBe(1);
   });
 

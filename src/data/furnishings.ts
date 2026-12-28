@@ -2,6 +2,7 @@ import { registerMask } from '../core/Occlusion';
 import { p, Scene, type SceneSpec } from '../gen/deal/Scene';
 import type { Pose } from '../gen/deal/Kinds';
 import type { SetPiece } from '../gen/AngledStop';
+import { FRIDGE } from './fridge';
 import { HERB_WINDOW } from './herbWindow';
 import { LETTER_RACK } from './letterRack';
 import catPost from './scenes/cat-corner.json';
@@ -141,7 +142,7 @@ export const CAT_CORNER: Furnishing = {
   clashes: ['ping_pong_ball', 'yo_yo', 'bouncy_ball', 'felt_cupcake', 'yarn_ball'],
 };
 
-export const FURNISHINGS: readonly Furnishing[] = [CAT_CORNER, HERB_WINDOW, LETTER_RACK];
+export const FURNISHINGS: readonly Furnishing[] = [CAT_CORNER, HERB_WINDOW, LETTER_RACK, FRIDGE];
 for (const f of FURNISHINGS) for (const l of f.set.layers as { id: string; w: number; h: number; mask?: string }[]) if (l.mask) registerMask(l.id, l.w, l.h, l.mask);
 
 export const furnishingById = (id: string) => FURNISHINGS.find((f) => f.id === id);
