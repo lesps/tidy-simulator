@@ -7,7 +7,7 @@ import { buildBigStop } from '../src/gen/BigStop';
 import { type Ask, Dealer, type Dealt } from '../src/gen/deal/Dealer';
 import { drawOrder } from '../src/gen/deal/DrawOrder';
 import { familyOf, footOf, Kinds, lies } from '../src/gen/deal/Kinds';
-import { samePlaces, type Seen } from '../src/gen/deal/Tells';
+import { sameGroups, samePlaces, type Seen } from '../src/gen/deal/Tells';
 import { DifficultyCurve } from '../src/gen/DifficultyCurve';
 import { replay } from '../src/gen/RoomRules';
 
@@ -75,7 +75,7 @@ describe('a dealt room', () => {
   it('keeps everything in the part of the room that can be reached', () => {
     for (const d of rooms) for (const t of d.things) {
       const [x, y] = d.room.toScreen(t.x, t.y, t.z);
-      expect(x > 0 && x < 640 && y > 150 && y < 750, `${t.kind} at ${x}, ${y}`).toBe(true);
+      expect(x > 0 && x < 640 && y > 150 && y < 783, `${t.kind} at ${x}, ${y}`).toBe(true);
     }
   });
 
@@ -145,6 +145,59 @@ describe('one dealt room after another', () => {
       }
       expect(sum / n, `at ${mess}`).toBeLessThan(0.015);
     }
+  });
+});
+
+describe('runs in a row', () => {
+  const sort = (k: string) => familyOf.get(k)?.[0] ?? k;
+  const seen = (d: Dealt): Seen[] => d.things.map((t) => { const [x, y] = d.room.toScreen(t.x, t.y, t.z); return { kind: t.kind, x, y, group: t.hand }; });
+  /** As a player gets them: each dealt with the ones before it in mind, the layouts taking turns. */
+  const row = (mess: number, n = 18): Dealt[] => {
+    const out: Dealt[] = [];
+    let recent: Ask['recent'];
+    for (let i = 0; i < n; i++) { const d = deal(700 + i, mess, { recent }); out.push(d); recent = dealer.remember(recent, d); }
+    return out;
+  };
+  const rows = [0.1, 0.7, 0.95].map((mess) => ({ mess, runs: row(mess) }));
+  const on = (d: Dealt, shelf: boolean) => d.hands.filter((h) => (KITCHEN_DECK.scenes.find((s) => s.id === h.scene)!.fits('shelf')) === shelf).map((h) => h.scene);
+
+  it('bring no scene back in the next three, and no shelf in the next two', () => {
+    for (const { mess, runs } of rows) for (const shelf of [false, true]) {
+      let back = 0;
+      let all = 0;
+      runs.forEach((d, i) => { const had = new Set(runs.slice(Math.max(0, i - (shelf ? 2 : 3)), i).flatMap((r) => on(r, shelf))); for (const s of on(d, shelf)) (all++, back += had.has(s) ? 1 : 0); });
+      expect(back / all, `${shelf ? 'shelves' : 'the rest'} at ${mess}`).toBeLessThan(mess > 0.9 ? 0.05 : 0.02);
+    }
+  });
+
+  it('show a loud thing, like carrots, in at most one of any three', () => {
+    for (const { mess, runs } of rows) runs.forEach((d, i) => {
+      const had = new Set(runs.slice(Math.max(0, i - 2), i).flatMap((r) => r.things.map((t) => t.kind)));
+      for (const k of KITCHEN_DECK.loud) if (had.has(k)) expect(d.things.some((t) => t.kind === k), `${k} again at ${mess}, run ${i}`).toBe(false);
+    });
+  });
+
+  it('never put the same pan on the hob twice in a row', () => {
+    for (const { mess, runs } of rows) {
+      const first = runs.map((d) => KITCHEN_DECK.scenes.find((s) => s.id === d.hands.find((h) => h.spot.includes('.hob'))?.scene)?.spec.beats[0][0]!.kind);
+      first.forEach((k, i) => i && expect(k, `run ${i} at ${mess}`).not.toBe(first[i - 1]));
+    }
+  });
+
+  it('hold no group a player would know again, wherever it lies', () => {
+    for (const { mess, runs } of rows) {
+      let sum = 0;
+      let n = 0;
+      runs.forEach((d, i) => { for (const r of runs.slice(Math.max(0, i - 5), i)) (sum += sameGroups(seen(r), seen(d), sort).share), n++; });
+      expect(sum / n, `at ${mess}`).toBeLessThan(0.01);
+    }
+  });
+
+  it('are told apart by a check that finds the same spill moved across the room, or mirrored', () => {
+    const spill = (x: number, y: number, m = 1): Seen[] => ([['strawberry', 0, 0], ['pink_cupcake', 22, -6], ['chocolate_cupcake', 34, 10], ['spatula', 12, 24]] as const).map(([kind, u, v]) => ({ kind, x: x + u * m, y: y + v, group: 0 }));
+    expect(sameGroups(spill(100, 500), spill(380, 610), sort).share).toBe(1);
+    expect(sameGroups(spill(100, 500), spill(380, 610, -1), sort).share).toBe(1);
+    expect(sameGroups(spill(100, 500), spill(100, 500).map((t, i) => ({ ...t, x: t.x + i * 17, y: t.y - i * 14 })), sort).share).toBe(0);
   });
 });
 

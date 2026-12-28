@@ -16,6 +16,8 @@ export interface Spot {
   tallest: number;
 }
 
+/** Nothing is drawn higher than this: the baskets are there. */
+export const TOP = 150;
 const LOW = new Set(['inside', 'shelf', 'lower', 'under']);
 export const isLow = (surface: string): boolean => LOW.has(surface);
 const PROPS: Record<NonNullable<SceneSpec['prop']>, string[]> = { bag: ['bag', 'bag2'], tote: ['tote'], crate: ['crate', 'crate2', 'crate3'], basket: ['basket', 'basket2', 'basket3'], box: ['box', 'box2', 'box3'] };
@@ -82,7 +84,7 @@ export class Room {
   reachable(x: number, y: number, r = 0): boolean {
     const [sx, sy] = this.toScreen(x, y);
     // The lower limit wanders a little, so heaps at the front never line up along it.
-    return sx > 16 + r && sx < 624 - r && sy > 215 && sy < 726 + 16 * Math.sin(sx * 0.045 + sy * 0.02) && y < 412;
+    return sx > 16 + r && sx < 624 - r && sy > 215 && sy < 742 + 26 * Math.sin(sx * 0.031 + sy * 0.02) && y < 412;
   }
 
   /**
@@ -111,6 +113,14 @@ export class Room {
     return list;
   }
 
+  /** Whether enough of a board can be seen, past what stands in front and below the baskets, for anything to be kept on it. */
+  private shows(piece: string, board: string): boolean {
+    const { box: [x0, y0, x1, y1], z } = this.surface(piece, board);
+    const y = (y0 + y1) / 2;
+    const seen = [0.15, 0.3, 0.5, 0.7, 0.85].map((f) => x0 + (x1 - x0) * f).filter((x) => !this.hides(x, y, z, 28, piece) && this.toScreen(x, y, z)[1] - 28 > TOP);
+    return seen.length > 1;
+  }
+
   spots(): Spot[] {
     const out: Spot[] = [];
     const add = (host: Host, piece: string, surface: string, fx: number, fy: number) => {
@@ -125,7 +135,7 @@ export class Room {
       if (name === 'counter') { add('worktop', name, 'right_top', 0.32, 0.5); add('worktop', name, 'right_top', 0.72, 0.5); add('hob', name, 'hob', 0.5, 0.5); }
       if (name === 'cart') { add('worktop', name, 'top', 0.5, 0.5); add('shelf', name, 'lower', 0.5, 0.4); }
       if (name.startsWith('dresser')) add('shelf', name, 'worktop', 0.5, 0.5);
-      for (const b of has.filter((k) => k.startsWith('board'))) add('shelf', name, b, 0.5, 0.35);
+      for (const b of has.filter((k) => k.startsWith('board'))) if (this.shows(name, b)) add('shelf', name, b, 0.5, 0.35);
       if (has.includes('seat')) add('seat', name, 'seat', 0.5, 0.5);
     }
     return out;
@@ -143,7 +153,7 @@ export class Room {
       if (kind === 'cart') add('counter', p.x + 60, p.y - 50);
       if (kind === 'chair' || kind === 'stool') { add('chair', p.x + 20, p.y - 48); add('chair', p.x - 58, p.y + 6); }
       if (kind === 'rug') for (const [fx, fy] of [[0.2, 0.3], [0.55, 0.55], [0.85, 0.25]] as const) add('rug', p.x + p.w * fx, p.y + p.d * fy);
-      if (kind === 'carpet') for (const [x, y] of [[p.x + 150, p.y + 310], [p.x + 240, p.y + 270], [p.x + 330, p.y + 330], [p.x + 430, p.y + 400], [p.x + 400, p.y + 300]] as const) add('rug', x, y);
+      if (kind === 'carpet') for (const [x, y] of [[p.x + 150, p.y + 310], [p.x + 240, p.y + 270], [p.x + 330, p.y + 330], [p.x + 430, p.y + 400], [p.x + 400, p.y + 300], [p.x + 190, p.y + 205], [p.x + 340, p.y + 250]] as const) add('rug', x, y);
     }
     // The way in is on the right: what was carried in was set down there.
     add('door', 520, 336); add('door', 630, 150); add('door', 560, 84); add('door', 600, 260);

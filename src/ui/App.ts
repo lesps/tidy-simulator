@@ -4,9 +4,9 @@ import { ItemCatalog } from '../core/ItemCatalog';
 import { Level, ROOM_W } from '../core/Level';
 import { ROOM_INTENT } from '../data/intent';
 import { CATALOG } from '../data/catalog';
-import { BIG_AREA, KITCHEN_ANGLED, KITCHEN_SET, PLAN_SIZES, TURNED_SET, turnedSet } from '../data/kitchenAngled';
+import { BIG_AREA, KITCHEN_ANGLED, KITCHEN_SET, TURNED_SET, turnedSet } from '../data/kitchenAngled';
 import { type AngledArea } from '../gen/AngledStop';
-import { buildBigStop, type BigStopShape } from '../gen/BigStop';
+import { buildBigStop, stopArt, type BigStopShape } from '../gen/BigStop';
 import { barColorOf, setStatusBar } from './StatusBar';
 import type { DifficultyProfile } from '../gen/DifficultyCurve';
 import type { SceneStop } from '../gen/SceneStop';
@@ -345,7 +345,7 @@ export class App {
     const s = this.run?.state;
     const m = this.meta.data;
     const next = this.nextSetup();
-    const own = (r: { turned?: boolean; turnedSet?: number; sorting?: boolean; singles?: boolean; eye?: boolean; two?: boolean }) => [!!r.turned, r.turned ? (r.turnedSet ?? 1) : 0, !!r.sorting, !!r.singles, !!r.eye, !!r.two];
+    const own = (r: { turned?: boolean; turnedSet?: number; sorting?: boolean; singles?: boolean; eye?: boolean; two?: boolean; dealt?: boolean }) => [!!r.turned, r.turned ? (r.turnedSet ?? 1) : 0, !!r.sorting, !!r.singles, !!r.eye, !!r.two, !!r.dealt];
     const changed =
       !!s?.fresh &&
       (JSON.stringify([s.trinkets, s.perk, s.spring ?? 0]) !== JSON.stringify([m.equipped, m.perk, s.gentle ? 0 : m.springOn]) ||
@@ -436,7 +436,7 @@ export class App {
       pool: meta.tools,
       gentle,
       spring: gentle ? 0 : meta.data.springOn,
-      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, two: true } : {}),
+      ...(angled ? { big: BIG_AREA, only: true, plans: this.nextPlans(), turned: true, turnedSet: TURNED_SET, sorting: true, singles: true, eye: true, two: true, dealt: true, recent: meta.data.dealt } : {}),
     };
   }
 
@@ -458,7 +458,7 @@ export class App {
     const key = this.nextKey();
     if (this.spare?.key === key) return;
     const run = this.makeRun();
-    this.spare = { key, run, room: this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small, turned: run.state.turned, set: run.state.turnedSet, categories: run.state.sorting, singles: run.state.singles, eye: run.state.eye, two: run.state.two }) };
+    this.spare = { key, run, room: this.bigStop(run.seedFor(), run.profileFor(), run.bigShape()) };
   }
 
   /** Settles a finished run once: records and a keepsake for finishing (returned), then it's gone. */
@@ -623,14 +623,13 @@ export class App {
       } catch {
         return resolve(buildBigStop(seed, profile, artOf, shape));
       }
-      const kinds = [...CATALOG.all().map((k) => k.id), ...Object.keys(PLAN_SIZES)];
       const done = (stop: SceneStop | null) => {
         worker.terminate();
         resolve(stop ?? buildBigStop(seed, profile, artOf, shape));
       };
       worker.onmessage = (e: MessageEvent<{ stop?: SceneStop }>) => done(e.data.stop ?? null);
       worker.onerror = () => done(null);
-      worker.postMessage({ seed, profile, art: this.assets.itemInfos(kinds), shape });
+      worker.postMessage({ seed, profile, art: this.assets.itemInfos(stopArt()), shape });
     });
   }
 
@@ -644,9 +643,15 @@ export class App {
       this.loading = '';
       const spare = this.ready?.run === run ? this.ready : null;
       this.ready = null;
-      (spare?.room ?? this.bigStop(run.seedFor(), run.profileFor(), { plan: run.planFor(), small: run.state.small, turned: run.state.turned, set: run.state.turnedSet, categories: run.state.sorting, singles: run.state.singles, eye: run.state.eye, two: run.state.two }))
+      (spare?.room ?? this.bigStop(run.seedFor(), run.profileFor(), run.bigShape()))
         .then((made) => {
           if (this.run !== run || run.state.status !== 'map') return;
+          // Remembered before the next room is made, so that it's another one.
+          if (made.dealt) {
+            run.noteDealt(made.dealt);
+            this.meta.data.dealt = made.dealt;
+            this.meta.save();
+          }
           this.show(this.startStop(run, made, true));
           this.makeSpare();
         })

@@ -57,6 +57,18 @@ export const eyeCategories = (t: number): CategoryBaskets => {
   return { ...c, mid: c.mid + EYE_BASKETS.mid, most: c.most + EYE_BASKETS.most };
 };
 
+/** Things put away between one shop and the next in a dealt room: a calm one is a single sitting. */
+const THINGS_A_PART = 45;
+
+/** A dealt room runs on under the tray as far as it may: a calm one has little down there, but the whole of its picture is still to be seen. */
+const DEALT_BELOW = TURNED_ROOM[3].below;
+
+/** The baskets after which the shop opens, evenly through the room. */
+export function breaksFor(things: number, baskets: number): number[] {
+  const parts = Math.max(1, Math.round(things / THINGS_A_PART));
+  return Array.from({ length: parts - 1 }, (_, i) => Math.round((baskets * (i + 1)) / parts));
+}
+
 /** Deals tried for a room before it falls back on the art side's own plan. */
 const DEALS = 3;
 
@@ -70,7 +82,11 @@ export function buildBigStop(seed: string, profile: DifficultyProfile, artOf: (k
     for (let k = 0; k < DEALS; k++) {
       const ask = k ? { ...shape.deal, seed: `${shape.deal.seed}.${k}` } : shape.deal;
       try {
-        return buildFrom(dealer.asSet(dealer.deal(ask)), DEALT, seed, profile, artOf, shape);
+        const d = dealer.deal(ask);
+        const stop = buildFrom(dealer.asSet(d), DEALT, seed, profile, artOf, shape);
+        stop.spec.parts = breaksFor(stop.spec.items.length, stop.spec.baskets.length);
+        stop.spec.below = DEALT_BELOW;
+        return { ...stop, dealt: dealer.remember(shape.deal.recent, d) };
       } catch {
         // No perfect run through this one: deal again.
       }
@@ -85,6 +101,12 @@ function buildFrom(set: AngledSet, plan: string, seed: string, profile: Difficul
   const area = planArea(set, plan, ...frame);
   const { target, art } = shape.singles ? singlesOf(area.target, area.art) : area;
   return buildTargetStop(target, art, CATALOG, profile, artOf, seed, { playouts: shape.eye ? EYE_PLAYOUTS : 48, sizes: shape.turned ? TURNED_SIZES : PLAN_SIZES, poseOf: (k) => ROOM_INTENT.kitchen?.pose[k], ...(shape.categories ? { categories: { ...(shape.eye ? eyeCategories(profile.t) : kitchenCategories(profile.t)), ...(shape.two ? { also: ALSO_FITS } : {}) }, lookalikes: lookalikesFor(true, profile.lookalikes ?? 0) } : {}), ...(shape.eye ? { cover: 'eye' as const } : {}) });
+}
+
+/** Every picture a big stop is worked out from: all the kinds, and those drawn again for the turned camera. */
+export function stopArt(): string[] {
+  const looks = Object.values(KITCHEN_DECK.set.slots).flatMap((slots) => slots.flatMap((s) => (s.look ? [s.look] : [])));
+  return [...new Set([...CATALOG.all().map((k) => k.id), ...Object.keys(PLAN_SIZES), ...looks])];
 }
 
 /** What the page sends the worker that builds a big stop, and what comes back. */

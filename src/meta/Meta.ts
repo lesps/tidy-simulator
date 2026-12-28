@@ -4,6 +4,7 @@ import { PERKS } from '../data/perks';
 import { PLAN, planById, PlanNode, SPRING_PREFIX, springCost, springNode } from '../data/plan';
 import { STARTER_TOOLS, TOOLS } from '../data/tools';
 import { STARTER_TRINKETS, TRINKETS } from '../data/trinkets';
+import { type Recent, readRecent } from '../gen/deal/Recent';
 import { keepsakesForStars } from './Legacy';
 import { readJson, Store } from './Store';
 
@@ -42,6 +43,8 @@ export interface MetaData {
   /** Spring cleaning levels bought, and the level picked for the next run. */
   spring: number;
   springOn: number;
+  /** What the last Kitchens were dealt, so that the next one is another room. */
+  dealt?: Recent;
   /** When a backup was last exported, in ms. */
   lastExport: number | null;
 }
@@ -102,6 +105,7 @@ export class Meta {
     if (!raw || typeof raw !== 'object') return d;
     const r = raw as Partial<MetaData>;
     const rec = (r.records ?? {}) as Partial<Records>;
+    const dealt = readRecent(r.dealt);
     return {
       version: META_VERSION,
       bought: strings(r.bought).filter((id) => planById(id)),
@@ -120,6 +124,7 @@ export class Meta {
       },
       sound: r.sound !== false,
       ...(r.movement === 'none' || r.movement === 'some' || r.movement === 'lots' ? { movement: r.movement } : {}),
+      ...(dealt ? { dealt } : {}),
       lastExport: typeof r.lastExport === 'number' ? r.lastExport : null,
       furniture: cleanStyles(r.furniture),
       spring: Math.max(0, Math.floor(num(r.spring, 0))),

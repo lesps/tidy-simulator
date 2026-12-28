@@ -1,6 +1,8 @@
 import type { Day, RoomDeck } from '../gen/deal/Dealer';
-import { p, Scene, type SceneSpec, type Thread } from '../gen/deal/Scene';
+import { p, Scene, type SceneSpec } from '../gen/deal/Scene';
 import { KITCHEN_TURNED } from './kitchenAngled';
+import { FLOOR } from './kitchenFloor';
+import { ROWS } from './kitchenShelves';
 
 /**
  * The Kitchen's deck: every scene a dealt Kitchen can hold, the kinds of day they belong to and what the
@@ -106,6 +108,30 @@ const S: SceneSpec[] = [
     [p('cherries', -34, -16), p('cherries', 4, -20)],
     [p('dish_towel', 34, -18, { rot: 8 }), p('jar', -4, 18)],
   ] },
+  { id: 'hobstew', thread: ['supper', 'everyday', 'washing'], on: ['hob'], when: 0.6, beats: [
+    [p('casserole', 16, 8)],
+    [p('wooden_spoon', -26, -8, { rot: 30 })],
+    [p('pepper_shaker', -38, 14), p('bowl', -12, -18)],
+    [p('oven_mitt', 38, -20, { rot: 30 }), p('salt_shaker', -20, 18)],
+  ] },
+  { id: 'hobfry', thread: ['supper', 'groceries', 'children'], on: ['hob'], when: 0.5, beats: [
+    [p('frying_pan', -10, 8)],
+    [p('egg', 40, 0, { rot: 40 })],
+    [p('tomato', 34, 18), p('salt_shaker', -42, -14)],
+    [p('ladle', 20, -22, { rot: 60 }), p('plate', 44, -16)],
+  ] },
+  { id: 'hobcool', thread: ['baking', 'party', 'everyday', 'tea'], on: ['hob'], when: 0.8, beats: [
+    [p('muffin_tin', -14, 6)],
+    [p('oven_mitt', 34, 0, { rot: 10 })],
+    [p('blueberry_muffin', 14, -20), p('timer', -42, -12)],
+    [p('bran_muffin', 42, 18), p('spoon', -20, 22, { rot: 60 })],
+  ] },
+  { id: 'hobjug', thread: ['children', 'washing', 'breakfast'], on: ['hob'], when: 0.6, beats: [
+    [p('measuring_cup', 12, 8), p('spoon', -20, 0, { rot: 30 })],
+    [p('milk_carton', -36, 12)],
+    [p('saucepan', 34, -14), p('blue_mug', -10, -18, { or: ['red_mug', 'yellow_mug'] })],
+    [p('sponge', 42, 16), p('choc_chip_cookie', -34, -16)],
+  ] },
   // Worktops, whatever the day
   { id: 'breadboard', thread: ['everyday', 'groceries', 'supper'], on: ['worktop'], when: 0.3, beats: [
     [p('cutting_board', 0, 0, { as: 'b' }), p('bread_boule', -4, 4, { in: 'b', up: 4, or: ['bread'] })],
@@ -130,6 +156,55 @@ const S: SceneSpec[] = [
     [p('glass', 40, 14)],
     [p('lemon', 2, -16), p('blue_mug', -44, -8, { or: ['red_mug', 'yellow_mug'] })],
     [p('glass', 24, 24, { fell: true }), p('sponge', 34, -16)],
+  ] },
+  // The floor, whatever the day
+  { id: 'mugsdown', thread: ['everyday', 'washing', 'tea'], on: ['floor'], by: ['chair', 'rug', 'table'], when: 0.6, beats: [
+    [p('red_mug', -10, 6, { or: ['blue_mug', 'yellow_mug'] }), p('saucer', 22, -2)],
+    [p('yellow_mug', 38, 14, { or: ['teacup', 'red_mug'] })],
+    [p('spoon', -34, -12, { rot: 30 }), p('bread_bagel', 6, -22)],
+    [p('blue_mug', -44, 16), p('dish_towel', 44, -20, { rot: 6 })],
+  ] },
+  { id: 'cutlerysort', thread: ['washing', 'supper', 'everyday'], on: ['floor'], by: ['rug', 'table', 'counter'], when: 0.8, beats: [
+    [p('dish_towel', 0, 0, { as: 't', rot: 4 }), p('fork', -10, 6, { rot: 10 }), p('spoon', 12, -2, { rot: 14 })],
+    [p('knife', 40, 8, { rot: 30 })],
+    [p('spoon', -40, -8, { rot: 60 }), p('sponge', 34, -22)],
+    [p('fork', -30, 22, { rot: -30 }), p('ladle', 58, -10, { rot: 70 })],
+  ] },
+  { id: 'snackplate', thread: ['everyday', 'children', 'breakfast'], on: ['floor'], by: ['chair', 'rug', 'door'], when: 0.7, beats: [
+    [p('plate', 0, 0, { as: 'pl' }), p('bread', -2, 3, { in: 'pl', up: 4, or: ['croissant', 'bread_pretzel'] })],
+    [p('milk_carton', 38, 12)],
+    [p('apple', -34, 10), p('oatmeal_cookie', 24, -20)],
+    [p('strawberry', -20, -24), p('strawberry', -42, -12), p('glass', 56, -6)],
+  ] },
+  { id: 'jarsout', thread: ['supper', 'baking', 'everyday'], on: ['floor'], by: ['counter', 'dresser', 'table'], when: 0.3, beats: [
+    [p('jar', -14, 8), p('green_tea_tin', 14, 10)],
+    [p('honey_jar', 40, 4)],
+    [p('paprika_jar', -38, -4), p('turmeric_jar', 2, -18)],
+    [p('jar', 58, -14, { rot: 80 }), p('honey_dipper', 26, -28, { rot: 20 })],
+  ] },
+  { id: 'cabbages', thread: ['groceries', 'supper'], on: ['floor'], by: ['door', 'counter', 'table'], when: 0.6, beats: [
+    [p('cabbage', 0, 6), p('tomato', 32, -4)],
+    [p('tomato', 46, 8)],
+    [p('grater', -40, 6), p('cheese', 16, -24)],
+    [p('tomato', -24, -20), p('knife', 58, -16, { rot: 40 })],
+  ] },
+  { id: 'cakeonfloor', thread: ['party', 'baking'], on: ['floor'], by: ['rug', 'table', 'chair'], when: 0.9, beats: [
+    [p('baking_tray', 0, 0, { as: 't' }), p('pink_cupcake', -12, 4, { in: 't', up: 3 }), p('vanilla_cupcake', 12, -4, { in: 't', up: 3 })],
+    [p('chocolate_cupcake', 44, 6)],
+    [p('cherries', -42, 0), p('spatula', 32, -26, { rot: 70 })],
+    [p('party_hat', -36, 26), p('strawberry', 50, -18)],
+  ] },
+  { id: 'panbox', thread: ['washing', 'supper', 'everyday'], on: ['floor'], prop: 'box', by: ['counter', 'dresser', 'door'], when: 0.2, beats: [
+    [p('saucepan', -14, 4, { packed: true }), p('measuring_cup', 18, 6, { packed: true })],
+    [p('whisk', 6, -8, { packed: true })],
+    [p('frying_pan', 60, -16), p('mould_ring', -56, -8)],
+    [p('wooden_spoon', 30, -40, { rot: 30 }), p('bowl', -34, -38)],
+  ] },
+  { id: 'toastonrug', thread: ['breakfast', 'tea'], on: ['floor'], by: ['rug', 'chair'], when: 0.5, beats: [
+    [p('cutting_board', 0, 0, { as: 'b' }), p('bread', -4, 3, { in: 'b', up: 4 })],
+    [p('jar', 38, 10)],
+    [p('egg_cup', -38, 8), p('egg', -30, -16, { rot: 60 })],
+    [p('teacup', 52, -10), p('knife', 14, -26, { rot: 40 })],
   ] },
   // Seats
   { id: 'mugonseat', thread: ['everyday', 'supper'], on: ['seat'], when: 0.7, beats: [
@@ -304,44 +379,55 @@ const S: SceneSpec[] = [
     [p('red_mug', 40, 10), p('glazed_donut', 34, -16)],
     [p('chocolate_donut', -40, -10), p('sprinkle_donut', 8, 20, { fell: true }), p('yellow_mug', -38, 18)],
   ] },
+  // More tabletops, so a run of rooms has one to itself
+  { id: 'spreadtoast', thread: ['breakfast', 'children'], on: ['table', 'worktop'], when: 0.4, beats: [
+    [p('plate', 0, 0, { as: 'pl' }), p('bread_bagel', 0, 2, { in: 'pl', up: 4, or: ['croissant'] }), p('jar', 40, 8)],
+    [p('spoon', 34, -14, { rot: 40 })],
+    [p('honey_jar', -40, 12), p('blue_mug', 62, -4, { or: ['red_mug', 'yellow_mug'] })],
+    [p('cherries', -30, -16), p('bread_pretzel', -10, 24, { fell: true })],
+  ] },
+  { id: 'eggwhisk', thread: ['baking', 'breakfast'], on: ['table', 'worktop'], when: 0.35, beats: [
+    [p('bowl', 0, 2, { as: 'b' }), p('egg', -3, 3, { in: 'b', up: 13 }), p('egg', 6, 2, { in: 'b', up: 13 })],
+    [p('whisk', 38, 2)],
+    [p('egg', -34, -10, { rot: 60 }), p('measuring_cup', -46, 14)],
+    [p('egg', 20, 22, { fell: true, rot: 30 }), p('salt_shaker', 58, -10)],
+  ] },
+  { id: 'cheeseboard', thread: ['supper', 'party', 'groceries'], on: ['table', 'worktop'], when: 0.65, beats: [
+    [p('cutting_board', 0, 0, { as: 'b' }), p('cheese', -8, 4, { in: 'b', up: 4 }), p('wine_glass', 42, 8)],
+    [p('knife', 28, -16, { rot: 60 })],
+    [p('bread_pretzel', -46, 2), p('cheese', 60, -6)],
+    [p('wine_glass', -34, 22), p('tomato', 12, 24, { fell: true }), p('fork', -20, -22, { rot: 80 })],
+  ] },
+  { id: 'teatins', thread: ['tea', 'groceries', 'everyday'], on: ['table', 'worktop'], when: 0.3, beats: [
+    [p('green_tea_tin', -16, 6), p('blue_mug', 20, 4, { or: ['yellow_mug', 'teacup'] })],
+    [p('spoon', 42, -10, { rot: 30 })],
+    [p('red_tea_tin', -46, -2), p('oatmeal_cookie', 6, -18), p('milk_carton', 56, 14)],
+    [p('oatmeal_cookie', -8, 24, { fell: true }), p('teacup', 76, -8)],
+  ] },
+  { id: 'berries', thread: ['everyday', 'children', 'baking'], on: ['table', 'worktop'], when: 0.45, beats: [
+    [p('bowl', 0, 2, { as: 'b' }), p('strawberry', -7, 3, { in: 'b', up: 14 }), p('cherries', 7, 3, { in: 'b', up: 14 })],
+    [p('plum', 34, -6)],
+    [p('strawberry', 28, 14), p('pitcher_creamer', -42, 8)],
+    [p('plum', 14, 24, { fell: true }), p('bowl', 58, 6), p('spoon', -28, -18, { rot: 60 })],
+  ] },
+  { id: 'glassesout', thread: ['washing', 'party', 'supper'], on: ['worktop', 'table'], when: 0.7, beats: [
+    [p('dish_towel', 0, 0, { rot: 6 }), p('wine_glass', -10, 4), p('glass', 16, -4)],
+    [p('glass', 38, 10)],
+    [p('sponge', -40, -10), p('wine_glass', -38, 16), p('lemon', 54, -10)],
+    [p('glass', 20, 24, { fell: true }), p('fork', 2, -24, { rot: 70 })],
+  ] },
+  { id: 'doughnight', thread: ['baking', 'supper'], on: ['worktop', 'table'], when: 0.45, beats: [
+    [p('mixing_bowl', -14, 4), p('wooden_spoon', 34, 0, { rot: 40 })],
+    [p('jar', 48, 14)],
+    [p('salt_shaker', -56, 8), p('egg', 16, -20, { rot: 60 })],
+    [p('dish_towel', -44, -14, { rot: 8 }), p('cutter_star', 24, 24, { fell: true })],
+  ] },
   { id: 'soup', thread: ['supper', 'breakfast'], on: ['table'], when: 0.8, beats: [
     [p('bowl', 0, 0, { as: 'b' }), p('spoon', 30, -4, { rot: 10 }), p('glass', -28, 22)],
     [p('bread_bagel', -36, -4)],
     [p('casserole', 44, 28), p('bowl', 74, -8), p('fork', 52, -20, { rot: 0 })],
     [p('ladle', 16, 30, { rot: 60 }), p('pepper_shaker', -56, 14), p('bread_bagel', -10, 18, { fell: true })],
   ] },
-];
-
-/** A shelf row: things as they're kept, then what gets shoved in among them. */
-const row = (id: string, kept: string[], extra: [string, number][], thread: Thread = 'everyday'): SceneSpec => {
-  const n = kept.length;
-  const at = (i: number) => -44 + (88 * (i + 0.5)) / n;
-  return { id, thread, on: ['shelf'], when: 0, beats: [
-    kept.map((k, i) => p(k, at(i) + (i % 2 ? 2 : -2), i % 2 ? 1 : -1)),
-    extra.slice(0, 1).map(([k, u]) => p(k, u, -6)),
-    extra.slice(1, 2).map(([k, u]) => p(k, u, -6)),
-    extra.slice(2).map(([k, u]) => p(k, u, -7)),
-  ] };
-};
-const ROWS: SceneSpec[] = [
-  row('saucers', ['saucer', 'teacup', 'saucer'], [['sugar_cookie', 26], ['lemon', -18], ['pink_macaron', 6]]),
-  row('donutshelf', ['glazed_donut', 'chocolate_donut', 'sprinkle_donut'], [['saucer', 14], ['strawberry', -20], ['tomato', 36]]),
-  row('berryshelf', ['tomato', 'plum', 'tomato', 'strawberry'], [['cherries', 0], ['saucer', 32], ['egg', -20]]),
-  row('cookieshelf', ['choc_chip_cookie', 'oatmeal_cookie', 'sugar_cookie'], [['egg', 16], ['yellow_macaron', -18], ['lemon', 36]]),
-  row('teatins', ['red_tea_tin', 'green_tea_tin', 'blue_tea_tin'], [['teacup', 30], ['lemon', -20], ['timer', 6]]),
-  row('jars', ['jar', 'honey_jar', 'jar'], [['honey_dipper', 16], ['egg', -22], ['sugar_cookie', 36]]),
-  row('mugs', ['red_mug', 'yellow_mug', 'blue_mug'], [['saucer', -20], ['spoon', 18], ['lemon_muffin', 40]]),
-  row('spices', ['paprika_jar', 'turmeric_jar', 'basil_jar', 'pepper_shaker'], [['salt_shaker', 40], ['egg_cup', -10], ['tomato', 18]]),
-  row('glasses', ['glass', 'glass', 'wine_glass'], [['pitcher_creamer', 34], ['orange', -20], ['green_macaron', 12]]),
-  row('jugs', ['measuring_cup', 'pitcher_creamer', 'mould_ring'], [['cutter_star', 14], ['apple', -28], ['sponge', 34]]),
-  row('eggcups', ['egg_cup', 'egg_cup', 'egg_cup'], [['egg', 16], ['salt_shaker', -28], ['peach', 38]]),
-  row('bowls', ['bowl', 'mould_fish', 'bowl'], [['cutter_heart', 0], ['pear', 24], ['party_hat', -20]]),
-  row('veg', ['tomato', 'cabbage', 'carrots'], [['tomato', -16], ['lemon', 24], ['blue_mug', 0]]),
-  row('teacups', ['teacup', 'pitcher_creamer', 'teacup'], [['sugar_cookie', -14], ['lemon', 24], ['spoon', 0]]),
-  row('fruitshelf', ['apple', 'pear', 'orange'], [['plum', -14], ['pepper_shaker', 18], ['saucer', 0]]),
-  row('bunshelf', ['croissant', 'bread_bagel', 'bread_pretzel'], [['blueberry_muffin', 14], ['egg_cup', -16], ['cheese', 38]]),
-  row('muffinshelf', ['blueberry_muffin', 'bran_muffin', 'lemon_muffin'], [['paprika_jar', -14], ['strawberry', 16], ['teacup', 38]]),
-  row('cookies', ['cookie_jar', 'red_tea_tin'], [['choc_chip_cookie', 0], ['oatmeal_cookie', 34], ['teacup', -10]]),
 ];
 
 const LOW: SceneSpec[] = [
@@ -367,7 +453,7 @@ const LOW: SceneSpec[] = [
   ] },
 ];
 
-export const KITCHEN_SCENES: readonly Scene[] = [...S, ...ROWS, ...LOW].map((s) => new Scene(s));
+export const KITCHEN_SCENES: readonly Scene[] = [...S, ...FLOOR, ...ROWS, ...LOW].map((s) => new Scene(s));
 
 const DAYS: readonly Day[] = [
   { id: 'baking', order: ['everyday', 'breakfast', 'groceries', 'baking', 'washing'], lead: 'baking' },
@@ -378,13 +464,17 @@ const DAYS: readonly Day[] = [
 ];
 
 /** One kettle, a couple of whisks, plenty of apples. */
-const OWNED: Record<string, number> = { kettle: 1, honey_jar: 1, salt_shaker: 2, pepper_shaker: 2, casserole: 1, colander: 1, frying_pan: 1, stand_mixer: 1, cookie_jar: 1, timer: 1, rolling_pin: 1, watermelon: 1, pineapple: 1, cake_stand: 1, pie_dish: 1, grater: 1, ladle: 1, muffin_tin: 1, teapot: 1, honey_dipper: 1, baking_tray: 2, saucepan: 2, mixing_bowl: 2, oven_mitt: 2, whisk: 2, milk_carton: 2, measuring_cup: 1, cutting_board: 2, spatula: 2, wooden_spoon: 3, dish_towel: 3, bread_baguette: 2, bread_boule: 2, cabbage: 2, cheese: 2, grapes: 2, sponge: 2, carrots: 3 };
+const OWNED: Record<string, number> = { kettle: 1, honey_jar: 1, salt_shaker: 2, pepper_shaker: 2, casserole: 1, colander: 1, frying_pan: 1, stand_mixer: 1, cookie_jar: 1, timer: 1, rolling_pin: 1, watermelon: 1, pineapple: 1, cake_stand: 1, pie_dish: 1, grater: 1, ladle: 1, muffin_tin: 1, teapot: 1, honey_dipper: 1, baking_tray: 2, saucepan: 2, mixing_bowl: 2, oven_mitt: 2, whisk: 2, milk_carton: 2, measuring_cup: 1, cutting_board: 2, spatula: 2, wooden_spoon: 3, dish_towel: 3, bread_baguette: 2, bread_boule: 2, cabbage: 2, cheese: 2, grapes: 2, sponge: 2, carrots: 2, jar: 4 };
+
+/** What a player remembers a room by: big, bright or odd. Once in a room, it sits out the next two. */
+const LOUD: readonly string[] = ['carrots', 'watermelon', 'pineapple', 'cabbage', 'grapes', 'bread_baguette', 'cake_stand', 'pie_dish', 'mould_fish', 'party_hat', 'teapot', 'cookie_jar', 'pitcher_glass'];
 
 export const KITCHEN_DECK: RoomDeck = {
   set: KITCHEN_TURNED,
   scenes: KITCHEN_SCENES,
   days: DAYS,
   owned: OWNED,
+  loud: LOUD,
   // From the door on the right, past the table's end, to the front.
   way: [[505, 300], [478, 200], [470, 60], [450, -90]],
   things: { calm: 50, chaotic: 188 },

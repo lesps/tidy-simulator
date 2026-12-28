@@ -5,7 +5,7 @@
  */
 import type { Rng } from '../Rng';
 import { familyOf, footOf, type Kind, type Kinds, lies } from './Kinds';
-import type { Room, Spot } from './Room';
+import { type Room, type Spot, TOP } from './Room';
 import type { Part, Scene } from './Scene';
 
 export interface Thing {
@@ -16,7 +16,7 @@ export interface Thing {
   scene: string; beat: number; hand: number;
   key: number; foot: { x: number; y: number; r: number }[]; packed: boolean;
 }
-export interface Hand { scene: Scene; level: number; spot: Spot; mirror: boolean; when: number;
+export interface Hand { scene: Scene; level: number; spot: Spot; mirror: boolean; /** The whole arrangement turned this far around its middle, in radians. */ turn: number; when: number;
   /** The furthest this one goes while the room's count is made up: some corners stay neat. */
   most: number }
 
@@ -40,7 +40,7 @@ export class Stager {
   constructor(
     readonly room: Room,
     private readonly kinds: Kinds,
-    /** How many of a thing the house has, where not plenty. */
+    /** How many of a thing the house has, where not plenty; 0 for one that sits this room out. */
     private readonly owned: Readonly<Record<string, number>>,
     /** Above 0 where people walk and nothing may lie. */
     private readonly path: (x: number, y: number) => number = () => 0,
@@ -85,7 +85,9 @@ export class Stager {
   private place(part: Part & { beat: number }, h: Hand, n: number, named: Map<string, Thing | null>, prop?: string): Thing | null {
     const plain = !part.as && !part.in && !part.packed;
     if (plain && part.beat > 0 && h.spot.host !== 'shelf' && this.rng.chance(SKIP)) return null;
-    const named_ = part.or && this.rng.chance(0.6) ? this.rng.pick(part.or) : part.kind;
+    const drawn = part.or && this.rng.chance(0.6) ? this.rng.pick(part.or) : part.kind;
+    // What sits this room out gives way to what else it could have been.
+    const named_ = this.owned[drawn] === 0 ? [part.kind, ...(part.or ?? [])].find((k) => this.owned[k] !== 0) ?? drawn : drawn;
     const family = familyOf.get(named_);
     const kind = this.kinds.of(family && h.spot.host !== 'shelf' && this.rng.chance(SWAP) ? this.rng.pick(family) : named_);
     if (this.things.filter((t) => t.kind === kind.id).length >= (this.owned[kind.id] ?? MOST)) return null;
@@ -114,13 +116,14 @@ export class Stager {
       }
     }
     if (part.fell) return this.settle(kind, foot, base, { piece: 'floor', surface: 'floor', z: 0, box: [-900, -900, 1600, 412], tallest: Infinity }, h.spot.x + part.u * m, h.spot.frontY - 8 - part.v, 34);
+    const [u, v] = [part.u * m * Math.cos(h.turn) - part.v * Math.sin(h.turn), part.u * m * Math.sin(h.turn) + part.v * Math.cos(h.turn)];
     if (h.spot.host === 'floor') {
       const at = prop ? this.room.pieces.get(prop)! : undefined;
       const [cx, cy] = at ? [at.x + at.w / 2, at.y + 14] : [h.spot.x, h.spot.y];
-      return this.settle(kind, foot, base, h.spot, cx + part.u * m, cy + part.v, 44, part.shares);
+      return this.settle(kind, foot, base, h.spot, cx + u, cy + v, 44, part.shares);
     }
     if (kind.h > h.spot.tallest) return null;
-    return this.settle(kind, foot, base, h.spot, h.spot.x + part.u * m, h.spot.y + part.v, h.spot.host === 'table' ? 30 : 22, part.shares);
+    return this.settle(kind, foot, base, h.spot, h.spot.x + u, h.spot.y + v, h.spot.host === 'table' ? 30 : 22, part.shares);
   }
 
   private settle(kind: Kind, foot: Thing['foot'], base: Omit<Thing, 'piece' | 'surface' | 'x' | 'y' | 'z' | 'key' | 'foot'>, s: Pick<Spot, 'piece' | 'surface' | 'z' | 'box' | 'tallest'>, x: number, y: number, far: number, shares?: boolean): Thing | null {
@@ -194,7 +197,7 @@ export class Stager {
   private add(t: Thing): Thing | null {
     const k = this.kinds.of(t.kind);
     const [sx, sy] = this.room.toScreen(t.x, t.y, t.z);
-    if (sx - k.w / 2 < 4 || sx + k.w / 2 > 636 || sy - k.h < 150) return null;
+    if (sx - k.w / 2 < 4 || sx + k.w / 2 > 636 || sy - k.h < TOP) return null;
     const own = -this.room.depthOf(t.x, t.y) - (lies(k) ? this.room.stepBack * Math.max(...t.foot.map((f) => f.r + Math.abs(f.y))) * 0.9 : 0);
     t.key = t.on ? Math.max(own, t.on.key + 0.01) : own;
     this.things.push(t);

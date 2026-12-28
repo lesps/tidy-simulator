@@ -21,6 +21,8 @@ export interface DifficultyProfile {
   density: number;
   /** Share of a sorting stop's things that are lookalikes: set from workload (`foldProfile`), plus what house rules add. */
   lookalikes?: number;
+  /** How often a sorting basket asks for a category that is mostly under other things, 0 to 1 (Bottom of the pile). */
+  buried?: number;
   /** Accepted range for the simulated casual player's 3-star rate. */
   targetBand: [number, number];
 }

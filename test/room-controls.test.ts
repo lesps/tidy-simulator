@@ -49,6 +49,17 @@ function frame(app: Any, n = 1, step = 0.1): void {
   }
 }
 
+/** A save with a finished run in it, so the next one is ordinary. */
+async function playedStore() {
+  const { MemoryStore } = await import('../src/meta/Store');
+  const { Meta } = await import('../src/meta/Meta');
+  const store = new MemoryStore();
+  const meta = new Meta(store);
+  meta.data.records.runs = 1;
+  meta.save();
+  return store;
+}
+
 /** A room on screen, a little way in unless `moves` is 0. */
 async function room(moves = 0, store?: import('../src/meta/Store').Store) {
   const { app, store: s } = await boot(store);
@@ -210,7 +221,8 @@ describe('the controls over the room', () => {
   }, 180000);
 
   it('the studs on the tray are the spills left, and the shelf fills as baskets do', async () => {
-    const { app } = await room(0);
+    // An ordinary run: a first one is a single sitting, with no break to mark on the shelf.
+    const { app } = await room(0, await playedStore());
     const g = app.screen;
     expect(g.level.spillsLeft).toBe(3);
     expect(g.board.progress).toBe(0);
