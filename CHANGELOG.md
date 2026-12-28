@@ -3,8 +3,8 @@
 ## Unreleased
 
 - New runs play in a Kitchen dealt from a deck of 174 scenes, so no two are the same: another day, other scenes, and nothing where it was in the last few rooms. What lay on the floor, the tops and the hob stays away for at least three runs, a cupboard shelf for two, and big or bright things (carrots, a watermelon) turn up in at most one run of three. Runs already under way keep their room.
-- About half as much to put away in an ordinary run (about 132 things, from 274), with the shop open twice on the way. A first run is calm: about 60 things in one go. Three baskets show and the tray holds 5, as before, and an ordinary run is easy (98 to 100% in the sim, with the things that fit two baskets).
-- House rules are where the challenge is. New: Bottom of the pile (baskets often ask for what lies under other things, 3 workload). Deep clean now deals a chaotic Kitchen, about a quarter more to put away with one more shop, for 2 workload. In the sim each rule alone wins 91 to 97%, the three hard ones together about 65%, and with Small tray too about half.
+- About half as much to put away in an ordinary run (about 132 things, from 274), with the shop open twice on the way. A first run is calm: about 60 things in one go. Three baskets show and the tray holds 5, as before, and an ordinary run is easy (99% in the sim).
+- House rules are where the challenge is. New: Bottom of the pile (baskets often ask for what lies under other things, 3 workload). Deep clean now deals a chaotic Kitchen, about a quarter more to put away with one more shop, for 2 workload. In the sim each rule alone wins 92 to 97%, the three hard ones together about 65%, and with Small tray too about half.
 - Quick tidy is a smaller Kitchen again, with three baskets on show. The charm drawer hangs a fourth row.
 
 ## 0.42.0 (2026-12-27)
